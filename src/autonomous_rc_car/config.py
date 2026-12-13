@@ -33,6 +33,25 @@ ALLOWED_PERCEPTION_KEYS = frozenset(
 )
 ALLOWED_TRACK_POLARITIES = frozenset({"auto", "dark_on_light", "light_on_dark"})
 ALLOWED_LANE_MODES = frozenset({"road", "right_lane", "left_lane"})
+ALLOWED_CONTROL_KEYS = frozenset(
+    {
+        "k_offset",
+        "k_heading",
+        "k_curvature",
+        "max_steer_rad",
+        "min_speed",
+        "max_speed",
+        "k_speed_curvature",
+        "k_speed_offset",
+        "k_speed_steer",
+        "steer_smoothing",
+        "max_steer_rate_per_s",
+        "max_accel_rate_per_s",
+        "max_decel_rate_per_s",
+        "min_confidence",
+        "caution_confidence",
+    }
+)
 
 
 class ConfigError(ValueError):
@@ -98,17 +117,59 @@ class PerceptionConfig:
 
 
 @dataclass(frozen=True)
+class ControlConfig:
+    """Validated settings for Stanley + curvature driving control and fail-safe."""
+
+    k_offset: float = 2.2
+    k_heading: float = 0.70
+    k_curvature: float = 0.18
+    max_steer_rad: float = 0.65
+    min_speed: float = 25.0
+    max_speed: float = 70.0
+    k_speed_curvature: float = 0.90
+    k_speed_offset: float = 2.50
+    k_speed_steer: float = 0.60
+    steer_smoothing: float = 0.45
+    max_steer_rate_per_s: float = 220.0
+    max_accel_rate_per_s: float = 120.0
+    max_decel_rate_per_s: float = 250.0
+    min_confidence: float = 0.30
+    caution_confidence: float = 0.65
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "k_offset": self.k_offset,
+            "k_heading": self.k_heading,
+            "k_curvature": self.k_curvature,
+            "max_steer_rad": self.max_steer_rad,
+            "min_speed": self.min_speed,
+            "max_speed": self.max_speed,
+            "k_speed_curvature": self.k_speed_curvature,
+            "k_speed_offset": self.k_speed_offset,
+            "k_speed_steer": self.k_speed_steer,
+            "steer_smoothing": self.steer_smoothing,
+            "max_steer_rate_per_s": self.max_steer_rate_per_s,
+            "max_accel_rate_per_s": self.max_accel_rate_per_s,
+            "max_decel_rate_per_s": self.max_decel_rate_per_s,
+            "min_confidence": self.min_confidence,
+            "caution_confidence": self.caution_confidence,
+        }
+
+
+@dataclass(frozen=True)
 class PipelineConfig:
     """Top-level configuration preserving future feature sections in extras."""
 
     run: RunConfig
     perception: PerceptionConfig = field(default_factory=PerceptionConfig)
+    control: ControlConfig = field(default_factory=ControlConfig)
     extras: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         data: dict[str, Any] = {
             "run": self.run.to_dict(),
             "perception": self.perception.to_dict(),
+            "control": self.control.to_dict(),
         }
         for key, value in self.extras.items():
             data[key] = copy.deepcopy(value)
@@ -151,6 +212,15 @@ def _validate_positive_float(value: Any, name: str) -> float:
     num = float(value)
     if not (math.isfinite(num) and num > 0.0):
         raise ConfigError(f"Invalid config '{name}': must be > 0, got {value!r}")
+    return num
+
+
+def _validate_non_negative_float(value: Any, name: str) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ConfigError(f"Invalid config '{name}': expected non-negative number, got {value!r}")
+    num = float(value)
+    if not (math.isfinite(num) and num >= 0.0):
+        raise ConfigError(f"Invalid config '{name}': must be >= 0, got {value!r}")
     return num
 
 
@@ -269,11 +339,104 @@ def _parse_perception_config(raw_section: Any) -> PerceptionConfig:
     )
 
 
+def _parse_control_config(raw_section: Any) -> ControlConfig:
+    if raw_section is None:
+        return ControlConfig()
+    if not isinstance(raw_section, dict):
+        raise ConfigError("Invalid 'control' section: must be a mapping")
+
+    unknown_keys = set(raw_section.keys()) - ALLOWED_CONTROL_KEYS
+    if unknown_keys:
+        raise ConfigError(
+            f"Unknown key(s) in 'control' config: {', '.join(sorted(unknown_keys))}"
+        )
+
+    k_offset = _validate_non_negative_float(raw_section.get("k_offset", 2.2), "control.k_offset")
+    k_heading = _validate_non_negative_float(raw_section.get("k_heading", 0.70), "control.k_heading")
+    k_curvature = _validate_non_negative_float(
+        raw_section.get("k_curvature", 0.18), "control.k_curvature"
+    )
+    max_steer_rad = _validate_positive_float(
+        raw_section.get("max_steer_rad", 0.65), "control.max_steer_rad"
+    )
+    min_speed = _validate_float_range(
+        raw_section.get("min_speed", 25.0), "control.min_speed", 0.0, 100.0
+    )
+    max_speed = _validate_float_range(
+        raw_section.get("max_speed", 70.0), "control.max_speed", 0.0, 100.0
+    )
+    if min_speed > max_speed:
+        raise ConfigError("Invalid config 'control.min_speed': must be <= max_speed")
+
+    k_speed_curvature = _validate_non_negative_float(
+        raw_section.get("k_speed_curvature", 0.90), "control.k_speed_curvature"
+    )
+    k_speed_offset = _validate_non_negative_float(
+        raw_section.get("k_speed_offset", 2.50), "control.k_speed_offset"
+    )
+    k_speed_steer = _validate_non_negative_float(
+        raw_section.get("k_speed_steer", 0.60), "control.k_speed_steer"
+    )
+    steer_smoothing = _validate_float_range(
+        raw_section.get("steer_smoothing", 0.45),
+        "control.steer_smoothing",
+        0.0,
+        1.0,
+        low_inclusive=False,
+    )
+    max_steer_rate_per_s = _validate_positive_float(
+        raw_section.get("max_steer_rate_per_s", 220.0), "control.max_steer_rate_per_s"
+    )
+    max_accel_rate_per_s = _validate_positive_float(
+        raw_section.get("max_accel_rate_per_s", 120.0), "control.max_accel_rate_per_s"
+    )
+    max_decel_rate_per_s = _validate_positive_float(
+        raw_section.get("max_decel_rate_per_s", 250.0), "control.max_decel_rate_per_s"
+    )
+    min_confidence = _validate_float_range(
+        raw_section.get("min_confidence", 0.30),
+        "control.min_confidence",
+        0.0,
+        1.0,
+        high_inclusive=False,
+    )
+    caution_confidence = _validate_float_range(
+        raw_section.get("caution_confidence", 0.65),
+        "control.caution_confidence",
+        0.0,
+        1.0,
+        low_inclusive=False,
+    )
+    if min_confidence >= caution_confidence:
+        raise ConfigError(
+            "Invalid config 'control.min_confidence': must be < caution_confidence"
+        )
+
+    return ControlConfig(
+        k_offset=k_offset,
+        k_heading=k_heading,
+        k_curvature=k_curvature,
+        max_steer_rad=max_steer_rad,
+        min_speed=min_speed,
+        max_speed=max_speed,
+        k_speed_curvature=k_speed_curvature,
+        k_speed_offset=k_speed_offset,
+        k_speed_steer=k_speed_steer,
+        steer_smoothing=steer_smoothing,
+        max_steer_rate_per_s=max_steer_rate_per_s,
+        max_accel_rate_per_s=max_accel_rate_per_s,
+        max_decel_rate_per_s=max_decel_rate_per_s,
+        min_confidence=min_confidence,
+        caution_confidence=caution_confidence,
+    )
+
+
 def load_config(
     override_path: str | Path | None = None,
     cli_overrides: dict[str, Any] | None = None,
     default_path: str | Path = Path("config/default.yaml"),
     perception_overrides: dict[str, Any] | None = None,
+    control_overrides: dict[str, Any] | None = None,
 ) -> PipelineConfig:
     """Load default YAML, merge optional overrides, and validate all fields upfront."""
     raw = _load_yaml_dict(Path(default_path), "default")
@@ -291,6 +454,11 @@ def load_config(
         filtered_p = {k: v for k, v in perception_overrides.items() if v is not None}
         if filtered_p:
             raw = _deep_merge(raw, {"perception": filtered_p})
+
+    if control_overrides:
+        filtered_c = {k: v for k, v in control_overrides.items() if v is not None}
+        if filtered_c:
+            raw = _deep_merge(raw, {"control": filtered_c})
 
     unknown_sections = set(raw.keys()) - ALLOWED_TOP_SECTIONS
     if unknown_sections:
@@ -346,5 +514,10 @@ def load_config(
         default_fps=default_fps,
     )
     perception_cfg = _parse_perception_config(raw.get("perception"))
-    extras = {k: copy.deepcopy(v) for k, v in raw.items() if k not in {"run", "perception"}}
-    return PipelineConfig(run=run_cfg, perception=perception_cfg, extras=extras)
+    control_cfg = _parse_control_config(raw.get("control"))
+    extras = {
+        k: copy.deepcopy(v) for k, v in raw.items() if k not in {"run", "perception", "control"}
+    }
+    return PipelineConfig(
+        run=run_cfg, perception=perception_cfg, control=control_cfg, extras=extras
+    )

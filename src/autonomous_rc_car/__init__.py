@@ -2,6 +2,7 @@
 
 from autonomous_rc_car.config import (
     ConfigError,
+    ControlConfig,
     PerceptionConfig,
     PipelineConfig,
     RunConfig,
@@ -24,6 +25,7 @@ from autonomous_rc_car.contracts import (
     RunSummary,
     clamp_command,
 )
+from autonomous_rc_car.controller import DrivingController
 from autonomous_rc_car.overlay import LaneOverlayRenderer
 from autonomous_rc_car.perception import LaneDetector
 from autonomous_rc_car.pipeline import Pipeline
@@ -33,8 +35,10 @@ from autonomous_rc_car.sources import VideoFileSource
 __all__ = [
     "CommandSink",
     "ConfigError",
+    "ControlConfig",
     "ControlStage",
     "DrivingCommand",
+    "DrivingController",
     "Frame",
     "FrameSource",
     "LaneDetector",

@@ -21,6 +21,9 @@ def test_load_default_config() -> None:
     assert cfg.perception.track_polarity == "auto"
     assert cfg.perception.lane_mode == "road"
     assert cfg.perception.debug_overlay is False
+    assert cfg.control.max_speed == 70.0
+    assert cfg.control.min_speed == 25.0
+    assert cfg.control.k_offset == 2.2
 
 
 def test_override_deep_merge_and_extras_preserved(tmp_path: Path) -> None:
@@ -34,6 +37,8 @@ perception:
   lane_width_m: 0.25
 control:
   max_speed: 60
+sim:
+  fps: 30
 """.strip(),
         encoding="utf-8",
     )
@@ -41,14 +46,18 @@ control:
         override_path=override,
         cli_overrides={"video_path": "data/videos/8.mp4"},
         perception_overrides={"debug_overlay": True},
+        control_overrides={"min_speed": 20.0},
     )
     assert cfg.run.video_path == "data/videos/8.mp4"
     assert cfg.run.max_duration_s == 12.5
     assert cfg.run.record is False
     assert cfg.perception.lane_width_m == 0.25
     assert cfg.perception.debug_overlay is True
-    assert cfg.extras["control"] == {"max_speed": 60}
-    assert cfg.to_dict()["control"] == {"max_speed": 60}
+    assert cfg.control.max_speed == 60.0
+    assert cfg.control.min_speed == 20.0
+    assert cfg.extras["sim"] == {"fps": 30}
+    assert cfg.to_dict()["sim"] == {"fps": 30}
+    assert cfg.to_dict()["control"]["max_speed"] == 60.0
     assert cfg.to_dict()["perception"]["lane_width_m"] == 0.25
 
 
@@ -97,6 +106,25 @@ def test_invalid_configs_fail_fast(tmp_path: Path) -> None:
 )
 def test_invalid_perception_configs_fail_fast(tmp_path: Path, yaml_body: str, match: str) -> None:
     p = tmp_path / "bad_perc.yaml"
+    p.write_text(yaml_body, encoding="utf-8")
+    with pytest.raises(ConfigError, match=match):
+        load_config(override_path=p)
+
+
+@pytest.mark.parametrize(
+    ("yaml_body", "match"),
+    [
+        ("control:\n  bogus: 1\n", "Unknown key"),
+        ("control:\n  min_speed: 80\n  max_speed: 50\n", "min_speed"),
+        ("control:\n  max_speed: 120\n", "max_speed"),
+        ("control:\n  min_confidence: 0.8\n  caution_confidence: 0.5\n", "min_confidence"),
+        ("control:\n  k_offset: -1\n", "k_offset"),
+        ("control:\n  steer_smoothing: 0.0\n", "steer_smoothing"),
+        ("control:\n  max_steer_rate_per_s: 0\n", "max_steer_rate_per_s"),
+    ],
+)
+def test_invalid_control_configs_fail_fast(tmp_path: Path, yaml_body: str, match: str) -> None:
+    p = tmp_path / "bad_ctrl.yaml"
     p.write_text(yaml_body, encoding="utf-8")
     with pytest.raises(ConfigError, match=match):
         load_config(override_path=p)

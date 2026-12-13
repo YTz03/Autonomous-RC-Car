@@ -8,6 +8,7 @@ from typing import Sequence
 
 from autonomous_rc_car.config import ConfigError, load_config
 from autonomous_rc_car.contracts import NullCommandSink
+from autonomous_rc_car.controller import DrivingController
 from autonomous_rc_car.overlay import LaneOverlayRenderer
 from autonomous_rc_car.perception import LaneDetector
 from autonomous_rc_car.pipeline import Pipeline
@@ -102,6 +103,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             source=source,
             sink=NullCommandSink(),
             perception=LaneDetector(cfg.perception),
+            control=DrivingController(cfg.control),
             overlay=LaneOverlayRenderer(debug_overlay=cfg.perception.debug_overlay),
             recorder=recorder,
             max_duration_s=cfg.run.max_duration_s,

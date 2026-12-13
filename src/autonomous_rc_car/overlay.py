@@ -1,4 +1,4 @@
-"""Overlay renderer drawing the yellow lane center line and optional diagnostics."""
+"""Overlay renderer drawing the yellow lane center line, Gate 2a controls, and optional diagnostics."""
 
 from __future__ import annotations
 
@@ -11,13 +11,16 @@ _YELLOW_BGR = (0, 255, 255)
 _GREEN_BGR = (0, 220, 0)
 _ORANGE_BGR = (0, 140, 255)
 _CYAN_BGR = (220, 200, 0)
+_WHITE_BGR = (255, 255, 255)
+_STOP_RED_BGR = (80, 80, 255)
 
 
 class LaneOverlayRenderer:
-    """OverlayStage rendering the lane center line in bright yellow."""
+    """OverlayStage rendering the yellow center line, Gate 2a Wheel/Speed box, and optional diagnostics."""
 
-    def __init__(self, debug_overlay: bool = False) -> None:
+    def __init__(self, debug_overlay: bool = False, show_controls: bool = True) -> None:
         self.debug_overlay = bool(debug_overlay)
+        self.show_controls = bool(show_controls)
 
     def render(
         self,
@@ -65,6 +68,47 @@ class LaneOverlayRenderer:
                     lineType=cv2.LINE_AA,
                 )
 
+        box_bottom = 10
+        if self.show_controls:
+            ctrl_scale = max(0.48, orig_w / 1150.0)
+            ctrl_thick = 2 if orig_w >= 480 else 1
+            wheel_txt = f"Wheel: {round(cmd.wheel):d}%"
+            speed_txt = f"Speed: {round(cmd.speed):d}%"
+            (w1, h1), _ = cv2.getTextSize(wheel_txt, cv2.FONT_HERSHEY_SIMPLEX, ctrl_scale, ctrl_thick)
+            (w2, h2), _ = cv2.getTextSize(speed_txt, cv2.FONT_HERSHEY_SIMPLEX, ctrl_scale, ctrl_thick)
+            pad_x, pad_y, gap_y = 10, 8, 8
+            x0, y0 = 10, 10
+            x1 = min(orig_w - 2, x0 + max(w1, w2) + 2 * pad_x)
+            y1 = min(orig_h - 2, y0 + h1 + h2 + 2 * pad_y + gap_y)
+            box_bottom = y1
+
+            roi_bg = vis[y0:y1, x0:x1]
+            if roi_bg.size > 0:
+                dark = np.full_like(roi_bg, (18, 18, 18))
+                cv2.addWeighted(dark, 0.55, roi_bg, 0.45, 0.0, dst=roi_bg)
+
+            txt_color = _STOP_RED_BGR if cmd.state == "FAILSAFE_STOP" else _WHITE_BGR
+            cv2.putText(
+                vis,
+                wheel_txt,
+                (x0 + pad_x, y0 + pad_y + h1),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                ctrl_scale,
+                txt_color,
+                ctrl_thick,
+                cv2.LINE_AA,
+            )
+            cv2.putText(
+                vis,
+                speed_txt,
+                (x0 + pad_x, y0 + pad_y + h1 + gap_y + h2),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                ctrl_scale,
+                txt_color,
+                ctrl_thick,
+                cv2.LINE_AA,
+            )
+
         if self.debug_overlay:
             state = (
                 perception.debug_info.get("state", "VALID" if perception.valid else "LOST")
@@ -77,14 +121,15 @@ class LaneOverlayRenderer:
                 else "-"
             )
             hud = (
-                f"{state} | Conf:{perception.confidence:.2f} | "
+                f"[{cmd.state}] {state} | Conf:{perception.confidence:.2f} | "
                 f"Off:{perception.offset_m:+.3f}m | Curv:{perception.curvature:+.2f} | {pol}"
             )
             font_scale = max(0.45, orig_w / 1400.0)
+            hud_y = min(orig_h - 10, box_bottom + 24) if self.show_controls else max(24, int(orig_h * 0.06))
             cv2.putText(
                 vis,
                 hud,
-                (12, max(24, int(orig_h * 0.06))),
+                (12, hud_y),
                 cv2.FONT_HERSHEY_SIMPLEX,
                 font_scale,
                 _YELLOW_BGR if perception.valid else (0, 0, 255),
