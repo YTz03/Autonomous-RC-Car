@@ -8,6 +8,8 @@ from typing import Sequence
 
 from autonomous_rc_car.config import ConfigError, load_config
 from autonomous_rc_car.contracts import NullCommandSink
+from autonomous_rc_car.overlay import LaneOverlayRenderer
+from autonomous_rc_car.perception import LaneDetector
 from autonomous_rc_car.pipeline import Pipeline
 from autonomous_rc_car.recorder import RunRecorder, make_unique_run_dir
 from autonomous_rc_car.sources import VideoFileSource
@@ -43,6 +45,11 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="Override base runs output directory",
     )
+    parser.add_argument(
+        "--debug-overlay",
+        action="store_true",
+        help="Render diagnostic lane boundaries, ROI, and confidence HUD",
+    )
     return parser
 
 
@@ -62,8 +69,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.runs_dir is not None:
         cli_overrides["runs_dir"] = args.runs_dir
 
+    perception_overrides: dict[str, object] = {}
+    if args.debug_overlay:
+        perception_overrides["debug_overlay"] = True
+
     try:
-        cfg = load_config(override_path=args.config, cli_overrides=cli_overrides)
+        cfg = load_config(
+            override_path=args.config,
+            cli_overrides=cli_overrides,
+            perception_overrides=perception_overrides,
+        )
         source = VideoFileSource(
             path=cfg.run.video_path,
             realtime=cfg.run.realtime,
@@ -86,6 +101,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         pipeline = Pipeline(
             source=source,
             sink=NullCommandSink(),
+            perception=LaneDetector(cfg.perception),
+            overlay=LaneOverlayRenderer(debug_overlay=cfg.perception.debug_overlay),
             recorder=recorder,
             max_duration_s=cfg.run.max_duration_s,
             default_fps=cfg.run.default_fps,

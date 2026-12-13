@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from typing import Protocol, runtime_checkable
+from typing import Any, Protocol, runtime_checkable
 
 import numpy as np
 
@@ -28,6 +28,7 @@ class LanePerceptionResult:
     offset_m: float = 0.0
     heading_rad: float = 0.0
     curvature: float = 0.0
+    debug_info: dict[str, Any] | None = None
 
 
 @dataclass(frozen=True)

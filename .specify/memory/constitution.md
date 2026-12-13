@@ -55,6 +55,7 @@ Between every phase in the Spec Kit cycle (before moving on to the next phase), 
 1. **What was done** in the phase that just finished.
 2. **What the phase's artifact contains and defines** (the key rules, boundaries, and decisions in everyday language).
 3. **A short overall summary** of where the feature stands in the 8-step cycle and what happens next.
+4. **Post-Clarify Component Breakdown:** Specifically after `/speckit-clarify` (before moving to `/speckit-plan`), the handoff MUST include a simple **Input → Component → Output** diagram and a plain-English explanation of what the component receives, what it does internally, what it returns to downstream components, and why any clarified rules matter.
 
 ### Interactive Clarifications
 When asking multiple-choice clarification questions (such as during `/speckit-clarify`), the assistant MUST use the interactive Q&A picker box (`ask_question`) rather than plain text alone, placing the recommended option first and clearly marked.
@@ -90,4 +91,4 @@ This constitution supersedes ad-hoc development practices. Every `/speckit-plan`
 
 Amendments require a documented rationale, an update via `/speckit-constitution`, a semantic version bump (`MAJOR` for principle removal or incompatible redefinition, `MINOR` for a new principle or materially expanded guidance, `PATCH` for wording or clarifications), an updated `Last Amended` date, and alignment checks across downstream specs and plans.
 
-**Version**: 1.3.0 | **Ratified**: 2026-12-13 | **Last Amended**: 2026-12-13
+**Version**: 1.4.0 | **Ratified**: 2026-12-13 | **Last Amended**: 2026-12-13

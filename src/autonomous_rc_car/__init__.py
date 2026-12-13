@@ -1,6 +1,12 @@
 """Core pipeline, contracts, configuration, and run recorder for autonomous_rc_car."""
 
-from autonomous_rc_car.config import ConfigError, PipelineConfig, RunConfig, load_config
+from autonomous_rc_car.config import (
+    ConfigError,
+    PerceptionConfig,
+    PipelineConfig,
+    RunConfig,
+    load_config,
+)
 from autonomous_rc_car.contracts import (
     NEUTRAL_STOP,
     CommandSink,
@@ -18,6 +24,8 @@ from autonomous_rc_car.contracts import (
     RunSummary,
     clamp_command,
 )
+from autonomous_rc_car.overlay import LaneOverlayRenderer
+from autonomous_rc_car.perception import LaneDetector
 from autonomous_rc_car.pipeline import Pipeline
 from autonomous_rc_car.recorder import RunRecorder, make_unique_run_dir
 from autonomous_rc_car.sources import VideoFileSource
@@ -29,6 +37,8 @@ __all__ = [
     "DrivingCommand",
     "Frame",
     "FrameSource",
+    "LaneDetector",
+    "LaneOverlayRenderer",
     "LanePerceptionResult",
     "NEUTRAL_STOP",
     "NeutralController",
@@ -36,6 +46,7 @@ __all__ = [
     "OverlayStage",
     "PassThroughOverlay",
     "PassThroughPerception",
+    "PerceptionConfig",
     "PerceptionStage",
     "Pipeline",
     "PipelineConfig",

@@ -6,3 +6,17 @@ run:
   record: true
   runs_dir: "runs"
   default_fps: 30.0
+
+perception:
+  proc_width: 320
+  proc_height: 180
+  roi_top_ratio: 0.55
+  trapezoid_top_width: 0.45
+  trapezoid_bottom_width: 1.0
+  track_polarity: "auto"
+  lane_mode: "road"
+  lane_width_m: 0.30
+  contrast_threshold: 25.0
+  smoothing_alpha: 0.45
+  hold_frames: 8
+  debug_overlay: false

@@ -1,0 +1,95 @@
+"""Overlay renderer drawing the yellow lane center line and optional diagnostics."""
+
+from __future__ import annotations
+
+import cv2
+import numpy as np
+
+from autonomous_rc_car.contracts import DrivingCommand, Frame, LanePerceptionResult
+
+_YELLOW_BGR = (0, 255, 255)
+_GREEN_BGR = (0, 220, 0)
+_ORANGE_BGR = (0, 140, 255)
+_CYAN_BGR = (220, 200, 0)
+
+
+class LaneOverlayRenderer:
+    """OverlayStage rendering the lane center line in bright yellow."""
+
+    def __init__(self, debug_overlay: bool = False) -> None:
+        self.debug_overlay = bool(debug_overlay)
+
+    def render(
+        self,
+        frame: Frame,
+        perception: LanePerceptionResult,
+        cmd: DrivingCommand,
+    ) -> np.ndarray:
+        """Render overlay onto a copy of frame.image without mutating input."""
+        vis = frame.image.copy()
+        orig_h, orig_w = vis.shape[:2]
+        thickness = max(3, int(round(orig_w / 200.0)))
+
+        if self.debug_overlay and perception.debug_info is not None:
+            info = perception.debug_info
+            roi_poly = info.get("roi_polygon_px")
+            if roi_poly is not None and len(roi_poly) >= 3:
+                cv2.polylines(
+                    vis,
+                    [np.asarray(roi_poly, dtype=np.int32)],
+                    isClosed=True,
+                    color=_CYAN_BGR,
+                    thickness=1,
+                )
+            for key, color in (("left_line_px", _GREEN_BGR), ("right_line_px", _ORANGE_BGR)):
+                pts = info.get(key)
+                if pts is not None and len(pts) >= 2:
+                    cv2.polylines(
+                        vis,
+                        [np.asarray(pts, dtype=np.int32)],
+                        isClosed=False,
+                        color=color,
+                        thickness=max(2, thickness - 1),
+                        lineType=cv2.LINE_AA,
+                    )
+
+        if perception.valid and perception.center_line_px is not None:
+            center_pts = np.asarray(perception.center_line_px, dtype=np.int32)
+            if len(center_pts) >= 2:
+                cv2.polylines(
+                    vis,
+                    [center_pts],
+                    isClosed=False,
+                    color=_YELLOW_BGR,
+                    thickness=thickness,
+                    lineType=cv2.LINE_AA,
+                )
+
+        if self.debug_overlay:
+            state = (
+                perception.debug_info.get("state", "VALID" if perception.valid else "LOST")
+                if perception.debug_info is not None
+                else ("VALID" if perception.valid else "LOST")
+            )
+            pol = (
+                perception.debug_info.get("polarity_used", "-")
+                if perception.debug_info is not None
+                else "-"
+            )
+            hud = (
+                f"{state} | Conf:{perception.confidence:.2f} | "
+                f"Off:{perception.offset_m:+.3f}m | Curv:{perception.curvature:+.2f} | {pol}"
+            )
+            font_scale = max(0.45, orig_w / 1400.0)
+            cv2.putText(
+                vis,
+                hud,
+                (12, max(24, int(orig_h * 0.06))),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                font_scale,
+                _YELLOW_BGR if perception.valid else (0, 0, 255),
+                2,
+                cv2.LINE_AA,
+            )
+
+        return vis
