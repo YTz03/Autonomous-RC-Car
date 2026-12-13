@@ -1,0 +1,17 @@
+.git
+.gitignore
+.DS_Store
+**/__pycache__
+**/*.pyc
+.venv
+venv
+.pytest_cache
+htmlcov
+runs
+bench
+data/videos
+docs/media
+.idea
+.vscode
+.specify
+.agents

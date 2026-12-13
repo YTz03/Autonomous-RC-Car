@@ -1,0 +1,21 @@
+name: autonomous-rc-car
+
+services:
+  app:
+    build: .
+    image: autonomous-rc-car:dev
+    container_name: autonomous-rc-car
+    working_dir: /workspace
+    volumes:
+      - .:/workspace
+    ports:
+      - "8000:8000"
+      # Outbound UDP to the RC car (172.16.11.1:23458) and RTSP (172.16.11.1) work directly over Docker NAT.
+    environment:
+      - PYTHONPATH=/workspace/src
+      - PYTHONUNBUFFERED=1
+      - UV_PROJECT_ENVIRONMENT=/opt/venv
+      - UV_LINK_MODE=copy
+    stdin_open: true
+    tty: true
+    command: sleep infinity

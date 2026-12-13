@@ -1,0 +1,61 @@
+# OS artifacts
+.DS_Store
+._*
+Thumbs.db
+Desktop.ini
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+dist/
+*.egg-info/
+*.egg
+.venv/
+venv/
+env/
+.uv-cache/
+.pytest_cache/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# IDE / editors
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.idea/
+*.swp
+*.swo
+*~
+
+# Docker / local secrets
+.env
+.env.*
+!.env.example
+docker-compose.override.yml
+compose.override.yml
+
+# Generated outputs & heavy media
+runs/*
+!runs/.gitkeep
+!runs/race_log.csv
+bench/
+tmp/
+*.tmp
+*.log
+
+# Large FPV videos (data/videos/labels/ is tracked; small CI clips live in tests/data/)
+data/videos/**/*.mp4
+data/videos/**/*.MP4
+data/videos/**/*.avi
+data/videos/**/*.mov
+data/videos/**/*.MOV
+data/videos/**/*.mkv
