@@ -1,0 +1,138 @@
+"""Per-run artifact recorder (raw.mp4, overlay.mp4, log.csv, meta.json)."""
+
+from __future__ import annotations
+
+import csv
+import json
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+import cv2
+import numpy as np
+
+from autonomous_rc_car.contracts import DrivingCommand, Frame, RunSummary, clamp_command
+
+
+def make_unique_run_dir(
+    runs_dir: str | Path,
+    source_name: str,
+    now: datetime | None = None,
+) -> Path:
+    """Create a collision-free run directory under runs_dir."""
+    base = Path(runs_dir)
+    base.mkdir(parents=True, exist_ok=True)
+    stamp = (now or datetime.now()).strftime("%Y%m%d_%H%M%S")
+    safe_source = "".join(c if c.isalnum() or c in "-_" else "_" for c in source_name).strip("_") or "run"
+    stem = f"{stamp}_{safe_source}"
+
+    candidate = base / stem
+    counter = 1
+    while True:
+        try:
+            candidate.mkdir(parents=False, exist_ok=False)
+            return candidate
+        except FileExistsError:
+            candidate = base / f"{stem}_{counter:02d}"
+            counter += 1
+
+
+class RunRecorder:
+    """Records original video, overlay video, 1:1 command CSV, and metadata JSON."""
+
+    def __init__(
+        self,
+        run_dir: str | Path,
+        fps: float,
+        size: tuple[int, int],
+        config_snapshot: dict[str, Any],
+    ) -> None:
+        self.run_dir = Path(run_dir)
+        self.run_dir.mkdir(parents=True, exist_ok=True)
+        self.fps = float(fps)
+        self.size = (int(size[0]), int(size[1]))
+        self._config_snapshot = config_snapshot
+        self._created_at = datetime.now(timezone.utc).isoformat()
+        self._closed = False
+        self._last_cmd = DrivingCommand(wheel=50.0, speed=0.0, state="NEUTRAL")
+
+        fourcc = cv2.VideoWriter_fourcc(*"mp4v")
+        self._raw_path = self.run_dir / "raw.mp4"
+        self._overlay_path = self.run_dir / "overlay.mp4"
+        self._csv_path = self.run_dir / "log.csv"
+        self._meta_path = self.run_dir / "meta.json"
+
+        self._raw_writer = cv2.VideoWriter(str(self._raw_path), fourcc, self.fps, self.size)
+        self._overlay_writer = cv2.VideoWriter(str(self._overlay_path), fourcc, self.fps, self.size)
+        if not self._raw_writer.isOpened() or not self._overlay_writer.isOpened():
+            self._raw_writer.release()
+            self._overlay_writer.release()
+            raise RuntimeError(f"Failed to initialize VideoWriter in {self.run_dir}")
+
+        self._csv_file = self._csv_path.open("w", newline="", encoding="utf-8")
+        self._csv_writer = csv.writer(self._csv_file)
+        self._csv_writer.writerow(["time", "frame", "wheel", "speed"])
+
+    def write_frame(
+        self,
+        frame: Frame,
+        overlay_image: np.ndarray,
+        cmd: DrivingCommand,
+    ) -> None:
+        """Write one processed frame, its overlay image, and one CSV command row."""
+        if self._closed:
+            return
+        safe_cmd = clamp_command(cmd)
+        self._last_cmd = safe_cmd
+
+        raw_img = frame.image
+        if raw_img.shape[1] != self.size[0] or raw_img.shape[0] != self.size[1]:
+            raw_img = cv2.resize(raw_img, self.size)
+        ovl_img = overlay_image
+        if ovl_img.shape[1] != self.size[0] or ovl_img.shape[0] != self.size[1]:
+            ovl_img = cv2.resize(ovl_img, self.size)
+
+        self._raw_writer.write(raw_img)
+        self._overlay_writer.write(ovl_img)
+        self._csv_writer.writerow([
+            f"{frame.timestamp_s:.3f}",
+            int(frame.frame_index),
+            f"{safe_cmd.wheel:.1f}",
+            f"{safe_cmd.speed:.1f}",
+        ])
+
+    def record_skipped_frame(self, frame: Frame) -> None:
+        """Record a skipped live-source frame to preserve 1:1 raw.mp4 and log.csv parity."""
+        self.write_frame(frame, frame.image, self._last_cmd)
+
+    def close(self, summary: RunSummary) -> None:
+        """Flush and close video/CSV writers and write meta.json (idempotent)."""
+        if self._closed:
+            return
+        self._closed = True
+        try:
+            self._raw_writer.release()
+        finally:
+            try:
+                self._overlay_writer.release()
+            finally:
+                try:
+                    self._csv_file.flush()
+                    self._csv_file.close()
+                finally:
+                    meta = {
+                        "source": summary.source,
+                        "frames": summary.frames,
+                        "duration_s": round(summary.duration_s, 6),
+                        "mean_fps": round(summary.mean_fps, 3),
+                        "source_fps": round(summary.source_fps, 6),
+                        "fps_fallback_used": summary.fps_fallback_used,
+                        "stopped_reason": summary.stopped_reason,
+                        "run_dir": str(self.run_dir),
+                        "created_at": self._created_at,
+                        "config": self._config_snapshot,
+                    }
+                    self._meta_path.write_text(
+                        json.dumps(meta, indent=2) + "\n",
+                        encoding="utf-8",
+                    )

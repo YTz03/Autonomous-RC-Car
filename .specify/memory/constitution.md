@@ -50,6 +50,15 @@ Every feature MUST follow the complete Spec Kit cycle in order:
 7. `/speckit-implement` — execute `tasks.md` inside the Docker container, writing tests alongside implementation and verifying all checks pass.
 8. `/speckit-converge` — assess the implemented codebase against `spec.md`, `plan.md`, and `tasks.md`, appending any unbuilt gaps as new tasks until complete.
 
+### Phase Handoff & Plain-English Summary
+Between every phase in the Spec Kit cycle (before moving on to the next phase), the assistant MUST explain to the user in simple, plain English:
+1. **What was done** in the phase that just finished.
+2. **What the phase's artifact contains and defines** (the key rules, boundaries, and decisions in everyday language).
+3. **A short overall summary** of where the feature stands in the 8-step cycle and what happens next.
+
+### Interactive Clarifications
+When asking multiple-choice clarification questions (such as during `/speckit-clarify`), the assistant MUST use the interactive Q&A picker box (`ask_question`) rather than plain text alone, placing the recommended option first and clearly marked.
+
 ### Assignment Milestone Gates
 Milestones MUST be cleared in sequence:
 1. **Gate 2a (FPV Video Overlay):** Real-time yellow lane center line and Wheel/Speed controls on provided FPV videos.
@@ -81,4 +90,4 @@ This constitution supersedes ad-hoc development practices. Every `/speckit-plan`
 
 Amendments require a documented rationale, an update via `/speckit-constitution`, a semantic version bump (`MAJOR` for principle removal or incompatible redefinition, `MINOR` for a new principle or materially expanded guidance, `PATCH` for wording or clarifications), an updated `Last Amended` date, and alignment checks across downstream specs and plans.
 
-**Version**: 1.1.0 | **Ratified**: 2026-12-13 | **Last Amended**: 2026-12-13
+**Version**: 1.3.0 | **Ratified**: 2026-12-13 | **Last Amended**: 2026-12-13

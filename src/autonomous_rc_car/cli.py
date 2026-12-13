@@ -1,0 +1,104 @@
+"""Command-line interface for running the autonomous_rc_car pipeline."""
+
+from __future__ import annotations
+
+import argparse
+import sys
+from typing import Sequence
+
+from autonomous_rc_car.config import ConfigError, load_config
+from autonomous_rc_car.contracts import NullCommandSink
+from autonomous_rc_car.pipeline import Pipeline
+from autonomous_rc_car.recorder import RunRecorder, make_unique_run_dir
+from autonomous_rc_car.sources import VideoFileSource
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="autonomous_rc_car",
+        description="Run the autonomous RC-car driving pipeline on a video source.",
+    )
+    parser.add_argument("--config", type=str, default=None, help="Optional YAML override file")
+    parser.add_argument("--video", type=str, default=None, help="Override run.video_path")
+    parser.add_argument(
+        "--max-duration",
+        type=float,
+        default=None,
+        help="Maximum source-time duration in seconds (> 0)",
+    )
+    parser.add_argument(
+        "--realtime",
+        action="store_true",
+        default=None,
+        help="Pace playback to native source FPS",
+    )
+    parser.add_argument(
+        "--no-record",
+        action="store_true",
+        help="Disable saving run artifacts",
+    )
+    parser.add_argument(
+        "--runs-dir",
+        type=str,
+        default=None,
+        help="Override base runs output directory",
+    )
+    return parser
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+
+    cli_overrides: dict[str, object] = {}
+    if args.video is not None:
+        cli_overrides["video_path"] = args.video
+    if args.max_duration is not None:
+        cli_overrides["max_duration_s"] = args.max_duration
+    if args.realtime is True:
+        cli_overrides["realtime"] = True
+    if args.no_record:
+        cli_overrides["record"] = False
+    if args.runs_dir is not None:
+        cli_overrides["runs_dir"] = args.runs_dir
+
+    try:
+        cfg = load_config(override_path=args.config, cli_overrides=cli_overrides)
+        source = VideoFileSource(
+            path=cfg.run.video_path,
+            realtime=cfg.run.realtime,
+            default_fps=cfg.run.default_fps,
+        )
+    except (ConfigError, FileNotFoundError, ValueError) as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    recorder: RunRecorder | None = None
+    try:
+        if cfg.run.record:
+            run_dir = make_unique_run_dir(cfg.run.runs_dir, source.name)
+            recorder = RunRecorder(
+                run_dir=run_dir,
+                fps=source.fps,
+                size=source.size,
+                config_snapshot=cfg.to_dict(),
+            )
+        pipeline = Pipeline(
+            source=source,
+            sink=NullCommandSink(),
+            recorder=recorder,
+            max_duration_s=cfg.run.max_duration_s,
+            default_fps=cfg.run.default_fps,
+        )
+        summary = pipeline.run()
+    except Exception as exc:
+        source.close()
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    print(
+        f"Completed run: source={summary.source} frames={summary.frames} "
+        f"duration={summary.duration_s:.2f}s mean_fps={summary.mean_fps:.1f} "
+        f"stopped={summary.stopped_reason} run_dir={summary.run_dir}"
+    )
+    return 0
