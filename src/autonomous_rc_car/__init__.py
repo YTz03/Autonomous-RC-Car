@@ -6,6 +6,7 @@ from autonomous_rc_car.config import (
     PerceptionConfig,
     PipelineConfig,
     RunConfig,
+    SimConfig,
     load_config,
 )
 from autonomous_rc_car.contracts import (
@@ -30,7 +31,9 @@ from autonomous_rc_car.overlay import LaneOverlayRenderer
 from autonomous_rc_car.perception import LaneDetector
 from autonomous_rc_car.pipeline import Pipeline
 from autonomous_rc_car.recorder import RunRecorder, make_unique_run_dir
+from autonomous_rc_car.sim import FpvSimulator, RaceTelemetry, VehicleState
 from autonomous_rc_car.sources import VideoFileSource
+from autonomous_rc_car.tracks import TrackLayout, build_track
 
 __all__ = [
     "CommandSink",
@@ -39,6 +42,7 @@ __all__ = [
     "ControlStage",
     "DrivingCommand",
     "DrivingController",
+    "FpvSimulator",
     "Frame",
     "FrameSource",
     "LaneDetector",
@@ -54,10 +58,15 @@ __all__ = [
     "PerceptionStage",
     "Pipeline",
     "PipelineConfig",
+    "RaceTelemetry",
     "RunConfig",
     "RunRecorder",
     "RunSummary",
+    "SimConfig",
+    "TrackLayout",
+    "VehicleState",
     "VideoFileSource",
+    "build_track",
     "clamp_command",
     "load_config",
     "make_unique_run_dir",

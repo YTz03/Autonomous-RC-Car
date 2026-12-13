@@ -6,7 +6,7 @@ import csv
 import json
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 import cv2
 import numpy as np
@@ -46,12 +46,14 @@ class RunRecorder:
         fps: float,
         size: tuple[int, int],
         config_snapshot: dict[str, Any],
+        extra_meta_provider: Callable[[], dict[str, Any]] | None = None,
     ) -> None:
         self.run_dir = Path(run_dir)
         self.run_dir.mkdir(parents=True, exist_ok=True)
         self.fps = float(fps)
         self.size = (int(size[0]), int(size[1]))
         self._config_snapshot = config_snapshot
+        self._extra_meta_provider = extra_meta_provider
         self._created_at = datetime.now(timezone.utc).isoformat()
         self._closed = False
         self._last_cmd = DrivingCommand(wheel=50.0, speed=0.0, state="NEUTRAL")
@@ -105,7 +107,11 @@ class RunRecorder:
         """Record a skipped live-source frame to preserve 1:1 raw.mp4 and log.csv parity."""
         self.write_frame(frame, frame.image, self._last_cmd)
 
-    def close(self, summary: RunSummary) -> None:
+    def close(
+        self,
+        summary: RunSummary,
+        extra_meta: dict[str, Any] | None = None,
+    ) -> None:
         """Flush and close video/CSV writers and write meta.json (idempotent)."""
         if self._closed:
             return
@@ -132,6 +138,10 @@ class RunRecorder:
                         "created_at": self._created_at,
                         "config": self._config_snapshot,
                     }
+                    if self._extra_meta_provider is not None:
+                        meta.update(self._extra_meta_provider())
+                    if extra_meta:
+                        meta.update(extra_meta)
                     self._meta_path.write_text(
                         json.dumps(meta, indent=2) + "\n",
                         encoding="utf-8",

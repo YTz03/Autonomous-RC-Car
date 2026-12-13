@@ -14,7 +14,7 @@ ALLOWED_TOP_SECTIONS = frozenset({"run", "perception", "control", "sim", "car", 
 ALLOWED_RUN_KEYS = frozenset(
     {"source", "video_path", "realtime", "max_duration_s", "record", "runs_dir", "default_fps"}
 )
-ALLOWED_SOURCES = frozenset({"video"})
+ALLOWED_SOURCES = frozenset({"video", "sim"})
 ALLOWED_PERCEPTION_KEYS = frozenset(
     {
         "proc_width",
@@ -52,6 +52,32 @@ ALLOWED_CONTROL_KEYS = frozenset(
         "caution_confidence",
     }
 )
+ALLOWED_SIM_KEYS = frozenset(
+    {
+        "track",
+        "style",
+        "custom_mat_path",
+        "custom_mat_width_m",
+        "width",
+        "height",
+        "fps",
+        "lane_width_m",
+        "wheelbase_m",
+        "max_speed_mps",
+        "max_steer_rad",
+        "steer_lag_s",
+        "speed_lag_s",
+        "latency_s",
+        "cam_height_m",
+        "cam_pitch_deg",
+        "cam_hfov_deg",
+        "realism",
+        "seed",
+        "max_duration_s",
+    }
+)
+ALLOWED_SIM_TRACKS = frozenset({"oval", "s_curve", "hairpin"})
+ALLOWED_SIM_STYLES = frozenset({"dark_on_light", "light_on_dark"})
 
 
 class ConfigError(ValueError):
@@ -120,9 +146,9 @@ class PerceptionConfig:
 class ControlConfig:
     """Validated settings for Stanley + curvature driving control and fail-safe."""
 
-    k_offset: float = 2.2
-    k_heading: float = 0.70
-    k_curvature: float = 0.18
+    k_offset: float = 3.0
+    k_heading: float = 0.45
+    k_curvature: float = 0.07
     max_steer_rad: float = 0.65
     min_speed: float = 25.0
     max_speed: float = 70.0
@@ -157,12 +183,63 @@ class ControlConfig:
 
 
 @dataclass(frozen=True)
+class SimConfig:
+    """Validated settings for the flat-world FPV simulator."""
+
+    track: str = "oval"
+    style: str = "dark_on_light"
+    custom_mat_path: str | None = None
+    custom_mat_width_m: float = 4.0
+    width: int = 640
+    height: int = 360
+    fps: float = 25.0
+    lane_width_m: float = 0.30
+    wheelbase_m: float = 0.16
+    max_speed_mps: float = 0.85
+    max_steer_rad: float = 0.65
+    steer_lag_s: float = 0.06
+    speed_lag_s: float = 0.12
+    latency_s: float = 0.04
+    cam_height_m: float = 0.095
+    cam_pitch_deg: float = 3.0
+    cam_hfov_deg: float = 78.0
+    realism: bool = True
+    seed: int = 42
+    max_duration_s: float = 60.0
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "track": self.track,
+            "style": self.style,
+            "custom_mat_path": self.custom_mat_path,
+            "custom_mat_width_m": self.custom_mat_width_m,
+            "width": self.width,
+            "height": self.height,
+            "fps": self.fps,
+            "lane_width_m": self.lane_width_m,
+            "wheelbase_m": self.wheelbase_m,
+            "max_speed_mps": self.max_speed_mps,
+            "max_steer_rad": self.max_steer_rad,
+            "steer_lag_s": self.steer_lag_s,
+            "speed_lag_s": self.speed_lag_s,
+            "latency_s": self.latency_s,
+            "cam_height_m": self.cam_height_m,
+            "cam_pitch_deg": self.cam_pitch_deg,
+            "cam_hfov_deg": self.cam_hfov_deg,
+            "realism": self.realism,
+            "seed": self.seed,
+            "max_duration_s": self.max_duration_s,
+        }
+
+
+@dataclass(frozen=True)
 class PipelineConfig:
     """Top-level configuration preserving future feature sections in extras."""
 
     run: RunConfig
     perception: PerceptionConfig = field(default_factory=PerceptionConfig)
     control: ControlConfig = field(default_factory=ControlConfig)
+    sim: SimConfig = field(default_factory=SimConfig)
     extras: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
@@ -170,6 +247,7 @@ class PipelineConfig:
             "run": self.run.to_dict(),
             "perception": self.perception.to_dict(),
             "control": self.control.to_dict(),
+            "sim": self.sim.to_dict(),
         }
         for key, value in self.extras.items():
             data[key] = copy.deepcopy(value)
@@ -431,12 +509,129 @@ def _parse_control_config(raw_section: Any) -> ControlConfig:
     )
 
 
+def _parse_sim_config(raw_section: Any) -> SimConfig:
+    if raw_section is None:
+        return SimConfig()
+    if not isinstance(raw_section, dict):
+        raise ConfigError("Invalid 'sim' section: must be a mapping")
+
+    unknown_keys = set(raw_section.keys()) - ALLOWED_SIM_KEYS
+    if unknown_keys:
+        raise ConfigError(
+            f"Unknown key(s) in 'sim' config: {', '.join(sorted(unknown_keys))}"
+        )
+
+    track = raw_section.get("track", "oval")
+    if not isinstance(track, str) or track not in ALLOWED_SIM_TRACKS:
+        raise ConfigError(f"Invalid config 'sim.track': {track!r}")
+
+    style = raw_section.get("style", "dark_on_light")
+    if not isinstance(style, str) or style not in ALLOWED_SIM_STYLES:
+        raise ConfigError(f"Invalid config 'sim.style': {style!r}")
+
+    custom_mat_path = raw_section.get("custom_mat_path", None)
+    if custom_mat_path is not None:
+        if not isinstance(custom_mat_path, str) or not custom_mat_path.strip():
+            raise ConfigError("Invalid config 'sim.custom_mat_path': must be a non-empty string or null")
+        if not Path(custom_mat_path).is_file():
+            raise ConfigError(f"Invalid config 'sim.custom_mat_path': file not found: {custom_mat_path}")
+
+    custom_mat_width_m = _validate_float_range(
+        raw_section.get("custom_mat_width_m", 4.0),
+        "sim.custom_mat_width_m",
+        0.5,
+        100.0,
+        low_inclusive=False,
+    )
+    width = _validate_int_min(raw_section.get("width", 640), "sim.width", 160)
+    height = _validate_int_min(raw_section.get("height", 360), "sim.height", 120)
+    fps = _validate_positive_float(raw_section.get("fps", 25.0), "sim.fps")
+    lane_width_m = _validate_float_range(
+        raw_section.get("lane_width_m", 0.30),
+        "sim.lane_width_m",
+        0.05,
+        2.0,
+        low_inclusive=False,
+    )
+    wheelbase_m = _validate_float_range(
+        raw_section.get("wheelbase_m", 0.16),
+        "sim.wheelbase_m",
+        0.02,
+        1.0,
+        low_inclusive=False,
+    )
+    max_speed_mps = _validate_float_range(
+        raw_section.get("max_speed_mps", 0.85),
+        "sim.max_speed_mps",
+        0.05,
+        10.0,
+        low_inclusive=False,
+    )
+    max_steer_rad = _validate_float_range(
+        raw_section.get("max_steer_rad", 0.65),
+        "sim.max_steer_rad",
+        0.05,
+        1.3,
+        low_inclusive=False,
+    )
+    steer_lag_s = _validate_non_negative_float(raw_section.get("steer_lag_s", 0.06), "sim.steer_lag_s")
+    speed_lag_s = _validate_non_negative_float(raw_section.get("speed_lag_s", 0.12), "sim.speed_lag_s")
+    latency_s = _validate_non_negative_float(raw_section.get("latency_s", 0.04), "sim.latency_s")
+    cam_height_m = _validate_float_range(
+        raw_section.get("cam_height_m", 0.095),
+        "sim.cam_height_m",
+        0.01,
+        1.0,
+        low_inclusive=False,
+    )
+    cam_pitch_deg = _validate_float_range(
+        raw_section.get("cam_pitch_deg", 3.0), "sim.cam_pitch_deg", 0.0, 45.0
+    )
+    cam_hfov_deg = _validate_float_range(
+        raw_section.get("cam_hfov_deg", 78.0),
+        "sim.cam_hfov_deg",
+        20.0,
+        140.0,
+        low_inclusive=False,
+        high_inclusive=False,
+    )
+    realism = _validate_bool(raw_section.get("realism", True), "sim.realism")
+    seed = _validate_int_min(raw_section.get("seed", 42), "sim.seed", 0)
+    max_duration_s = _validate_positive_float(
+        raw_section.get("max_duration_s", 60.0), "sim.max_duration_s"
+    )
+
+    return SimConfig(
+        track=track,
+        style=style,
+        custom_mat_path=custom_mat_path,
+        custom_mat_width_m=custom_mat_width_m,
+        width=width,
+        height=height,
+        fps=fps,
+        lane_width_m=lane_width_m,
+        wheelbase_m=wheelbase_m,
+        max_speed_mps=max_speed_mps,
+        max_steer_rad=max_steer_rad,
+        steer_lag_s=steer_lag_s,
+        speed_lag_s=speed_lag_s,
+        latency_s=latency_s,
+        cam_height_m=cam_height_m,
+        cam_pitch_deg=cam_pitch_deg,
+        cam_hfov_deg=cam_hfov_deg,
+        realism=realism,
+        seed=seed,
+        max_duration_s=max_duration_s,
+    )
+
+
 def load_config(
     override_path: str | Path | None = None,
     cli_overrides: dict[str, Any] | None = None,
     default_path: str | Path = Path("config/default.yaml"),
     perception_overrides: dict[str, Any] | None = None,
     control_overrides: dict[str, Any] | None = None,
+    sim_overrides: dict[str, Any] | None = None,
 ) -> PipelineConfig:
     """Load default YAML, merge optional overrides, and validate all fields upfront."""
     raw = _load_yaml_dict(Path(default_path), "default")
@@ -460,6 +655,11 @@ def load_config(
         if filtered_c:
             raw = _deep_merge(raw, {"control": filtered_c})
 
+    if sim_overrides:
+        filtered_s = {k: v for k, v in sim_overrides.items() if v is not None}
+        if filtered_s:
+            raw = _deep_merge(raw, {"sim": filtered_s})
+
     unknown_sections = set(raw.keys()) - ALLOWED_TOP_SECTIONS
     if unknown_sections:
         raise ConfigError(
@@ -482,7 +682,7 @@ def load_config(
             f"Invalid config 'run.source': {source!r} (allowed: {', '.join(sorted(ALLOWED_SOURCES))})"
         )
 
-    video_path = run_raw.get("video_path")
+    video_path = run_raw.get("video_path", "data/videos/4.mp4" if source == "sim" else None)
     if not isinstance(video_path, str) or not video_path.strip():
         raise ConfigError("Invalid config 'run.video_path': must be a non-empty string")
     if source == "video" and not Path(video_path).is_file():
@@ -515,9 +715,10 @@ def load_config(
     )
     perception_cfg = _parse_perception_config(raw.get("perception"))
     control_cfg = _parse_control_config(raw.get("control"))
+    sim_cfg = _parse_sim_config(raw.get("sim"))
     extras = {
-        k: copy.deepcopy(v) for k, v in raw.items() if k not in {"run", "perception", "control"}
+        k: copy.deepcopy(v) for k, v in raw.items() if k not in {"run", "perception", "control", "sim"}
     }
     return PipelineConfig(
-        run=run_cfg, perception=perception_cfg, control=control_cfg, extras=extras
+        run=run_cfg, perception=perception_cfg, control=control_cfg, sim=sim_cfg, extras=extras
     )

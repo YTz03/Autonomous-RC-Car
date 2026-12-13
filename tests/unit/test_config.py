@@ -23,7 +23,10 @@ def test_load_default_config() -> None:
     assert cfg.perception.debug_overlay is False
     assert cfg.control.max_speed == 70.0
     assert cfg.control.min_speed == 25.0
-    assert cfg.control.k_offset == 2.2
+    assert cfg.control.k_offset == 3.0
+    assert cfg.sim.track == "oval"
+    assert cfg.sim.style == "dark_on_light"
+    assert cfg.sim.realism is True
 
 
 def test_override_deep_merge_and_extras_preserved(tmp_path: Path) -> None:
@@ -39,6 +42,8 @@ control:
   max_speed: 60
 sim:
   fps: 30
+car:
+  ip: "172.16.11.1"
 """.strip(),
         encoding="utf-8",
     )
@@ -47,6 +52,7 @@ sim:
         cli_overrides={"video_path": "data/videos/8.mp4"},
         perception_overrides={"debug_overlay": True},
         control_overrides={"min_speed": 20.0},
+        sim_overrides={"seed": 7},
     )
     assert cfg.run.video_path == "data/videos/8.mp4"
     assert cfg.run.max_duration_s == 12.5
@@ -55,8 +61,11 @@ sim:
     assert cfg.perception.debug_overlay is True
     assert cfg.control.max_speed == 60.0
     assert cfg.control.min_speed == 20.0
-    assert cfg.extras["sim"] == {"fps": 30}
-    assert cfg.to_dict()["sim"] == {"fps": 30}
+    assert cfg.sim.fps == 30.0
+    assert cfg.sim.seed == 7
+    assert cfg.extras["car"] == {"ip": "172.16.11.1"}
+    assert cfg.to_dict()["car"] == {"ip": "172.16.11.1"}
+    assert cfg.to_dict()["sim"]["fps"] == 30.0
     assert cfg.to_dict()["control"]["max_speed"] == 60.0
     assert cfg.to_dict()["perception"]["lane_width_m"] == 0.25
 
@@ -125,6 +134,26 @@ def test_invalid_perception_configs_fail_fast(tmp_path: Path, yaml_body: str, ma
 )
 def test_invalid_control_configs_fail_fast(tmp_path: Path, yaml_body: str, match: str) -> None:
     p = tmp_path / "bad_ctrl.yaml"
+    p.write_text(yaml_body, encoding="utf-8")
+    with pytest.raises(ConfigError, match=match):
+        load_config(override_path=p)
+
+
+@pytest.mark.parametrize(
+    ("yaml_body", "match"),
+    [
+        ("sim:\n  bogus: 1\n", "Unknown key"),
+        ("sim:\n  track: figure8\n", "sim.track"),
+        ("sim:\n  style: neon\n", "sim.style"),
+        ("sim:\n  custom_mat_path: /tmp/does_not_exist_mat.png\n", "custom_mat_path"),
+        ("sim:\n  width: 100\n", "sim.width"),
+        ("sim:\n  fps: 0\n", "sim.fps"),
+        ("sim:\n  latency_s: -0.1\n", "sim.latency_s"),
+        ("sim:\n  seed: -1\n", "sim.seed"),
+    ],
+)
+def test_invalid_sim_configs_fail_fast(tmp_path: Path, yaml_body: str, match: str) -> None:
+    p = tmp_path / "bad_sim.yaml"
     p.write_text(yaml_body, encoding="utf-8")
     with pytest.raises(ConfigError, match=match):
         load_config(override_path=p)

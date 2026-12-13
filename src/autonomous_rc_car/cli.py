@@ -7,12 +7,13 @@ import sys
 from typing import Sequence
 
 from autonomous_rc_car.config import ConfigError, load_config
-from autonomous_rc_car.contracts import NullCommandSink
+from autonomous_rc_car.contracts import CommandSink, FrameSource, NullCommandSink
 from autonomous_rc_car.controller import DrivingController
 from autonomous_rc_car.overlay import LaneOverlayRenderer
 from autonomous_rc_car.perception import LaneDetector
 from autonomous_rc_car.pipeline import Pipeline
 from autonomous_rc_car.recorder import RunRecorder, make_unique_run_dir
+from autonomous_rc_car.sim import FpvSimulator
 from autonomous_rc_car.sources import VideoFileSource
 
 
@@ -22,7 +23,33 @@ def build_parser() -> argparse.ArgumentParser:
         description="Run the autonomous RC-car driving pipeline on a video source.",
     )
     parser.add_argument("--config", type=str, default=None, help="Optional YAML override file")
+    parser.add_argument(
+        "--source",
+        type=str,
+        default=None,
+        choices=["video", "sim"],
+        help="Override run.source (video or sim)",
+    )
     parser.add_argument("--video", type=str, default=None, help="Override run.video_path")
+    parser.add_argument(
+        "--track",
+        type=str,
+        default=None,
+        help="Override sim.track (oval, s_curve, hairpin)",
+    )
+    parser.add_argument(
+        "--sim-style",
+        type=str,
+        default=None,
+        choices=["dark_on_light", "light_on_dark"],
+        help="Override sim.style",
+    )
+    parser.add_argument("--seed", type=int, default=None, help="Override sim.seed")
+    parser.add_argument(
+        "--no-realism",
+        action="store_true",
+        help="Disable simulated camera realism perturbations",
+    )
     parser.add_argument(
         "--max-duration",
         type=float,
@@ -59,6 +86,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     cli_overrides: dict[str, object] = {}
+    if args.source is not None:
+        cli_overrides["source"] = args.source
     if args.video is not None:
         cli_overrides["video_path"] = args.video
     if args.max_duration is not None:
@@ -74,17 +103,43 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.debug_overlay:
         perception_overrides["debug_overlay"] = True
 
+    sim_overrides: dict[str, object] = {}
+    if args.track is not None:
+        sim_overrides["track"] = args.track
+    if args.sim_style is not None:
+        sim_overrides["style"] = args.sim_style
+    if args.seed is not None:
+        sim_overrides["seed"] = args.seed
+    if args.no_realism:
+        sim_overrides["realism"] = False
+
+    sim_instance: FpvSimulator | None = None
     try:
         cfg = load_config(
             override_path=args.config,
             cli_overrides=cli_overrides,
             perception_overrides=perception_overrides,
+            sim_overrides=sim_overrides,
         )
-        source = VideoFileSource(
-            path=cfg.run.video_path,
-            realtime=cfg.run.realtime,
-            default_fps=cfg.run.default_fps,
-        )
+        source: FrameSource
+        sink: CommandSink
+        if cfg.run.source == "sim":
+            sim_instance = FpvSimulator(cfg.sim)
+            source = sim_instance
+            sink = sim_instance
+            effective_max_dur = (
+                cfg.run.max_duration_s
+                if cfg.run.max_duration_s is not None
+                else cfg.sim.max_duration_s
+            )
+        else:
+            source = VideoFileSource(
+                path=cfg.run.video_path,
+                realtime=cfg.run.realtime,
+                default_fps=cfg.run.default_fps,
+            )
+            sink = NullCommandSink()
+            effective_max_dur = cfg.run.max_duration_s
     except (ConfigError, FileNotFoundError, ValueError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
@@ -93,20 +148,26 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         if cfg.run.record:
             run_dir = make_unique_run_dir(cfg.run.runs_dir, source.name)
+            extra_provider = (
+                (lambda: {"race_telemetry": sim_instance.telemetry().to_dict()})
+                if sim_instance is not None
+                else None
+            )
             recorder = RunRecorder(
                 run_dir=run_dir,
                 fps=source.fps,
                 size=source.size,
                 config_snapshot=cfg.to_dict(),
+                extra_meta_provider=extra_provider,
             )
         pipeline = Pipeline(
             source=source,
-            sink=NullCommandSink(),
+            sink=sink,
             perception=LaneDetector(cfg.perception),
             control=DrivingController(cfg.control),
             overlay=LaneOverlayRenderer(debug_overlay=cfg.perception.debug_overlay),
             recorder=recorder,
-            max_duration_s=cfg.run.max_duration_s,
+            max_duration_s=effective_max_dur,
             default_fps=cfg.run.default_fps,
         )
         summary = pipeline.run()
@@ -120,4 +181,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         f"duration={summary.duration_s:.2f}s mean_fps={summary.mean_fps:.1f} "
         f"stopped={summary.stopped_reason} run_dir={summary.run_dir}"
     )
+    if sim_instance is not None:
+        tel = sim_instance.telemetry()
+        print(
+            f"race_telemetry: track={tel.track} laps={tel.laps_completed} "
+            f"lap_times={[round(t, 2) for t in tel.lap_times_s]} "
+            f"exits={tel.lane_exits} mean_off={tel.mean_abs_offset_m:.3f}m "
+            f"passed={tel.passed_min_goal}"
+        )
     return 0
