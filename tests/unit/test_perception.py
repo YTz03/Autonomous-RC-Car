@@ -5,9 +5,9 @@ from __future__ import annotations
 import cv2
 import numpy as np
 
-from autonomous_rc_car.config import PerceptionConfig
-from autonomous_rc_car.contracts import Frame
-from autonomous_rc_car.perception import LaneDetector
+from autonomous_rc_car.core_pipeline.config import PerceptionConfig
+from autonomous_rc_car.core_pipeline.contracts import Frame
+from autonomous_rc_car.lane_perception.detector import LaneDetector
 
 
 def _make_synthetic_fpv(

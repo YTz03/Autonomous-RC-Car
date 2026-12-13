@@ -6,9 +6,9 @@ import math
 
 import numpy as np
 
-from autonomous_rc_car.config import ControlConfig
-from autonomous_rc_car.contracts import LanePerceptionResult
-from autonomous_rc_car.controller import DrivingController
+from autonomous_rc_car.core_pipeline.config import ControlConfig
+from autonomous_rc_car.core_pipeline.contracts import LanePerceptionResult
+from autonomous_rc_car.driving_controller.controller import DrivingController
 
 
 def test_steering_polarity_neutral_and_curve_speed_reduction() -> None:

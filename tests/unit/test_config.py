@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from autonomous_rc_car.config import ConfigError, load_config
+from autonomous_rc_car.core_pipeline.config import ConfigError, load_config
 
 
 def test_load_default_config() -> None:

@@ -1,17 +1,10 @@
 """Core pipeline, contracts, configuration, and run recorder for autonomous_rc_car."""
 
-from autonomous_rc_car.config import (
-    ConfigError,
-    ControlConfig,
-    PerceptionConfig,
-    PipelineConfig,
-    RunConfig,
-    SimConfig,
-    load_config,
-)
-from autonomous_rc_car.contracts import (
+from autonomous_rc_car.core_pipeline import (
     NEUTRAL_STOP,
     CommandSink,
+    ConfigError,
+    ControlConfig,
     ControlStage,
     DrivingCommand,
     Frame,
@@ -22,18 +15,28 @@ from autonomous_rc_car.contracts import (
     OverlayStage,
     PassThroughOverlay,
     PassThroughPerception,
+    PerceptionConfig,
     PerceptionStage,
+    Pipeline,
+    PipelineConfig,
+    RunConfig,
+    RunRecorder,
     RunSummary,
+    SimConfig,
+    VideoFileSource,
     clamp_command,
+    load_config,
+    make_unique_run_dir,
 )
-from autonomous_rc_car.controller import DrivingController
-from autonomous_rc_car.overlay import LaneOverlayRenderer
-from autonomous_rc_car.perception import LaneDetector
-from autonomous_rc_car.pipeline import Pipeline
-from autonomous_rc_car.recorder import RunRecorder, make_unique_run_dir
-from autonomous_rc_car.sim import FpvSimulator, RaceTelemetry, VehicleState
-from autonomous_rc_car.sources import VideoFileSource
-from autonomous_rc_car.tracks import TrackLayout, build_track
+from autonomous_rc_car.driving_controller import DrivingController
+from autonomous_rc_car.fpv_simulator import (
+    FpvSimulator,
+    RaceTelemetry,
+    TrackLayout,
+    VehicleState,
+    build_track,
+)
+from autonomous_rc_car.lane_perception import LaneDetector, LaneOverlayRenderer
 
 __all__ = [
     "CommandSink",

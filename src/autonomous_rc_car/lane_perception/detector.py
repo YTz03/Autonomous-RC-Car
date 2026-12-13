@@ -8,8 +8,8 @@ from typing import Any
 import cv2
 import numpy as np
 
-from autonomous_rc_car.config import PerceptionConfig
-from autonomous_rc_car.contracts import Frame, LanePerceptionResult
+from autonomous_rc_car.core_pipeline.config import PerceptionConfig
+from autonomous_rc_car.core_pipeline.contracts import Frame, LanePerceptionResult
 
 _BEV_W = 240
 _BEV_H = 240

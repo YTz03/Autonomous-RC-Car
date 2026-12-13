@@ -11,7 +11,7 @@ from typing import Any, Callable
 import cv2
 import numpy as np
 
-from autonomous_rc_car.contracts import DrivingCommand, Frame, RunSummary, clamp_command
+from autonomous_rc_car.core_pipeline.contracts import DrivingCommand, Frame, RunSummary, clamp_command
 
 
 def make_unique_run_dir(

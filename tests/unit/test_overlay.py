@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import numpy as np
 
-from autonomous_rc_car.contracts import DrivingCommand, Frame, LanePerceptionResult
-from autonomous_rc_car.overlay import LaneOverlayRenderer
+from autonomous_rc_car.core_pipeline.contracts import DrivingCommand, Frame, LanePerceptionResult
+from autonomous_rc_car.lane_perception.overlay import LaneOverlayRenderer
 
 
 def test_overlay_draws_yellow_center_line_and_controls_without_mutating_input() -> None:

@@ -11,13 +11,13 @@ import numpy as np
 import pytest
 
 from autonomous_rc_car.cli import main
-from autonomous_rc_car.config import PerceptionConfig
-from autonomous_rc_car.contracts import NullCommandSink
-from autonomous_rc_car.overlay import LaneOverlayRenderer
-from autonomous_rc_car.perception import LaneDetector
-from autonomous_rc_car.pipeline import Pipeline
-from autonomous_rc_car.recorder import RunRecorder, make_unique_run_dir
-from autonomous_rc_car.sources import VideoFileSource
+from autonomous_rc_car.core_pipeline.config import PerceptionConfig
+from autonomous_rc_car.core_pipeline.contracts import NullCommandSink
+from autonomous_rc_car.core_pipeline.pipeline import Pipeline
+from autonomous_rc_car.core_pipeline.recorder import RunRecorder, make_unique_run_dir
+from autonomous_rc_car.core_pipeline.sources import VideoFileSource
+from autonomous_rc_car.lane_perception.detector import LaneDetector
+from autonomous_rc_car.lane_perception.overlay import LaneOverlayRenderer
 
 
 @pytest.mark.parametrize(

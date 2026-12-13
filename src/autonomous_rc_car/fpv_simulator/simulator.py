@@ -10,9 +10,9 @@ from typing import Any
 import cv2
 import numpy as np
 
-from autonomous_rc_car.config import SimConfig
-from autonomous_rc_car.contracts import NEUTRAL_STOP, DrivingCommand, Frame, clamp_command
-from autonomous_rc_car.tracks import TrackLayout, build_track
+from autonomous_rc_car.core_pipeline.config import SimConfig
+from autonomous_rc_car.core_pipeline.contracts import NEUTRAL_STOP, DrivingCommand, Frame, clamp_command
+from autonomous_rc_car.fpv_simulator.tracks import TrackLayout, build_track
 
 
 @dataclass

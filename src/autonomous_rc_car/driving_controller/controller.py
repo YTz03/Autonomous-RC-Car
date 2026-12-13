@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import math
 
-from autonomous_rc_car.config import ControlConfig
-from autonomous_rc_car.contracts import DrivingCommand, LanePerceptionResult, clamp_command
+from autonomous_rc_car.core_pipeline.config import ControlConfig
+from autonomous_rc_car.core_pipeline.contracts import DrivingCommand, LanePerceptionResult, clamp_command
 
 _NOMINAL_DT_S = 1.0 / 30.0
 _MAX_DT_S = 0.25

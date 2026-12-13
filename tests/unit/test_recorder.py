@@ -10,8 +10,8 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from autonomous_rc_car.contracts import DrivingCommand, Frame, RunSummary
-from autonomous_rc_car.recorder import RunRecorder, make_unique_run_dir
+from autonomous_rc_car.core_pipeline.contracts import DrivingCommand, Frame, RunSummary
+from autonomous_rc_car.core_pipeline.recorder import RunRecorder, make_unique_run_dir
 
 
 def test_make_unique_run_dir_handles_same_second_collisions(tmp_path: Path) -> None:

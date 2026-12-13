@@ -8,11 +8,11 @@ import cv2
 import numpy as np
 import pytest
 
-from autonomous_rc_car.config import PerceptionConfig, SimConfig
-from autonomous_rc_car.contracts import NEUTRAL_STOP, DrivingCommand
-from autonomous_rc_car.perception import LaneDetector
-from autonomous_rc_car.sim import FpvSimulator
-from autonomous_rc_car.tracks import build_track
+from autonomous_rc_car.core_pipeline.config import PerceptionConfig, SimConfig
+from autonomous_rc_car.core_pipeline.contracts import NEUTRAL_STOP, DrivingCommand
+from autonomous_rc_car.fpv_simulator.simulator import FpvSimulator
+from autonomous_rc_car.fpv_simulator.tracks import build_track
+from autonomous_rc_car.lane_perception.detector import LaneDetector
 
 
 @pytest.mark.parametrize("track_name", ["oval", "s_curve", "hairpin"])

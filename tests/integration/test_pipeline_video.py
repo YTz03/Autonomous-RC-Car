@@ -12,16 +12,16 @@ import cv2
 import numpy as np
 import pytest
 
-from autonomous_rc_car.contracts import (
+from autonomous_rc_car.core_pipeline.contracts import (
     NEUTRAL_STOP,
     DrivingCommand,
     Frame,
     LanePerceptionResult,
     NullCommandSink,
 )
-from autonomous_rc_car.pipeline import Pipeline
-from autonomous_rc_car.recorder import RunRecorder, make_unique_run_dir
-from autonomous_rc_car.sources import VideoFileSource
+from autonomous_rc_car.core_pipeline.pipeline import Pipeline
+from autonomous_rc_car.core_pipeline.recorder import RunRecorder, make_unique_run_dir
+from autonomous_rc_car.core_pipeline.sources import VideoFileSource
 
 SAMPLE_VIDEO = Path("data/videos/4.mp4")
 

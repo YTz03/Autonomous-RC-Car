@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from autonomous_rc_car.contracts import (
+from autonomous_rc_car.core_pipeline.contracts import (
     NEUTRAL_STOP,
     DrivingCommand,
     Frame,

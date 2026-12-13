@@ -5,7 +5,7 @@ from __future__ import annotations
 import cv2
 import numpy as np
 
-from autonomous_rc_car.contracts import DrivingCommand, Frame, LanePerceptionResult
+from autonomous_rc_car.core_pipeline.contracts import DrivingCommand, Frame, LanePerceptionResult
 
 _YELLOW_BGR = (0, 255, 255)
 _GREEN_BGR = (0, 220, 0)

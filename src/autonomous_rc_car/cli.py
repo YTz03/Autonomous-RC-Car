@@ -6,15 +6,15 @@ import argparse
 import sys
 from typing import Sequence
 
-from autonomous_rc_car.config import ConfigError, load_config
-from autonomous_rc_car.contracts import CommandSink, FrameSource, NullCommandSink
-from autonomous_rc_car.controller import DrivingController
-from autonomous_rc_car.overlay import LaneOverlayRenderer
-from autonomous_rc_car.perception import LaneDetector
-from autonomous_rc_car.pipeline import Pipeline
-from autonomous_rc_car.recorder import RunRecorder, make_unique_run_dir
-from autonomous_rc_car.sim import FpvSimulator
-from autonomous_rc_car.sources import VideoFileSource
+from autonomous_rc_car.core_pipeline.config import ConfigError, load_config
+from autonomous_rc_car.core_pipeline.contracts import CommandSink, FrameSource, NullCommandSink
+from autonomous_rc_car.core_pipeline.pipeline import Pipeline
+from autonomous_rc_car.core_pipeline.recorder import RunRecorder, make_unique_run_dir
+from autonomous_rc_car.core_pipeline.sources import VideoFileSource
+from autonomous_rc_car.driving_controller.controller import DrivingController
+from autonomous_rc_car.fpv_simulator.simulator import FpvSimulator
+from autonomous_rc_car.lane_perception.detector import LaneDetector
+from autonomous_rc_car.lane_perception.overlay import LaneOverlayRenderer
 
 
 def build_parser() -> argparse.ArgumentParser:

@@ -33,7 +33,7 @@ Verification is **test-verified per feature**: automated tests MUST be written a
 ## Fixed Environment & Assignment Constraints
 
 - **Environment:** Docker container (`autonomous-rc-car`), `uv` (`pyproject.toml` + `uv.lock`), Python 3.11+.
-- **Package Root:** `src/autonomous_rc_car/` (internal submodules and file layouts within the package are decided during each feature's `/speckit-plan` phase).
+- **Package Root:** `src/autonomous_rc_car/` — code MUST be organized into descriptive per-component subpackages matching the project roadmap (`core_pipeline/`, `lane_perception/`, `driving_controller/`, `fpv_simulator/`, `training_benchmark/`, `car_bridge/`, `web_app/`, `race_validation/` — full names, no abbreviated folder names), keeping `__init__.py`, `__main__.py`, and `cli.py` at the package root. Internal file layouts within each component subpackage are decided during that feature's `/speckit-plan` phase.
 - **Car Connectivity:** Wi-Fi IP-based video stream and control link (exact protocol, ports, and packet format are specified once the course "starting point" is integrated).
 - **Deferred Technical Decisions:** Web framework, computer-vision and control algorithms, simulator implementation, calibration/labeling tools, visualization transport, and internal submodule layouts MUST be decided during each feature's `/speckit-plan` phase. Existing files in `docs/` serve as reference material, not locked implementation mandates.
 
@@ -91,4 +91,4 @@ This constitution supersedes ad-hoc development practices. Every `/speckit-plan`
 
 Amendments require a documented rationale, an update via `/speckit-constitution`, a semantic version bump (`MAJOR` for principle removal or incompatible redefinition, `MINOR` for a new principle or materially expanded guidance, `PATCH` for wording or clarifications), an updated `Last Amended` date, and alignment checks across downstream specs and plans.
 
-**Version**: 1.4.0 | **Ratified**: 2026-12-13 | **Last Amended**: 2026-12-13
+**Version**: 1.5.0 | **Ratified**: 2026-12-13 | **Last Amended**: 2026-12-13

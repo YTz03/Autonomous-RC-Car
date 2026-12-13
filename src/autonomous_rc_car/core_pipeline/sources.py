@@ -9,7 +9,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from autonomous_rc_car.contracts import Frame
+from autonomous_rc_car.core_pipeline.contracts import Frame
 
 
 class VideoFileSource:

@@ -6,7 +6,7 @@ import math
 import threading
 import time
 
-from autonomous_rc_car.contracts import (
+from autonomous_rc_car.core_pipeline.contracts import (
     CommandSink,
     ControlStage,
     FrameSource,
@@ -18,7 +18,7 @@ from autonomous_rc_car.contracts import (
     RunSummary,
     clamp_command,
 )
-from autonomous_rc_car.recorder import RunRecorder
+from autonomous_rc_car.core_pipeline.recorder import RunRecorder
 
 
 class Pipeline:
