@@ -27,6 +27,9 @@ def test_load_default_config() -> None:
     assert cfg.sim.track == "oval"
     assert cfg.sim.style == "dark_on_light"
     assert cfg.sim.realism is True
+    assert cfg.car.steer_trim == -21
+    assert cfg.car.manual_idle_timeout_s == 0.45
+    assert cfg.car.port == 23458
 
 
 def test_override_deep_merge_and_extras_preserved(tmp_path: Path) -> None:
@@ -43,7 +46,9 @@ control:
 sim:
   fps: 30
 car:
-  ip: "172.16.11.1"
+  port: 23500
+app:
+  port: 8000
 """.strip(),
         encoding="utf-8",
     )
@@ -53,6 +58,7 @@ car:
         perception_overrides={"debug_overlay": True},
         control_overrides={"min_speed": 20.0},
         sim_overrides={"seed": 7},
+        car_overrides={"steer_trim": -10},
     )
     assert cfg.run.video_path == "data/videos/8.mp4"
     assert cfg.run.max_duration_s == 12.5
@@ -63,8 +69,11 @@ car:
     assert cfg.control.min_speed == 20.0
     assert cfg.sim.fps == 30.0
     assert cfg.sim.seed == 7
-    assert cfg.extras["car"] == {"ip": "172.16.11.1"}
-    assert cfg.to_dict()["car"] == {"ip": "172.16.11.1"}
+    assert cfg.car.port == 23500
+    assert cfg.car.steer_trim == -10
+    assert cfg.extras["app"] == {"port": 8000}
+    assert cfg.to_dict()["app"] == {"port": 8000}
+    assert cfg.to_dict()["car"]["port"] == 23500
     assert cfg.to_dict()["sim"]["fps"] == 30.0
     assert cfg.to_dict()["control"]["max_speed"] == 60.0
     assert cfg.to_dict()["perception"]["lane_width_m"] == 0.25
@@ -154,6 +163,26 @@ def test_invalid_control_configs_fail_fast(tmp_path: Path, yaml_body: str, match
 )
 def test_invalid_sim_configs_fail_fast(tmp_path: Path, yaml_body: str, match: str) -> None:
     p = tmp_path / "bad_sim.yaml"
+    p.write_text(yaml_body, encoding="utf-8")
+    with pytest.raises(ConfigError, match=match):
+        load_config(override_path=p)
+
+
+@pytest.mark.parametrize(
+    ("yaml_body", "match"),
+    [
+        ("car:\n  bogus: 1\n", "Unknown key"),
+        ("car:\n  port: 70000\n", "car.port"),
+        ("car:\n  send_hz: 0\n", "car.send_hz"),
+        ("car:\n  packet_base_hex: 'ca 47'\n", "car.packet_base_hex"),
+        ("car:\n  packet_base_hex: 'zz zz'\n", "car.packet_base_hex"),
+        ("car:\n  steer_min_byte: 200\n  steer_max_byte: 100\n", "car.steer_max_byte"),
+        ("car:\n  throttle_deadband: 190\n  throttle_max: 180\n", "car.throttle_max"),
+        ("car:\n  manual_speed_pct: 2.0\n", "car.manual_speed_pct"),
+    ],
+)
+def test_invalid_car_configs_fail_fast(tmp_path: Path, yaml_body: str, match: str) -> None:
+    p = tmp_path / "bad_car.yaml"
     p.write_text(yaml_body, encoding="utf-8")
     with pytest.raises(ConfigError, match=match):
         load_config(override_path=p)

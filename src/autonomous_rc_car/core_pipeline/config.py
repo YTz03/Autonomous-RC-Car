@@ -14,7 +14,31 @@ ALLOWED_TOP_SECTIONS = frozenset({"run", "perception", "control", "sim", "car", 
 ALLOWED_RUN_KEYS = frozenset(
     {"source", "video_path", "realtime", "max_duration_s", "record", "runs_dir", "default_fps"}
 )
-ALLOWED_SOURCES = frozenset({"video", "sim"})
+ALLOWED_SOURCES = frozenset({"video", "sim", "car"})
+ALLOWED_CAR_KEYS = frozenset(
+    {
+        "stream_url",
+        "host",
+        "port",
+        "send_hz",
+        "watchdog_timeout_s",
+        "stream_timeout_s",
+        "stop_burst_count",
+        "stop_burst_interval_s",
+        "packet_base_hex",
+        "steer_invert",
+        "steer_trim",
+        "steer_center",
+        "steer_half_range",
+        "steer_min_byte",
+        "steer_max_byte",
+        "throttle_stop",
+        "throttle_deadband",
+        "throttle_max",
+        "manual_speed_pct",
+        "manual_idle_timeout_s",
+    }
+)
 ALLOWED_PERCEPTION_KEYS = frozenset(
     {
         "proc_width",
@@ -233,6 +257,56 @@ class SimConfig:
 
 
 @dataclass(frozen=True)
+class CarConfig:
+    """Validated settings for the physical Wi-Fi RC car bridge and safety layer."""
+
+    stream_url: str = "rtsp://172.16.11.1/live/ch00_1"
+    host: str = "172.16.11.1"
+    port: int = 23458
+    send_hz: float = 20.0
+    watchdog_timeout_s: float = 0.30
+    stream_timeout_s: float = 1.50
+    stop_burst_count: int = 10
+    stop_burst_interval_s: float = 0.05
+    packet_base_hex: str = "ca 47 d5 00 00 00 00 00 66 80 80 80 00 00 80 99"
+    steer_invert: bool = False
+    steer_trim: int = 0
+    steer_center: int = 128
+    steer_half_range: int = 64
+    steer_min_byte: int = 0
+    steer_max_byte: int = 255
+    throttle_stop: int = 128
+    throttle_deadband: int = 138
+    throttle_max: int = 180
+    manual_speed_pct: float = 40.0
+    manual_idle_timeout_s: float = 0.45
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "stream_url": self.stream_url,
+            "host": self.host,
+            "port": self.port,
+            "send_hz": self.send_hz,
+            "watchdog_timeout_s": self.watchdog_timeout_s,
+            "stream_timeout_s": self.stream_timeout_s,
+            "stop_burst_count": self.stop_burst_count,
+            "stop_burst_interval_s": self.stop_burst_interval_s,
+            "packet_base_hex": self.packet_base_hex,
+            "steer_invert": self.steer_invert,
+            "steer_trim": self.steer_trim,
+            "steer_center": self.steer_center,
+            "steer_half_range": self.steer_half_range,
+            "steer_min_byte": self.steer_min_byte,
+            "steer_max_byte": self.steer_max_byte,
+            "throttle_stop": self.throttle_stop,
+            "throttle_deadband": self.throttle_deadband,
+            "throttle_max": self.throttle_max,
+            "manual_speed_pct": self.manual_speed_pct,
+            "manual_idle_timeout_s": self.manual_idle_timeout_s,
+        }
+
+
+@dataclass(frozen=True)
 class PipelineConfig:
     """Top-level configuration preserving future feature sections in extras."""
 
@@ -240,6 +314,7 @@ class PipelineConfig:
     perception: PerceptionConfig = field(default_factory=PerceptionConfig)
     control: ControlConfig = field(default_factory=ControlConfig)
     sim: SimConfig = field(default_factory=SimConfig)
+    car: CarConfig = field(default_factory=CarConfig)
     extras: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
@@ -248,6 +323,7 @@ class PipelineConfig:
             "perception": self.perception.to_dict(),
             "control": self.control.to_dict(),
             "sim": self.sim.to_dict(),
+            "car": self.car.to_dict(),
         }
         for key, value in self.extras.items():
             data[key] = copy.deepcopy(value)
@@ -625,6 +701,135 @@ def _parse_sim_config(raw_section: Any) -> SimConfig:
     )
 
 
+def _validate_int_range(value: Any, name: str, low: int, high: int) -> int:
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise ConfigError(
+            f"Invalid config '{name}': expected integer in [{low}, {high}], got {value!r}"
+        )
+    if value < low or value > high:
+        raise ConfigError(f"Invalid config '{name}': must be in [{low}, {high}], got {value!r}")
+    return value
+
+
+def _validate_non_empty_str(value: Any, name: str) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise ConfigError(f"Invalid config '{name}': must be a non-empty string, got {value!r}")
+    return value
+
+
+def _parse_car_config(raw_section: Any) -> CarConfig:
+    if raw_section is None:
+        return CarConfig()
+    if not isinstance(raw_section, dict):
+        raise ConfigError("Invalid 'car' section: must be a mapping")
+
+    unknown_keys = set(raw_section.keys()) - ALLOWED_CAR_KEYS
+    if unknown_keys:
+        raise ConfigError(
+            f"Unknown key(s) in 'car' config: {', '.join(sorted(unknown_keys))}"
+        )
+
+    stream_url = _validate_non_empty_str(
+        raw_section.get("stream_url", "rtsp://172.16.11.1/live/ch00_1"), "car.stream_url"
+    )
+    host = _validate_non_empty_str(raw_section.get("host", "172.16.11.1"), "car.host")
+    port = _validate_int_range(raw_section.get("port", 23458), "car.port", 1, 65535)
+    send_hz = _validate_float_range(
+        raw_section.get("send_hz", 20.0), "car.send_hz", 0.0, 100.0, low_inclusive=False
+    )
+    watchdog_timeout_s = _validate_float_range(
+        raw_section.get("watchdog_timeout_s", 0.30),
+        "car.watchdog_timeout_s",
+        0.0,
+        5.0,
+        low_inclusive=False,
+    )
+    stream_timeout_s = _validate_float_range(
+        raw_section.get("stream_timeout_s", 1.50),
+        "car.stream_timeout_s",
+        0.0,
+        10.0,
+        low_inclusive=False,
+    )
+    stop_burst_count = _validate_int_range(
+        raw_section.get("stop_burst_count", 10), "car.stop_burst_count", 1, 50
+    )
+    stop_burst_interval_s = _validate_float_range(
+        raw_section.get("stop_burst_interval_s", 0.05), "car.stop_burst_interval_s", 0.0, 0.5
+    )
+
+    packet_base_hex = _validate_non_empty_str(
+        raw_section.get("packet_base_hex", "ca 47 d5 00 00 00 00 00 66 80 80 80 00 00 80 99"),
+        "car.packet_base_hex",
+    )
+    try:
+        parsed_pkt = bytes.fromhex(packet_base_hex)
+    except ValueError as exc:
+        raise ConfigError(f"Invalid config 'car.packet_base_hex': {exc}") from exc
+    if len(parsed_pkt) != 16:
+        raise ConfigError(
+            f"Invalid config 'car.packet_base_hex': must decode to 16 bytes, got {len(parsed_pkt)}"
+        )
+
+    steer_invert = _validate_bool(raw_section.get("steer_invert", False), "car.steer_invert")
+    steer_trim = _validate_int_range(raw_section.get("steer_trim", 0), "car.steer_trim", -64, 64)
+    steer_min_byte = _validate_int_range(
+        raw_section.get("steer_min_byte", 0), "car.steer_min_byte", 0, 255
+    )
+    steer_max_byte = _validate_int_range(
+        raw_section.get("steer_max_byte", 255), "car.steer_max_byte", steer_min_byte, 255
+    )
+    steer_center = _validate_int_range(
+        raw_section.get("steer_center", 128), "car.steer_center", steer_min_byte, steer_max_byte
+    )
+    steer_half_range = _validate_int_range(
+        raw_section.get("steer_half_range", 64), "car.steer_half_range", 1, 127
+    )
+
+    throttle_stop = _validate_int_range(
+        raw_section.get("throttle_stop", 128), "car.throttle_stop", 0, 255
+    )
+    throttle_deadband = _validate_int_range(
+        raw_section.get("throttle_deadband", 138), "car.throttle_deadband", throttle_stop, 255
+    )
+    throttle_max = _validate_int_range(
+        raw_section.get("throttle_max", 180), "car.throttle_max", throttle_deadband, 255
+    )
+    manual_speed_pct = _validate_float_range(
+        raw_section.get("manual_speed_pct", 40.0), "car.manual_speed_pct", 5.0, 100.0
+    )
+    manual_idle_timeout_s = _validate_float_range(
+        raw_section.get("manual_idle_timeout_s", 0.45),
+        "car.manual_idle_timeout_s",
+        0.0,
+        5.0,
+        low_inclusive=False,
+    )
+
+    return CarConfig(
+        stream_url=stream_url,
+        host=host,
+        port=port,
+        send_hz=send_hz,
+        watchdog_timeout_s=watchdog_timeout_s,
+        stream_timeout_s=stream_timeout_s,
+        stop_burst_count=stop_burst_count,
+        stop_burst_interval_s=stop_burst_interval_s,
+        packet_base_hex=packet_base_hex,
+        steer_invert=steer_invert,
+        steer_trim=steer_trim,
+        steer_center=steer_center,
+        steer_half_range=steer_half_range,
+        steer_min_byte=steer_min_byte,
+        steer_max_byte=steer_max_byte,
+        throttle_stop=throttle_stop,
+        throttle_deadband=throttle_deadband,
+        throttle_max=throttle_max,
+        manual_speed_pct=manual_speed_pct,
+        manual_idle_timeout_s=manual_idle_timeout_s,
+    )
+
+
 def load_config(
     override_path: str | Path | None = None,
     cli_overrides: dict[str, Any] | None = None,
@@ -632,6 +837,7 @@ def load_config(
     perception_overrides: dict[str, Any] | None = None,
     control_overrides: dict[str, Any] | None = None,
     sim_overrides: dict[str, Any] | None = None,
+    car_overrides: dict[str, Any] | None = None,
 ) -> PipelineConfig:
     """Load default YAML, merge optional overrides, and validate all fields upfront."""
     raw = _load_yaml_dict(Path(default_path), "default")
@@ -660,6 +866,11 @@ def load_config(
         if filtered_s:
             raw = _deep_merge(raw, {"sim": filtered_s})
 
+    if car_overrides:
+        filtered_car = {k: v for k, v in car_overrides.items() if v is not None}
+        if filtered_car:
+            raw = _deep_merge(raw, {"car": filtered_car})
+
     unknown_sections = set(raw.keys()) - ALLOWED_TOP_SECTIONS
     if unknown_sections:
         raise ConfigError(
@@ -682,7 +893,9 @@ def load_config(
             f"Invalid config 'run.source': {source!r} (allowed: {', '.join(sorted(ALLOWED_SOURCES))})"
         )
 
-    video_path = run_raw.get("video_path", "data/videos/4.mp4" if source == "sim" else None)
+    video_path = run_raw.get(
+        "video_path", "data/videos/4.mp4" if source in {"sim", "car"} else None
+    )
     if not isinstance(video_path, str) or not video_path.strip():
         raise ConfigError("Invalid config 'run.video_path': must be a non-empty string")
     if source == "video" and not Path(video_path).is_file():
@@ -716,9 +929,17 @@ def load_config(
     perception_cfg = _parse_perception_config(raw.get("perception"))
     control_cfg = _parse_control_config(raw.get("control"))
     sim_cfg = _parse_sim_config(raw.get("sim"))
+    car_cfg = _parse_car_config(raw.get("car"))
     extras = {
-        k: copy.deepcopy(v) for k, v in raw.items() if k not in {"run", "perception", "control", "sim"}
+        k: copy.deepcopy(v)
+        for k, v in raw.items()
+        if k not in {"run", "perception", "control", "sim", "car"}
     }
     return PipelineConfig(
-        run=run_cfg, perception=perception_cfg, control=control_cfg, sim=sim_cfg, extras=extras
+        run=run_cfg,
+        perception=perception_cfg,
+        control=control_cfg,
+        sim=sim_cfg,
+        car=car_cfg,
+        extras=extras,
     )

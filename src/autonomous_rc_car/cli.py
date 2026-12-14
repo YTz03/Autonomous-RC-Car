@@ -6,6 +6,9 @@ import argparse
 import sys
 from typing import Sequence
 
+from autonomous_rc_car.car_bridge.actuator import RCCarActuator
+from autonomous_rc_car.car_bridge.camera import CarCameraSource, check_car_connection
+from autonomous_rc_car.car_bridge.manual import run_terminal_manual
 from autonomous_rc_car.core_pipeline.config import ConfigError, load_config
 from autonomous_rc_car.core_pipeline.contracts import CommandSink, FrameSource, NullCommandSink
 from autonomous_rc_car.core_pipeline.pipeline import Pipeline
@@ -27,8 +30,34 @@ def build_parser() -> argparse.ArgumentParser:
         "--source",
         type=str,
         default=None,
-        choices=["video", "sim"],
-        help="Override run.source (video or sim)",
+        choices=["video", "sim", "car"],
+        help="Override run.source (video, sim, or car)",
+    )
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="For --source car: enforce UDP radio silence (0 packets) while running vision/recording",
+    )
+    parser.add_argument(
+        "--manual",
+        action="store_true",
+        help="Launch interactive Mac terminal manual driving mode (defaults source to car)",
+    )
+    parser.add_argument(
+        "--no-camera",
+        action="store_true",
+        help="For --manual: skip opening RTSP camera stream for control-only bench testing",
+    )
+    parser.add_argument(
+        "--stream-url",
+        type=str,
+        default=None,
+        help="Override car.stream_url (e.g., rtsp://172.16.11.1/live/ch00_1 or local video path)",
+    )
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="Check direct container TCP 554 and RTSP DESCRIBE connectivity to the RC car",
     )
     parser.add_argument("--video", type=str, default=None, help="Override run.video_path")
     parser.add_argument(
@@ -87,7 +116,12 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     cli_overrides: dict[str, object] = {}
     if args.source is not None:
+        if args.manual and args.source != "car":
+            print("Error: --manual requires --source car (or omit --source)", file=sys.stderr)
+            return 1
         cli_overrides["source"] = args.source
+    elif args.manual:
+        cli_overrides["source"] = "car"
     if args.video is not None:
         cli_overrides["video_path"] = args.video
     if args.max_duration is not None:
@@ -113,6 +147,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.no_realism:
         sim_overrides["realism"] = False
 
+    car_overrides: dict[str, object] = {}
+    if args.stream_url is not None:
+        car_overrides["stream_url"] = args.stream_url
+
     sim_instance: FpvSimulator | None = None
     try:
         cfg = load_config(
@@ -120,7 +158,19 @@ def main(argv: Sequence[str] | None = None) -> int:
             cli_overrides=cli_overrides,
             perception_overrides=perception_overrides,
             sim_overrides=sim_overrides,
+            car_overrides=car_overrides,
         )
+        if args.check:
+            ok, msg = check_car_connection(cfg.car)
+            print(msg, file=sys.stdout if ok else sys.stderr)
+            return 0 if ok else 1
+        if args.manual:
+            return run_terminal_manual(
+                cfg,
+                dry_run=args.dry_run,
+                no_camera=args.no_camera,
+                max_duration_s=cfg.run.max_duration_s,
+            )
         source: FrameSource
         sink: CommandSink
         if cfg.run.source == "sim":
@@ -132,6 +182,10 @@ def main(argv: Sequence[str] | None = None) -> int:
                 if cfg.run.max_duration_s is not None
                 else cfg.sim.max_duration_s
             )
+        elif cfg.run.source == "car":
+            source = CarCameraSource(cfg.car, default_fps=cfg.run.default_fps)
+            sink = RCCarActuator(cfg.car, dry_run=args.dry_run)
+            effective_max_dur = cfg.run.max_duration_s
         else:
             source = VideoFileSource(
                 path=cfg.run.video_path,
@@ -140,7 +194,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             )
             sink = NullCommandSink()
             effective_max_dur = cfg.run.max_duration_s
-    except (ConfigError, FileNotFoundError, ValueError) as exc:
+    except (ConfigError, FileNotFoundError, RuntimeError, ValueError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
 
@@ -171,10 +225,16 @@ def main(argv: Sequence[str] | None = None) -> int:
             default_fps=cfg.run.default_fps,
         )
         summary = pipeline.run()
+    except KeyboardInterrupt:
+        return 0
     except Exception as exc:
-        source.close()
         print(f"Error: {exc}", file=sys.stderr)
         return 1
+    finally:
+        try:
+            sink.close()
+        finally:
+            source.close()
 
     print(
         f"Completed run: source={summary.source} frames={summary.frames} "

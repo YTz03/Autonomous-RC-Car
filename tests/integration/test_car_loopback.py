@@ -1,0 +1,180 @@
+"""End-to-end offline loopback integration tests for 005-car-bridge."""
+
+from __future__ import annotations
+
+import csv
+import socket
+import threading
+import time
+from pathlib import Path
+
+import cv2
+import pytest
+
+from autonomous_rc_car.car_bridge.actuator import RCCarActuator
+from autonomous_rc_car.car_bridge.camera import CarCameraSource
+from autonomous_rc_car.cli import main
+from autonomous_rc_car.core_pipeline.config import CarConfig, ControlConfig, PerceptionConfig
+from autonomous_rc_car.core_pipeline.pipeline import Pipeline
+from autonomous_rc_car.core_pipeline.recorder import RunRecorder, make_unique_run_dir
+from autonomous_rc_car.driving_controller.controller import DrivingController
+from autonomous_rc_car.lane_perception.detector import LaneDetector
+from autonomous_rc_car.lane_perception.overlay import LaneOverlayRenderer
+
+
+class _PacedVideoCapture:
+    """Wraps a real FPV mp4 so CarCameraSource delivers paced frames without skipping."""
+
+    def __init__(self, path: str, max_frames: int = 45, interval_s: float = 0.012) -> None:
+        self._cap = cv2.VideoCapture(path)
+        self._max_frames = max_frames
+        self._interval_s = interval_s
+        self._count = 0
+
+    def isOpened(self) -> bool:
+        return self._cap.isOpened()
+
+    def get(self, prop: int) -> float:
+        return float(self._cap.get(prop))
+
+    def read(self):
+        if self._count >= self._max_frames:
+            return False, None
+        time.sleep(self._interval_s)
+        ok, img = self._cap.read()
+        if ok:
+            self._count += 1
+        return ok, img
+
+    def release(self) -> None:
+        self._cap.release()
+
+
+def test_car_bridge_autonomous_loopback_and_dry_run(tmp_path: Path) -> None:
+    rx = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    rx.bind(("127.0.0.1", 0))
+    port = rx.getsockname()[1]
+    rx.settimeout(0.05)
+
+    try:
+        car_cfg = CarConfig(
+            stream_url="data/videos/4.mp4",
+            host="127.0.0.1",
+            port=port,
+            send_hz=40.0,
+            watchdog_timeout_s=0.40,
+            stream_timeout_s=1.0,
+            stop_burst_count=5,
+            stop_burst_interval_s=0.003,
+        )
+        source = CarCameraSource(
+            car_cfg,
+            capture_factory=lambda p: _PacedVideoCapture(p, max_frames=40, interval_s=0.012),
+        )
+        sink = RCCarActuator(car_cfg, dry_run=False)
+        run_dir = make_unique_run_dir(tmp_path, source.name)
+        recorder = RunRecorder(run_dir=run_dir, fps=source.fps, size=source.size, config_snapshot={})
+
+        summary = Pipeline(
+            source=source,
+            sink=sink,
+            perception=LaneDetector(PerceptionConfig()),
+            control=DrivingController(ControlConfig()),
+            overlay=LaneOverlayRenderer(debug_overlay=False, show_controls=True),
+            recorder=recorder,
+        ).run()
+        sink.close()
+
+        assert summary.frames >= 25
+        assert summary.mean_fps >= 30.0
+
+        received: list[bytes] = []
+        while True:
+            try:
+                data, _ = rx.recvfrom(64)
+                received.append(data)
+            except TimeoutError:
+                break
+
+        assert len(received) >= summary.frames
+        for pkt in received:
+            assert len(pkt) == 16
+            assert pkt[14] == (pkt[9] ^ pkt[10] ^ pkt[11])
+        assert any(pkt[10] > car_cfg.throttle_stop for pkt in received)
+        assert sum(1 for pkt in received if pkt[9] == 128 and pkt[10] == 128) >= 5
+
+        with (run_dir / "log.csv").open("r", encoding="utf-8") as fh:
+            rows = list(csv.reader(fh))
+        assert len(rows) == summary.frames + 1
+
+        cap = cv2.VideoCapture(str(run_dir / "overlay.mp4"))
+        assert int(cap.get(cv2.CAP_PROP_FRAME_COUNT)) == summary.frames
+        cap.release()
+
+        # Dry-run sends ZERO UDP packets while recording 1:1 artifacts
+        dry_source = CarCameraSource(
+            car_cfg,
+            capture_factory=lambda p: _PacedVideoCapture(p, max_frames=20, interval_s=0.012),
+        )
+        dry_sink = RCCarActuator(car_cfg, dry_run=True)
+        dry_dir = make_unique_run_dir(tmp_path, "car_dry")
+        dry_rec = RunRecorder(run_dir=dry_dir, fps=dry_source.fps, size=dry_source.size, config_snapshot={})
+        dry_summary = Pipeline(
+            source=dry_source,
+            sink=dry_sink,
+            perception=LaneDetector(PerceptionConfig()),
+            control=DrivingController(ControlConfig()),
+            overlay=LaneOverlayRenderer(),
+            recorder=dry_rec,
+        ).run()
+        dry_sink.close()
+        assert dry_summary.frames >= 10
+        assert dry_sink.packets_sent == 0
+        with pytest.raises(TimeoutError):
+            rx.recvfrom(64)
+    finally:
+        rx.close()
+
+
+def test_cli_manual_stream_url_and_check() -> None:
+    rc_ok = main(["--manual", "--no-camera", "--dry-run", "--max-duration", "0.15", "--no-record"])
+    assert rc_ok == 0
+
+    rc_stream = main(
+        [
+            "--source",
+            "car",
+            "--dry-run",
+            "--stream-url",
+            "data/videos/4.mp4",
+            "--max-duration",
+            "0.2",
+            "--no-record",
+        ]
+    )
+    assert rc_stream == 0
+
+    # --check against loopback mock RTSP 200 OK server -> 0; closed port -> 1
+    srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    srv.bind(("127.0.0.1", 0))
+    srv.listen(1)
+    port = srv.getsockname()[1]
+
+    def _serve() -> None:
+        conn, _ = srv.accept()
+        with conn:
+            conn.recv(1024)
+            conn.sendall(b"RTSP/1.0 200 OK\r\nCSeq: 1\r\n\r\n")
+        srv.close()
+
+    t = threading.Thread(target=_serve, daemon=True)
+    t.start()
+    rc_check_ok = main(["--check", "--stream-url", f"rtsp://127.0.0.1:{port}/live/ch00_1"])
+    t.join(timeout=1.0)
+    assert rc_check_ok == 0
+
+    rc_check_fail = main(["--check", "--stream-url", f"rtsp://127.0.0.1:{port}/live/ch00_1"])
+    assert rc_check_fail == 1
+
+    rc_bad = main(["--source", "sim", "--manual"])
+    assert rc_bad != 0

@@ -1,7 +1,20 @@
 """Core pipeline, contracts, configuration, and run recorder for autonomous_rc_car."""
 
+from autonomous_rc_car.car_bridge import (
+    CarCameraSource,
+    ManualDriveSession,
+    RCCarActuator,
+    build_control_packet,
+    check_car_connection,
+    map_throttle_byte,
+    map_wheel_byte,
+    parse_base_packet,
+    probe_rtsp_tcp,
+    run_terminal_manual,
+)
 from autonomous_rc_car.core_pipeline import (
     NEUTRAL_STOP,
+    CarConfig,
     CommandSink,
     ConfigError,
     ControlConfig,
@@ -39,6 +52,8 @@ from autonomous_rc_car.fpv_simulator import (
 from autonomous_rc_car.lane_perception import LaneDetector, LaneOverlayRenderer
 
 __all__ = [
+    "CarCameraSource",
+    "CarConfig",
     "CommandSink",
     "ConfigError",
     "ControlConfig",
@@ -51,6 +66,7 @@ __all__ = [
     "LaneDetector",
     "LaneOverlayRenderer",
     "LanePerceptionResult",
+    "ManualDriveSession",
     "NEUTRAL_STOP",
     "NeutralController",
     "NullCommandSink",
@@ -61,6 +77,7 @@ __all__ = [
     "PerceptionStage",
     "Pipeline",
     "PipelineConfig",
+    "RCCarActuator",
     "RaceTelemetry",
     "RunConfig",
     "RunRecorder",
@@ -69,8 +86,15 @@ __all__ = [
     "TrackLayout",
     "VehicleState",
     "VideoFileSource",
+    "build_control_packet",
     "build_track",
+    "check_car_connection",
     "clamp_command",
     "load_config",
     "make_unique_run_dir",
+    "map_throttle_byte",
+    "map_wheel_byte",
+    "parse_base_packet",
+    "probe_rtsp_tcp",
+    "run_terminal_manual",
 ]

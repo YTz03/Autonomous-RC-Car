@@ -59,3 +59,25 @@ sim:
   realism: true
   seed: 42
   max_duration_s: 60.0
+
+car:
+  stream_url: "rtsp://172.16.11.1/live/ch00_1"
+  host: "172.16.11.1"
+  port: 23458
+  send_hz: 20.0
+  watchdog_timeout_s: 0.30
+  stream_timeout_s: 1.50
+  stop_burst_count: 10
+  stop_burst_interval_s: 0.05
+  packet_base_hex: "ca 47 d5 00 00 00 00 00 66 80 80 80 00 00 80 99"
+  steer_invert: false
+  steer_trim: -21
+  steer_center: 128
+  steer_half_range: 64
+  steer_min_byte: 0
+  steer_max_byte: 255
+  throttle_stop: 128
+  throttle_deadband: 138
+  throttle_max: 180
+  manual_speed_pct: 40.0
+  manual_idle_timeout_s: 0.45

@@ -1,6 +1,7 @@
 """Core pipeline, contracts, configuration, video sources, and run recorder."""
 
 from autonomous_rc_car.core_pipeline.config import (
+    CarConfig,
     ConfigError,
     ControlConfig,
     PerceptionConfig,
@@ -31,6 +32,7 @@ from autonomous_rc_car.core_pipeline.recorder import RunRecorder, make_unique_ru
 from autonomous_rc_car.core_pipeline.sources import VideoFileSource
 
 __all__ = [
+    "CarConfig",
     "CommandSink",
     "ConfigError",
     "ControlConfig",
