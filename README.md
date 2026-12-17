@@ -51,9 +51,14 @@ camera frame ──► detect lane ──► compute center line ──► compu
 
 All development, simulation, training, and real-car execution run inside the project's Docker container.
 
-```bash
-# 1. Clone and start the container (once)
-git clone <repo-url> autonomous-rc-car && cd autonomous-rc-car
+> **Prerequisite:** Make sure **Docker Desktop** (or the Docker daemon on Linux) is open and running before executing the commands below.
+
+```powershell
+# 1. Clone the repository (skip if you already have the folder)
+git clone https://github.com/YTz03/Autonomous-RC-Car.git
+cd Autonomous-RC-Car
+
+# 2. Build and start the container (once)
 docker compose up -d --build
 ```
 
