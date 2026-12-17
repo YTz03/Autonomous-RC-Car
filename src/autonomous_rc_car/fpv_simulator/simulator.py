@@ -60,8 +60,14 @@ class RaceTelemetry:
 class FpvSimulator:
     """Source-agnostic FrameSource + CommandSink simulating a mini FPV RC car."""
 
-    def __init__(self, cfg: SimConfig | None = None) -> None:
+    def __init__(
+        self,
+        cfg: SimConfig | None = None,
+        *,
+        max_off_track_frames: int | None = None,
+    ) -> None:
         self.cfg = cfg or SimConfig()
+        self._max_off_track_frames = max_off_track_frames
         self.track: TrackLayout = build_track(
             name=self.cfg.track,
             lane_width_m=self.cfg.lane_width_m,
@@ -229,8 +235,13 @@ class FpvSimulator:
         return rendered
 
     def read(self) -> Frame | None:
-        """Emit the next simulated FPV frame, or None at max_duration_s / close."""
+        """Emit the next simulated FPV frame, or None at max_duration_s / off-track limit / close."""
         if self._closed or self._elapsed_s >= self.cfg.max_duration_s - 1e-9:
+            return None
+        if (
+            self._max_off_track_frames is not None
+            and self._off_track_frames >= self._max_off_track_frames
+        ):
             return None
         img = self._render_fpv()
         frame = Frame(
@@ -313,6 +324,89 @@ class FpvSimulator:
     def state(self) -> VehicleState:
         """Return current simulated VehicleState."""
         return self._state
+
+    def render_topdown(self, size: tuple[int, int] = (640, 480)) -> np.ndarray:
+        """Render a top-down bird's-eye view of the track, start/finish line, car, and timer HUD."""
+        canvas = self.track.map_canvas.copy()
+        ox, oy = self.track.origin_xy_m
+        ppm = self.track.px_per_m
+
+        def world_to_px(wx: float, wy: float) -> tuple[int, int]:
+            return (int(round((wx - ox) * ppm)), int(round((oy - wy) * ppm)))
+
+        # Draw start/finish line perpendicular to start_pose
+        sx, sy, syaw = self.track.start_pose
+        nx, ny = -math.sin(syaw), math.cos(syaw)
+        half_span = 0.75 * self.track.lane_width_m
+        p1 = world_to_px(sx - half_span * nx, sy - half_span * ny)
+        p2 = world_to_px(sx + half_span * nx, sy + half_span * ny)
+        cv2.line(canvas, p1, p2, (255, 255, 255), 8, lineType=cv2.LINE_AA)
+        cv2.line(canvas, p1, p2, (0, 0, 255), 4, lineType=cv2.LINE_AA)
+
+        # Draw scaled rectangular RC car footprint (bicycle rear axle at state.x, state.y)
+        wb = self.cfg.wheelbase_m
+        rear_x = -0.18 * wb
+        front_x = 1.17 * wb
+        half_w = 0.325 * wb
+        cyaw = math.cos(self._state.yaw)
+        syaw = math.sin(self._state.yaw)
+
+        def local_to_px(lx: float, ly: float) -> tuple[int, int]:
+            wx = self._state.x + lx * cyaw - ly * syaw
+            wy = self._state.y + lx * syaw + ly * cyaw
+            return world_to_px(wx, wy)
+
+        body_pts = np.array(
+            [
+                local_to_px(front_x, -half_w),
+                local_to_px(front_x, half_w),
+                local_to_px(rear_x, half_w),
+                local_to_px(rear_x, -half_w),
+            ],
+            dtype=np.int32,
+        )
+        car_color = (0, 60, 255) if self._currently_off_track else (0, 210, 60)
+        cv2.fillPoly(canvas, [body_pts], car_color, lineType=cv2.LINE_AA)
+        cv2.polylines(canvas, [body_pts], True, (20, 20, 20), 2, lineType=cv2.LINE_AA)
+
+        # Front windshield band and headlights to clearly show car orientation
+        windshield_pts = np.array(
+            [
+                local_to_px(0.85 * wb, -0.78 * half_w),
+                local_to_px(0.85 * wb, 0.78 * half_w),
+                local_to_px(0.50 * wb, 0.78 * half_w),
+                local_to_px(0.50 * wb, -0.78 * half_w),
+            ],
+            dtype=np.int32,
+        )
+        cv2.fillPoly(canvas, [windshield_pts], (40, 40, 45), lineType=cv2.LINE_AA)
+        for hy in (-0.65 * half_w, 0.65 * half_w):
+            cv2.circle(canvas, local_to_px(front_x, hy), 3, (0, 255, 255), -1, lineType=cv2.LINE_AA)
+
+        out_w, out_h = int(size[0]), int(size[1])
+        hud_h = 36
+        view_h = max(64, out_h - hud_h)
+        resized = cv2.resize(canvas, (out_w, view_h), interpolation=cv2.INTER_AREA)
+
+        frame_out = np.zeros((out_h, out_w, 3), dtype=np.uint8)
+        frame_out[:hud_h, :] = (28, 28, 32)
+        frame_out[hud_h:, :] = resized
+
+        hud_text = (
+            f"Time: {self._elapsed_s:05.2f}s  |  Laps: {self._laps_completed}  |  "
+            f"Exits: {self._lane_exits}  |  Track: {self.cfg.track}"
+        )
+        cv2.putText(
+            frame_out,
+            hud_text,
+            (12, 24),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.55,
+            (240, 240, 240),
+            1,
+            cv2.LINE_AA,
+        )
+        return frame_out
 
     def telemetry(self) -> RaceTelemetry:
         """Return current RaceTelemetry snapshot."""

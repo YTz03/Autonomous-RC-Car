@@ -84,6 +84,72 @@ def _resample_closed_loop(raw_xy: np.ndarray, n_pts: int = _N_CENTERLINE) -> tup
     return resampled, target_s, total_len
 
 
+def _filleted_closed_polygon(
+    vertices: list[tuple[float, float]],
+    radius: float = 0.36,
+    arc_pts: int = 24,
+    line_pts: int = 24,
+) -> np.ndarray:
+    """Build a C1-smooth closed loop by rounding each polygon corner with a circular arc."""
+    verts = [np.array(v, dtype=np.float64) for v in vertices]
+    n = len(verts)
+    pts: list[np.ndarray] = []
+
+    for i in range(n):
+        p_prev = verts[(i - 1) % n]
+        p_curr = verts[i]
+        p_next = verts[(i + 1) % n]
+
+        v_in = p_curr - p_prev
+        v_out = p_next - p_curr
+        len_in = float(np.linalg.norm(v_in))
+        len_out = float(np.linalg.norm(v_out))
+        u_in = v_in / len_in
+        u_out = v_out / len_out
+
+        cross = float(u_in[0] * u_out[1] - u_in[1] * u_out[0])
+        dot = float(np.clip(np.dot(u_in, u_out), -1.0, 1.0))
+        turn = math.acos(dot)
+        if turn < 1e-4 or abs(cross) < 1e-6:
+            pts.append(p_curr)
+            continue
+
+        half_turn = 0.5 * turn
+        max_d = 0.45 * min(len_in, len_out)
+        d = min(radius * math.tan(half_turn), max_d)
+        eff_r = d / math.tan(half_turn)
+
+        t_start = p_curr - d * u_in
+        t_end = p_curr + d * u_out
+
+        sign = 1.0 if cross > 0.0 else -1.0
+        n_in = np.array([-sign * u_in[1], sign * u_in[0]], dtype=np.float64)
+        center = t_start + eff_r * n_in
+
+        ang0 = math.atan2(float(t_start[1] - center[1]), float(t_start[0] - center[0]))
+        ang1 = ang0 + sign * turn
+        for a in np.linspace(ang0, ang1, arc_pts, endpoint=True):
+            pts.append(center + eff_r * np.array([math.cos(a), math.sin(a)], dtype=np.float64))
+
+        # Add straight segment samples toward next corner's entry
+        next_prev = p_curr
+        next_curr = p_next
+        next_next = verts[(i + 2) % n]
+        nv_in = next_curr - next_prev
+        nv_out = next_next - next_curr
+        nlen_in = float(np.linalg.norm(nv_in))
+        nlen_out = float(np.linalg.norm(nv_out))
+        nu_in = nv_in / nlen_in
+        nu_out = nv_out / nlen_out
+        nturn = math.acos(float(np.clip(np.dot(nu_in, nu_out), -1.0, 1.0)))
+        nd = min(radius * math.tan(0.5 * nturn), 0.45 * min(nlen_in, nlen_out)) if nturn > 1e-4 else 0.0
+        seg_end = next_curr - nd * nu_in
+        for alpha in np.linspace(0.0, 1.0, line_pts, endpoint=False)[1:]:
+            pts.append((1.0 - alpha) * t_end + alpha * seg_end)
+
+    return np.asarray(pts, dtype=np.float64)
+
+
 def _generate_centerline(name: str) -> tuple[np.ndarray, np.ndarray, float]:
     if name == "oval":
         half_straight = 0.80
@@ -114,6 +180,19 @@ def _generate_centerline(name: str) -> tuple[np.ndarray, np.ndarray, float]:
         x = r * np.cos(t) * 1.35
         y = r * np.sin(t) * 0.90
         raw = np.column_stack([x, y])
+    elif name == "tight_circuit":
+        # Technical circuit with 90-degree corners and a 120-degree switchback chicane
+        vertices = [
+            (-1.80, -1.30),
+            (-0.20, -1.30),
+            (-0.20, -0.20),
+            (1.70, -0.20),
+            (1.70, 1.30),
+            (0.20, 1.30),
+            (-0.65, 0.35),
+            (-1.80, 1.15),
+        ]
+        raw = _filleted_closed_polygon(vertices, radius=0.36)
     else:
         raise ValueError(f"Unknown built-in track: {name!r}")
 

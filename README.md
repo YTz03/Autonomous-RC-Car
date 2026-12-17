@@ -47,38 +47,74 @@ camera frame ──► detect lane ──► compute center line ──► compu
 * Changing the RC car hardware beyond what is required to send commands.
 * End-to-end deep learning as the primary method (optional extension only).
 
-## 3. Quick Start (Docker — for every student, no CS background needed)
+## 3. Quick Start (Docker)
 
-All development and execution run inside the project's Docker container.
+All development, simulation, training, and real-car execution run inside the project's Docker container.
 
 ```bash
 # 1. Clone and start the container (once)
 git clone <repo-url> autonomous-rc-car && cd autonomous-rc-car
 docker compose up -d --build
-
-# 2. Run everything from the phone-friendly web app
-docker compose exec app python run.py
-#    → open the printed address (e.g. http://<laptop-ip>:8000) on your phone
 ```
 
-Command-line alternatives inside the container:
+### A. Train the Driving Algorithm (Headless Evolutionary Trainer)
+Optimizes `DrivingController` software parameters across **all 4 tracks** (`oval`, `s_curve`, `hairpin`, `tight_circuit`) with zero `.mp4` clutter during training:
 
 ```bash
-docker compose exec app bash                                                   # open a shell inside the container
-docker compose exec app python run.py --source video --path data/videos/4.mp4  # analyse a recorded FPV video
-docker compose exec app python run.py --source sim   --track tracks/class_track # drive in the simulator
-docker compose exec app python run.py --source car                             # drive the real RC car
-docker compose exec app pytest                                                 # run tests
+docker compose exec app python -m autonomous_rc_car.training
 ```
 
-Every run creates a folder `runs/<date>_<time>_<source>/` containing:
+- **Interactive prompts**: asks for cars per generation (recommended `12–24`) and a computing resource profile (`Standard`, `Balanced`, `Max Speed` across all CPU cores + fast `320×180` render, or `Custom`).
+- **Continuous & resumable**: runs continuously until you press **`Ctrl+C`** (immediate emergency stop that terminates workers and preserves all progress). Re-running automatically resumes from the highest saved generation in `runs/training/generations/`.
+- **Saved outputs (`runs/training/`)**:
+  - `original_config.yaml` — untouched baseline before training
+  - `best_config.yaml` — overall highest-scoring algorithm found
+  - `history.csv` — per-generation score, distance, laps, and lane exits
+  - `generations/gen_XXX_best.yaml` — keeps the last 5 generations plus an adaptive stride (every 10 up to gen 100, every 20 up to gen 200, every 30 up to gen 300, etc.)
 
-| File | Content |
-|---|---|
-| `raw.mp4` | original video |
-| `overlay.mp4` | video with yellow center line + Wheel/Speed text |
-| `log.csv` | one row per original frame: `time,frame,wheel,speed` |
-| `meta.json` | configuration snapshot, software version, summary (laps, exits, fps) |
+### B. Run the Simulator (Interactive Track & Algorithm Picker)
+```bash
+docker compose exec app python -m autonomous_rc_car --source sim
+```
+
+- **Interactive prompts**: lets you choose a single track (`oval`, `s_curve`, `hairpin`, `tight_circuit`) or **All available tracks**, and pick which algorithm to test (`Default`, `Original baseline`, `Best trained`, or any saved generation).
+- **Non-interactive example**:
+  ```bash
+  docker compose exec app python -m autonomous_rc_car --source sim --track all --config runs/training/best_config.yaml --no-prompt
+  ```
+- Each simulated track run creates `runs/sim_<track>_<algorithm>/` containing:
+  - `raw.mp4` — first-person view (FPV) without HUD
+  - `overlay.mp4` — FPV with yellow lane center line + Wheel/Speed HUD
+  - `topdown.mp4` — top-down bird's-eye view with start/finish line, scaled rectangular car footprint, live timer, lap counter, and exit counter
+  - `log.csv` — one row per frame: `time,frame,wheel,speed`
+  - `meta.json` — configuration snapshot and `race_telemetry` summary
+
+### C. Drive the Real RC Car
+```bash
+# 1. Verify Wi-Fi / RTSP camera connectivity to the RC car
+docker compose exec app python -m autonomous_rc_car --source car --check
+
+# 2. Dry-run (vision + controller + recording with 0 UDP packets sent)
+docker compose exec app python -m autonomous_rc_car --source car --dry-run
+
+# 3. Manual terminal driving mode (bench / steering-trim testing)
+docker compose exec app python -m autonomous_rc_car --source car --manual
+
+# 4. Autonomous driving (optionally with a trained algorithm)
+docker compose exec app python -m autonomous_rc_car --source car --config runs/training/best_config.yaml
+```
+
+### D. Analyze a Recorded Video & Run Tests
+```bash
+docker compose exec app python -m autonomous_rc_car --source video --video data/videos/4.mp4
+docker compose exec app pytest
+```
+
+### E. Stop Docker & Reclaim Resources
+```bash
+docker compose down
+# On Windows, quit Docker Desktop from the system tray and run: wsl --shutdown
+```
 
 Example `log.csv`:
 ```csv

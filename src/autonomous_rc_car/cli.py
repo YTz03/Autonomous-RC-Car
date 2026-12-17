@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from pathlib import Path
 import sys
 from typing import Sequence
 
@@ -64,7 +65,12 @@ def build_parser() -> argparse.ArgumentParser:
         "--track",
         type=str,
         default=None,
-        help="Override sim.track (oval, s_curve, hairpin)",
+        help="Override sim.track (oval, s_curve, hairpin, tight_circuit, or all)",
+    )
+    parser.add_argument(
+        "--no-prompt",
+        action="store_true",
+        help="Skip interactive track/algorithm prompts in simulator mode",
     )
     parser.add_argument(
         "--sim-style",
@@ -110,6 +116,61 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+_ALL_SIM_TRACKS = ("oval", "s_curve", "hairpin", "tight_circuit")
+
+
+def _prompt_sim_tracks() -> list[str]:
+    print("\nChoose which track(s) to simulate:")
+    print("  [1] oval")
+    print("  [2] s_curve")
+    print("  [3] hairpin")
+    print("  [4] tight_circuit (90+ deg technical corners)")
+    print("  [5] All available tracks (Recommended)")
+    while True:
+        choice = input("Select track [1-5, default 5]: ").strip() or "5"
+        if choice == "1":
+            return ["oval"]
+        if choice == "2":
+            return ["s_curve"]
+        if choice == "3":
+            return ["hairpin"]
+        if choice == "4":
+            return ["tight_circuit"]
+        if choice == "5":
+            return list(_ALL_SIM_TRACKS)
+        print("  Please enter 1, 2, 3, 4, or 5.")
+
+
+def _prompt_sim_algorithm(train_dir: Path = Path("runs/training")) -> str | None:
+    options: list[tuple[str, str | None]] = [("Default (config/default.yaml)", None)]
+    orig = train_dir / "original_config.yaml"
+    best = train_dir / "best_config.yaml"
+    if orig.is_file():
+        options.append((f"Original baseline ({orig})", str(orig)))
+    if best.is_file():
+        options.append((f"Best trained ({best})", str(best)))
+    gen_dir = train_dir / "generations"
+    if gen_dir.is_dir():
+        for p in sorted(gen_dir.glob("gen_*_best.yaml")):
+            options.append((f"Generation {p.stem} ({p})", str(p)))
+
+    if len(options) == 1:
+        return None
+
+    default_idx = 3 if (orig.is_file() and best.is_file()) else (2 if best.is_file() else 1)
+    print("\nChoose which algorithm to simulate:")
+    for idx, (label, _) in enumerate(options, start=1):
+        rec = " (Recommended)" if idx == default_idx else ""
+        print(f"  [{idx}] {label}{rec}")
+    while True:
+        raw = input(f"Select algorithm [1-{len(options)}, default {default_idx}]: ").strip()
+        if not raw:
+            return options[default_idx - 1][1]
+        if raw.isdigit() and 1 <= int(raw) <= len(options):
+            return options[int(raw) - 1][1]
+        print(f"  Please enter a number between 1 and {len(options)}.")
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -151,102 +212,129 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.stream_url is not None:
         car_overrides["stream_url"] = args.stream_url
 
-    sim_instance: FpvSimulator | None = None
-    try:
-        cfg = load_config(
-            override_path=args.config,
-            cli_overrides=cli_overrides,
-            perception_overrides=perception_overrides,
-            sim_overrides=sim_overrides,
-            car_overrides=car_overrides,
-        )
-        if args.check:
-            ok, msg = check_car_connection(cfg.car)
-            print(msg, file=sys.stdout if ok else sys.stderr)
-            return 0 if ok else 1
-        if args.manual:
-            return run_terminal_manual(
-                cfg,
-                dry_run=args.dry_run,
-                no_camera=args.no_camera,
-                max_duration_s=cfg.run.max_duration_s,
+    interactive = (not args.no_prompt) and sys.stdin.isatty()
+    selected_config = args.config
+    tracks_to_run: list[str | None] = [args.track]
+
+    if cli_overrides.get("source") == "sim":
+        if args.track == "all":
+            tracks_to_run = list(_ALL_SIM_TRACKS)
+        elif args.track is None and interactive:
+            tracks_to_run = _prompt_sim_tracks()
+        if selected_config is None and interactive:
+            selected_config = _prompt_sim_algorithm()
+
+    for track_choice in tracks_to_run:
+        run_sim_overrides = dict(sim_overrides)
+        if track_choice is not None:
+            run_sim_overrides["track"] = track_choice
+
+        sim_instance: FpvSimulator | None = None
+        try:
+            cfg = load_config(
+                override_path=selected_config,
+                cli_overrides=cli_overrides,
+                perception_overrides=perception_overrides,
+                sim_overrides=run_sim_overrides,
+                car_overrides=car_overrides,
             )
-        source: FrameSource
-        sink: CommandSink
-        if cfg.run.source == "sim":
-            sim_instance = FpvSimulator(cfg.sim)
-            source = sim_instance
-            sink = sim_instance
-            effective_max_dur = (
-                cfg.run.max_duration_s
-                if cfg.run.max_duration_s is not None
-                else cfg.sim.max_duration_s
-            )
-        elif cfg.run.source == "car":
-            source = CarCameraSource(cfg.car, default_fps=cfg.run.default_fps)
-            sink = RCCarActuator(cfg.car, dry_run=args.dry_run)
-            effective_max_dur = cfg.run.max_duration_s
-        else:
-            source = VideoFileSource(
-                path=cfg.run.video_path,
-                realtime=cfg.run.realtime,
+            if args.check:
+                ok, msg = check_car_connection(cfg.car)
+                print(msg, file=sys.stdout if ok else sys.stderr)
+                return 0 if ok else 1
+            if args.manual:
+                return run_terminal_manual(
+                    cfg,
+                    dry_run=args.dry_run,
+                    no_camera=args.no_camera,
+                    max_duration_s=cfg.run.max_duration_s,
+                )
+            source: FrameSource
+            sink: CommandSink
+            if cfg.run.source == "sim":
+                sim_instance = FpvSimulator(cfg.sim)
+                source = sim_instance
+                sink = sim_instance
+                effective_max_dur = (
+                    cfg.run.max_duration_s
+                    if cfg.run.max_duration_s is not None
+                    else cfg.sim.max_duration_s
+                )
+            elif cfg.run.source == "car":
+                source = CarCameraSource(cfg.car, default_fps=cfg.run.default_fps)
+                sink = RCCarActuator(cfg.car, dry_run=args.dry_run)
+                effective_max_dur = cfg.run.max_duration_s
+            else:
+                source = VideoFileSource(
+                    path=cfg.run.video_path,
+                    realtime=cfg.run.realtime,
+                    default_fps=cfg.run.default_fps,
+                )
+                sink = NullCommandSink()
+                effective_max_dur = cfg.run.max_duration_s
+        except (ConfigError, FileNotFoundError, RuntimeError, ValueError) as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 1
+
+        recorder: RunRecorder | None = None
+        try:
+            if cfg.run.record:
+                label_parts = [source.name]
+                if sim_instance is not None:
+                    label_parts.append(cfg.sim.track)
+                if selected_config:
+                    label_parts.append(Path(selected_config).stem)
+                run_dir = make_unique_run_dir(
+                    cfg.run.runs_dir, "_".join(label_parts), include_timestamp=False
+                )
+                extra_provider = (
+                    (lambda: {"race_telemetry": sim_instance.telemetry().to_dict()})
+                    if sim_instance is not None
+                    else None
+                )
+                recorder = RunRecorder(
+                    run_dir=run_dir,
+                    fps=source.fps,
+                    size=source.size,
+                    config_snapshot=cfg.to_dict(),
+                    extra_meta_provider=extra_provider,
+                    topdown_provider=(
+                        sim_instance.render_topdown if sim_instance is not None else None
+                    ),
+                )
+            pipeline = Pipeline(
+                source=source,
+                sink=sink,
+                perception=LaneDetector(cfg.perception),
+                control=DrivingController(cfg.control),
+                overlay=LaneOverlayRenderer(debug_overlay=cfg.perception.debug_overlay),
+                recorder=recorder,
+                max_duration_s=effective_max_dur,
                 default_fps=cfg.run.default_fps,
             )
-            sink = NullCommandSink()
-            effective_max_dur = cfg.run.max_duration_s
-    except (ConfigError, FileNotFoundError, RuntimeError, ValueError) as exc:
-        print(f"Error: {exc}", file=sys.stderr)
-        return 1
-
-    recorder: RunRecorder | None = None
-    try:
-        if cfg.run.record:
-            run_dir = make_unique_run_dir(cfg.run.runs_dir, source.name)
-            extra_provider = (
-                (lambda: {"race_telemetry": sim_instance.telemetry().to_dict()})
-                if sim_instance is not None
-                else None
-            )
-            recorder = RunRecorder(
-                run_dir=run_dir,
-                fps=source.fps,
-                size=source.size,
-                config_snapshot=cfg.to_dict(),
-                extra_meta_provider=extra_provider,
-            )
-        pipeline = Pipeline(
-            source=source,
-            sink=sink,
-            perception=LaneDetector(cfg.perception),
-            control=DrivingController(cfg.control),
-            overlay=LaneOverlayRenderer(debug_overlay=cfg.perception.debug_overlay),
-            recorder=recorder,
-            max_duration_s=effective_max_dur,
-            default_fps=cfg.run.default_fps,
-        )
-        summary = pipeline.run()
-    except KeyboardInterrupt:
-        return 0
-    except Exception as exc:
-        print(f"Error: {exc}", file=sys.stderr)
-        return 1
-    finally:
-        try:
-            sink.close()
+            summary = pipeline.run()
+        except KeyboardInterrupt:
+            return 0
+        except Exception as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 1
         finally:
-            source.close()
+            try:
+                sink.close()
+            finally:
+                source.close()
 
-    print(
-        f"Completed run: source={summary.source} frames={summary.frames} "
-        f"duration={summary.duration_s:.2f}s mean_fps={summary.mean_fps:.1f} "
-        f"stopped={summary.stopped_reason} run_dir={summary.run_dir}"
-    )
-    if sim_instance is not None:
-        tel = sim_instance.telemetry()
         print(
-            f"race_telemetry: track={tel.track} laps={tel.laps_completed} "
-            f"lap_times={[round(t, 2) for t in tel.lap_times_s]} "
-            f"exits={tel.lane_exits} mean_off={tel.mean_abs_offset_m:.3f}m "
-            f"passed={tel.passed_min_goal}"
+            f"Completed run: source={summary.source} frames={summary.frames} "
+            f"duration={summary.duration_s:.2f}s mean_fps={summary.mean_fps:.1f} "
+            f"stopped={summary.stopped_reason} run_dir={summary.run_dir}"
         )
+        if sim_instance is not None:
+            tel = sim_instance.telemetry()
+            print(
+                f"race_telemetry: track={tel.track} laps={tel.laps_completed} "
+                f"lap_times={[round(t, 2) for t in tel.lap_times_s]} "
+                f"exits={tel.lane_exits} mean_off={tel.mean_abs_offset_m:.3f}m "
+                f"passed={tel.passed_min_goal}"
+            )
     return 0

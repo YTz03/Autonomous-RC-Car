@@ -100,7 +100,7 @@ ALLOWED_SIM_KEYS = frozenset(
         "max_duration_s",
     }
 )
-ALLOWED_SIM_TRACKS = frozenset({"oval", "s_curve", "hairpin"})
+ALLOWED_SIM_TRACKS = frozenset({"oval", "s_curve", "hairpin", "tight_circuit"})
 ALLOWED_SIM_STYLES = frozenset({"dark_on_light", "light_on_dark"})
 
 

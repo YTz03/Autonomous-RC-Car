@@ -127,12 +127,19 @@ If they differ, adjust latency, actuator lags and the speed map (in that order) 
 * Grid: `white.s_max` ∈ {40, 50, 60, 70}, `adaptive_v_percentile` ∈ {94, 96, 97, 98}, `red.s_min` ∈ {70, 90, 110}, ROI top ∈ {0.5, 0.55, 0.6}.
 * Choose the configuration maximizing `detection_rate − 2·mean_error_norm`; report the test-split result in B-1.
 
-### 6.3 Stage 2 — controller tuning in the simulator
-* Episode = 60 s headless race; per candidate: 3 training tracks × 3 seeds = 9 episodes (≈ seconds each in fast mode).
-* Budget: 200 random samples + 100 refinement steps (`tools/tune.py --budget 300`).
-* Domain randomization ranges as in ALGORITHMS §5.2, **centred on the measured values** from E-1…E-4.
-* Robustness selection on T4 with 10 seeds; select highest worst-case score with 0 exits.
-* Output: `config/tuned_<date>.yaml` + `tuning_report.csv` (all candidates and scores) + plot of score vs. iteration.
+### 6.3 Stage 2 — evolutionary controller training in the simulator
+Implemented in `src/autonomous_rc_car/training/` (`python -m autonomous_rc_car.training`):
+
+* **Software-only parameter genome (`genome.py`)**: Mutates only `ControlConfig` software parameters (`k_offset`, `k_heading`, `k_curvature`, software throttle `%` targets `min_speed`/`max_speed`, speed penalties, smoothing, slew rates, and confidence thresholds) within safe bounds and ordering invariants (`min_speed <= max_speed`, `min_confidence < caution_confidence`). Physical hardware parameters (`sim.max_speed_mps`, `sim.wheelbase_m`, `control.max_steer_rad`, `car.throttle_*`) are never mutated.
+* **Multi-track headless evaluation (`trainer.py`)**: Every candidate in every generation is evaluated headlessly (zero `.mp4` or per-car `log.csv` clutter) across **all 4 built-in tracks** (`oval`, `s_curve`, `hairpin`, `tight_circuit`) with early off-track termination (`max_off_track_frames = 25`), optional fast `320×180` training render, and multi-core `ProcessPoolExecutor` parallelism.
+* **Fitness scoring (`scoring.py`)**: Mean score across all evaluated tracks:
+  $$\text{score} = 10.0 \cdot \text{distance\_m} + 100.0 \cdot \text{laps} - 1.5 \cdot \text{elapsed\_s} - 150.0 \cdot \text{lane\_exits} - 5.0 \cdot \text{off\_track\_frames} - 10.0 \cdot \text{mean\_abs\_offset\_m}$$
+* **Elitism, continuous execution & emergency stop**: Keeps the top `elite_count` candidates each generation, fills the rest with Gaussian mutations, and runs continuously until **`Ctrl+C`** (immediate worker termination with all completed progress preserved).
+* **Outputs & adaptive retention (`runs/training/`)**:
+  * `original_config.yaml` — untouched baseline saved before training.
+  * `best_config.yaml` — overall highest-scoring algorithm found.
+  * `history.csv` — per-generation best/mean score, distance, laps, and lane exits.
+  * `generations/gen_XXX_best.yaml` — retains the last 5 generations plus an adaptive stride (every 10 up to gen 100, every 20 up to gen 200, every 30 up to gen 300, etc.). Re-running automatically resumes from the highest remaining saved generation.
 
 ### 6.4 Stage 3 — real-car fine-tuning
 1. Start at 60 % of the sim-selected `speed.max`.
