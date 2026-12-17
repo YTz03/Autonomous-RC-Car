@@ -53,12 +53,18 @@ All development, simulation, training, and real-car execution run inside the pro
 
 > **Prerequisite:** Make sure **Docker Desktop** (or the Docker daemon on Linux) is open and running before executing the commands below.
 
+1. Clone the repository (skip if you already have the folder):
 ```powershell
-# 1. Clone the repository (skip if you already have the folder)
 git clone https://github.com/YTz03/Autonomous-RC-Car.git
-cd Autonomous-RC-Car
+```
 
-# 2. Build and start the container (once)
+2. Enter the project folder:
+```powershell
+cd Autonomous-RC-Car
+```
+
+3. Build and start the container (once):
+```powershell
 docker compose up -d --build
 ```
 
@@ -95,30 +101,49 @@ docker compose exec app python -m autonomous_rc_car --source sim
   - `meta.json` — configuration snapshot and `race_telemetry` summary
 
 ### C. Drive the Real RC Car
-```bash
-# 1. Verify Wi-Fi / RTSP camera connectivity to the RC car
+
+Verify Wi-Fi / RTSP camera connectivity to the RC car:
+```powershell
 docker compose exec app python -m autonomous_rc_car --source car --check
+```
 
-# 2. Dry-run (vision + controller + recording with 0 UDP packets sent)
+Dry-run (vision + controller + recording with 0 UDP packets sent):
+```powershell
 docker compose exec app python -m autonomous_rc_car --source car --dry-run
+```
 
-# 3. Manual terminal driving mode (bench / steering-trim testing)
+Manual terminal driving mode (bench / steering-trim testing):
+```powershell
 docker compose exec app python -m autonomous_rc_car --source car --manual
+```
 
-# 4. Autonomous driving (optionally with a trained algorithm)
+Autonomous driving (optionally with a trained algorithm):
+```powershell
 docker compose exec app python -m autonomous_rc_car --source car --config runs/training/best_config.yaml
 ```
 
 ### D. Analyze a Recorded Video & Run Tests
-```bash
+
+Analyze a recorded FPV video:
+```powershell
 docker compose exec app python -m autonomous_rc_car --source video --video data/videos/4.mp4
+```
+
+Run the test suite:
+```powershell
 docker compose exec app pytest
 ```
 
 ### E. Stop Docker & Reclaim Resources
-```bash
+
+Stop the container:
+```powershell
 docker compose down
-# On Windows, quit Docker Desktop from the system tray and run: wsl --shutdown
+```
+
+On Windows, quit **Docker Desktop** from the system tray and run:
+```powershell
+wsl --shutdown
 ```
 
 Example `log.csv`:
