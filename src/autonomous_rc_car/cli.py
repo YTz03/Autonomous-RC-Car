@@ -19,6 +19,7 @@ from autonomous_rc_car.driving_controller.controller import DrivingController
 from autonomous_rc_car.fpv_simulator.simulator import FpvSimulator
 from autonomous_rc_car.lane_perception.detector import LaneDetector
 from autonomous_rc_car.lane_perception.overlay import LaneOverlayRenderer
+from autonomous_rc_car.web_app.server import run_web_server
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -113,6 +114,23 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Render diagnostic lane boundaries, ROI, and confidence HUD",
     )
+    parser.add_argument(
+        "--web",
+        action="store_true",
+        help="Launch smartphone and desktop control web application",
+    )
+    parser.add_argument(
+        "--host",
+        type=str,
+        default="0.0.0.0",
+        help="Bind host for --web server (default: 0.0.0.0)",
+    )
+    parser.add_argument(
+        "--port",
+        type=int,
+        default=8000,
+        help="Bind port for --web server (default: 8000)",
+    )
     return parser
 
 
@@ -174,6 +192,9 @@ def _prompt_sim_algorithm(train_dir: Path = Path("runs/training")) -> str | None
 def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
+
+    if args.web:
+        return run_web_server(host=args.host, port=args.port)
 
     cli_overrides: dict[str, object] = {}
     if args.source is not None:

@@ -50,6 +50,7 @@ from autonomous_rc_car.fpv_simulator import (
     build_track,
 )
 from autonomous_rc_car.lane_perception import LaneDetector, LaneOverlayRenderer
+from autonomous_rc_car.web_app import SessionManager, create_app
 
 __all__ = [
     "CarCameraSource",
@@ -83,6 +84,7 @@ __all__ = [
     "RunRecorder",
     "RunSummary",
     "SimConfig",
+    "SessionManager",
     "TrackLayout",
     "VehicleState",
     "VideoFileSource",
@@ -90,6 +92,7 @@ __all__ = [
     "build_track",
     "check_car_connection",
     "clamp_command",
+    "create_app",
     "load_config",
     "make_unique_run_dir",
     "map_throttle_byte",

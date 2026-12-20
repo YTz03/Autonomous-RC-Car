@@ -5,11 +5,17 @@ from __future__ import annotations
 import math
 import threading
 import time
+from typing import Any, Callable
+
+import numpy as np
 
 from autonomous_rc_car.core_pipeline.contracts import (
     CommandSink,
     ControlStage,
+    DrivingCommand,
+    Frame,
     FrameSource,
+    LanePerceptionResult,
     NeutralController,
     OverlayStage,
     PassThroughOverlay,
@@ -34,11 +40,15 @@ class Pipeline:
         recorder: RunRecorder | None = None,
         max_duration_s: float | None = None,
         default_fps: float = 30.0,
+        frame_callback: Callable[[np.ndarray, Frame, LanePerceptionResult, DrivingCommand], Any] | None = None,
+        realtime_fps: float | None = None,
     ) -> None:
         if max_duration_s is not None and not (math.isfinite(max_duration_s) and max_duration_s > 0.0):
             raise ValueError(f"max_duration_s must be > 0 or None, got {max_duration_s!r}")
         if not (math.isfinite(default_fps) and default_fps > 0.0):
             raise ValueError(f"default_fps must be > 0, got {default_fps!r}")
+        if realtime_fps is not None and not (math.isfinite(realtime_fps) and realtime_fps > 0.0):
+            raise ValueError(f"realtime_fps must be > 0 or None, got {realtime_fps!r}")
 
         self.source = source
         self.sink = sink
@@ -47,6 +57,8 @@ class Pipeline:
         self.overlay: OverlayStage = overlay or PassThroughOverlay()
         self.recorder = recorder
         self.max_duration_s = max_duration_s
+        self.frame_callback = frame_callback
+        self.realtime_fps = float(realtime_fps) if realtime_fps is not None else None
 
         raw_fps = float(source.fps)
         source_invalid_fps = not (math.isfinite(raw_fps) and raw_fps > 0.0)
@@ -87,8 +99,25 @@ class Pipeline:
                 if self.recorder is not None:
                     self.recorder.write_frame(frame, vis, cmd)
 
+                if self.frame_callback is not None:
+                    try:
+                        self.frame_callback(vis, frame, perception_res, cmd)
+                    except Exception:
+                        pass
+
                 frames += 1
                 last_timestamp_s = frame.timestamp_s
+
+                if self.realtime_fps is not None:
+                    target_t = wall_start + (frames / self.realtime_fps)
+                    rem = target_t - time.monotonic()
+                    if rem > 0.0:
+                        if stop_event is not None:
+                            if stop_event.wait(rem):
+                                stopped_reason = "stopped"
+                                break
+                        else:
+                            time.sleep(rem)
         except BaseException as exc:
             stopped_reason = "error"
             raised_exc = exc

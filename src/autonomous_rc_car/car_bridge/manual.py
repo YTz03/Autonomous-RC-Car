@@ -45,6 +45,14 @@ class ManualDriveSession:
     def speed_cap_pct(self) -> float:
         return self._speed_cap_pct
 
+    def set_speed_cap(self, speed_cap_pct: float) -> float:
+        """Set manual speed cap % [5.0..100.0] and clamp active speed if needed."""
+        self._speed_cap_pct = max(5.0, min(100.0, float(speed_cap_pct)))
+        if self._speed > self._speed_cap_pct:
+            self._speed = self._speed_cap_pct
+            self.actuator.send(self.current_command())
+        return self._speed_cap_pct
+
     @property
     def steer_trim(self) -> int:
         return self._steer_trim
