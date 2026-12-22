@@ -16,8 +16,8 @@ from autonomous_rc_car.core_pipeline.pipeline import Pipeline
 from autonomous_rc_car.core_pipeline.recorder import RunRecorder, make_unique_run_dir
 from autonomous_rc_car.core_pipeline.sources import VideoFileSource
 from autonomous_rc_car.driving_controller.controller import DrivingController
-from autonomous_rc_car.fpv_simulator.simulator import FpvSimulator
-from autonomous_rc_car.lane_perception.detector import LaneDetector
+from autonomous_rc_car.fpv_simulator import FpvSimulator, RealTrackSimulator, make_simulator
+from autonomous_rc_car.lane_perception import detector_for
 from autonomous_rc_car.lane_perception.overlay import LaneOverlayRenderer
 from autonomous_rc_car.web_app.server import run_web_server
 
@@ -66,7 +66,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--track",
         type=str,
         default=None,
-        help="Override sim.track (oval, s_curve, hairpin, tight_circuit, or all)",
+        help="Override sim.track (real_mat, real_mat_reverse, real_mat_half, real_mat_half_reverse, teacher, teacher_reverse, oval, s_curve, hairpin, tight_circuit, or all)",
     )
     parser.add_argument(
         "--no-prompt",
@@ -143,9 +143,15 @@ def _prompt_sim_tracks() -> list[str]:
     print("  [2] s_curve")
     print("  [3] hairpin")
     print("  [4] tight_circuit (90+ deg technical corners)")
-    print("  [5] All available tracks (Recommended)")
+    print("  [5] All generated tracks (1-4)")
+    print("  [6] real_mat: your real mat, room, camera and car (Recommended)")
+    print("  [7] real_mat_reverse: the same, driving the other way round")
+    print("  [8] real_mat_half: only the half of the mat that lay on the floor")
+    print("  [9] real_mat_half_reverse: that half, driving the other way round")
+    print("  [10] teacher: the teacher's track, driving the way the video does")
+    print("  [11] teacher_reverse: the teacher's track, driving the other way round")
     while True:
-        choice = input("Select track [1-5, default 5]: ").strip() or "5"
+        choice = input("Select track [1-11, default 6]: ").strip() or "6"
         if choice == "1":
             return ["oval"]
         if choice == "2":
@@ -156,7 +162,19 @@ def _prompt_sim_tracks() -> list[str]:
             return ["tight_circuit"]
         if choice == "5":
             return list(_ALL_SIM_TRACKS)
-        print("  Please enter 1, 2, 3, 4, or 5.")
+        if choice == "6":
+            return ["real_mat"]
+        if choice == "7":
+            return ["real_mat_reverse"]
+        if choice == "8":
+            return ["real_mat_half"]
+        if choice == "9":
+            return ["real_mat_half_reverse"]
+        if choice == "10":
+            return ["teacher"]
+        if choice == "11":
+            return ["teacher_reverse"]
+        print("  Please enter a number from 1 to 11.")
 
 
 def _prompt_sim_algorithm(train_dir: Path = Path("runs/training")) -> str | None:
@@ -202,10 +220,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             print("Error: --manual requires --source car (or omit --source)", file=sys.stderr)
             return 1
         cli_overrides["source"] = args.source
-    elif args.manual or args.check:
+    elif args.manual:
         cli_overrides["source"] = "car"
-    elif args.video is not None:
-        cli_overrides["source"] = "video"
     if args.video is not None:
         cli_overrides["video_path"] = args.video
     if args.max_duration is not None:
@@ -252,7 +268,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         if track_choice is not None:
             run_sim_overrides["track"] = track_choice
 
-        sim_instance: FpvSimulator | None = None
+        sim_instance: FpvSimulator | RealTrackSimulator | None = None
         try:
             cfg = load_config(
                 override_path=selected_config,
@@ -275,7 +291,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             source: FrameSource
             sink: CommandSink
             if cfg.run.source == "sim":
-                sim_instance = FpvSimulator(cfg.sim)
+                sim_instance = make_simulator(cfg.sim, cfg.car)
                 source = sim_instance
                 sink = sim_instance
                 effective_max_dur = (
@@ -288,8 +304,6 @@ def main(argv: Sequence[str] | None = None) -> int:
                 sink = RCCarActuator(cfg.car, dry_run=args.dry_run)
                 effective_max_dur = cfg.run.max_duration_s
             else:
-                if not cfg.run.video_path:
-                    raise ConfigError("Invalid config 'run.video_path': must be a non-empty string")
                 source = VideoFileSource(
                     path=cfg.run.video_path,
                     realtime=cfg.run.realtime,
@@ -330,7 +344,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             pipeline = Pipeline(
                 source=source,
                 sink=sink,
-                perception=LaneDetector(cfg.perception),
+                perception=detector_for(getattr(sim_instance, "detector_source", cfg.run.source), cfg.perception),
                 control=DrivingController(cfg.control),
                 overlay=LaneOverlayRenderer(debug_overlay=cfg.perception.debug_overlay),
                 recorder=recorder,

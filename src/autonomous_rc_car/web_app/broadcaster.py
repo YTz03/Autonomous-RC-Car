@@ -8,6 +8,8 @@ from typing import Iterator
 import cv2
 import numpy as np
 
+_MAX_STREAM_WIDTH = 640
+
 
 def _make_idle_jpeg(width: int = 320, height: int = 180) -> bytes:
     img = np.zeros((height, width, 3), dtype=np.uint8)
@@ -38,6 +40,10 @@ class FrameBroadcaster:
 
     def publish_bgr(self, image: np.ndarray) -> None:
         """Encode BGR image to JPEG and publish to latest-frame slot."""
+        height, width = image.shape[:2]
+        if width > _MAX_STREAM_WIDTH:  # the browser view does not need the full camera frame
+            size = (_MAX_STREAM_WIDTH, round(height * _MAX_STREAM_WIDTH / width))
+            image = cv2.resize(image, size, interpolation=cv2.INTER_AREA)
         ok, buf = cv2.imencode(".jpg", image, [int(cv2.IMWRITE_JPEG_QUALITY), self._quality])
         if not ok:
             return

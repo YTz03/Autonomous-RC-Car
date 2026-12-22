@@ -14,7 +14,7 @@ from autonomous_rc_car.car_bridge.protocol import map_throttle_byte, map_wheel_b
 from autonomous_rc_car.core_pipeline.config import CarConfig, PipelineConfig
 from autonomous_rc_car.core_pipeline.contracts import NEUTRAL_STOP, CommandSink, DrivingCommand, clamp_command
 from autonomous_rc_car.core_pipeline.recorder import RunRecorder, make_unique_run_dir
-from autonomous_rc_car.lane_perception.detector import LaneDetector
+from autonomous_rc_car.lane_perception import detector_for
 from autonomous_rc_car.lane_perception.overlay import LaneOverlayRenderer
 
 
@@ -233,7 +233,7 @@ def run_terminal_manual(
             )
 
     recorder: RunRecorder | None = None
-    detector: LaneDetector | None = None
+    detector = None
     overlay: LaneOverlayRenderer | None = None
     if camera is not None and cfg.run.record:
         run_dir = make_unique_run_dir(cfg.run.runs_dir, f"{camera.name}_manual")
@@ -243,7 +243,7 @@ def run_terminal_manual(
             size=camera.size,
             config_snapshot=cfg.to_dict(),
         )
-        detector = LaneDetector(cfg.perception)
+        detector = detector_for("car", cfg.perception)
         overlay = LaneOverlayRenderer(debug_overlay=cfg.perception.debug_overlay)
 
     is_tty = sys.stdin.isatty()

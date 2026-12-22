@@ -77,36 +77,17 @@ def check_car_connection(cfg: CarConfig, timeout_s: float = 2.0) -> tuple[bool, 
     )
 
 
-_RTSP_LOW_LATENCY_OPTS = "fflags;nobuffer|flags;low_delay|max_delay;0|reorder_queue_size;0"
-
-
-def _open_ffmpeg_low_latency(url: str) -> cv2.VideoCapture:
-    n_threads_prop = getattr(cv2, "CAP_PROP_N_THREADS", None)
-    cap: cv2.VideoCapture | None = None
-    if n_threads_prop is not None:
-        cap = cv2.VideoCapture(url, cv2.CAP_FFMPEG, [n_threads_prop, 1])
-        if not cap.isOpened():
-            cap.release()
-            cap = None
-    if cap is None:
-        cap = cv2.VideoCapture(url, cv2.CAP_FFMPEG)
-    if cap.isOpened():
-        try:
-            cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
-        except Exception:
-            pass
-    return cap
-
-
 def _default_capture_factory(url: str) -> cv2.VideoCapture:
     if url.lower().startswith("rtsp://"):
         last_cap: cv2.VideoCapture | None = None
         for transport in ("tcp", "udp"):
-            os.environ["OPENCV_FFMPEG_CAPTURE_OPTIONS"] = (
-                f"rtsp_transport;{transport}|{_RTSP_LOW_LATENCY_OPTS}"
-            )
-            cap = _open_ffmpeg_low_latency(url)
+            os.environ["OPENCV_FFMPEG_CAPTURE_OPTIONS"] = f"rtsp_transport;{transport}"
+            cap = cv2.VideoCapture(url, cv2.CAP_FFMPEG)
             if cap.isOpened():
+                try:
+                    cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
+                except Exception:
+                    pass
                 return cap
             if last_cap is not None:
                 last_cap.release()
@@ -114,7 +95,12 @@ def _default_capture_factory(url: str) -> cv2.VideoCapture:
         assert last_cap is not None
         return last_cap
 
-    return _open_ffmpeg_low_latency(url)
+    cap = cv2.VideoCapture(url, cv2.CAP_FFMPEG)
+    try:
+        cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
+    except Exception:
+        pass
+    return cap
 
 
 class CarCameraSource:

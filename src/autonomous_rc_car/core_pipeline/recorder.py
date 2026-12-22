@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import csv
 import json
+import queue
+import threading
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
@@ -96,6 +98,39 @@ class RunRecorder:
         self._csv_writer = csv.writer(self._csv_file)
         self._csv_writer.writerow(["time", "frame", "wheel", "speed"])
 
+        # Video encoding runs beside the driving loop so it cannot slow steering down.
+        self._queue: queue.Queue[tuple | None] = queue.Queue(maxsize=60)
+        self._write_error: BaseException | None = None
+        self._worker = threading.Thread(target=self._write_loop, name="rc-recorder", daemon=True)
+        self._worker.start()
+
+    def _write_loop(self) -> None:
+        while True:
+            item = self._queue.get()
+            if item is None:
+                return
+            if self._write_error is not None:
+                continue  # keep draining so the driving loop never blocks
+            try:
+                self._encode(*item)
+            except BaseException as exc:  # surfaced on the next call
+                self._write_error = exc
+
+    def _encode(
+        self, raw_img: np.ndarray, ovl_img: np.ndarray, td_img: np.ndarray | None, row: list
+    ) -> None:
+        if raw_img.shape[1] != self.size[0] or raw_img.shape[0] != self.size[1]:
+            raw_img = cv2.resize(raw_img, self.size)
+        if ovl_img.shape[1] != self.size[0] or ovl_img.shape[0] != self.size[1]:
+            ovl_img = cv2.resize(ovl_img, self.size)
+        self._raw_writer.write(raw_img)
+        self._overlay_writer.write(ovl_img)
+        if self._topdown_writer is not None and td_img is not None:
+            if td_img.shape[1] != self._topdown_size[0] or td_img.shape[0] != self._topdown_size[1]:
+                td_img = cv2.resize(td_img, self._topdown_size)
+            self._topdown_writer.write(td_img)
+        self._csv_writer.writerow(row)
+
     def write_frame(
         self,
         frame: Frame,
@@ -108,26 +143,18 @@ class RunRecorder:
         safe_cmd = clamp_command(cmd)
         self._last_cmd = safe_cmd
 
-        raw_img = frame.image
-        if raw_img.shape[1] != self.size[0] or raw_img.shape[0] != self.size[1]:
-            raw_img = cv2.resize(raw_img, self.size)
-        ovl_img = overlay_image
-        if ovl_img.shape[1] != self.size[0] or ovl_img.shape[0] != self.size[1]:
-            ovl_img = cv2.resize(ovl_img, self.size)
-
-        self._raw_writer.write(raw_img)
-        self._overlay_writer.write(ovl_img)
+        if self._write_error is not None:
+            raise RuntimeError("Run recording failed") from self._write_error
+        td_img = None
         if self._topdown_writer is not None and self._topdown_provider is not None:
-            td_img = self._topdown_provider()
-            if td_img.shape[1] != self._topdown_size[0] or td_img.shape[0] != self._topdown_size[1]:
-                td_img = cv2.resize(td_img, self._topdown_size)
-            self._topdown_writer.write(td_img)
-        self._csv_writer.writerow([
+            td_img = self._topdown_provider()  # reads simulator state, so not in the worker
+        row = [
             f"{frame.timestamp_s:.3f}",
             int(frame.frame_index),
             f"{safe_cmd.wheel:.1f}",
             f"{safe_cmd.speed:.1f}",
-        ])
+        ]
+        self._queue.put((frame.image, overlay_image, td_img, row))
 
     def record_skipped_frame(self, frame: Frame) -> None:
         """Record a skipped live-source frame to preserve 1:1 raw.mp4 and log.csv parity."""
@@ -142,6 +169,8 @@ class RunRecorder:
         if self._closed:
             return
         self._closed = True
+        self._queue.put(None)
+        self._worker.join()
         try:
             self._raw_writer.release()
         finally:

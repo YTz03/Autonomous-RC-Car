@@ -6,12 +6,9 @@ import atexit
 import json
 from pathlib import Path
 import queue
-import re
 import signal
 from typing import Any
-import uuid
 
-import cv2
 from flask import Flask, Response, jsonify, request, send_file, send_from_directory
 
 from autonomous_rc_car.core_pipeline.config import ALLOWED_SIM_TRACKS, ConfigError
@@ -20,15 +17,13 @@ from autonomous_rc_car.web_app.runs_store import RunsStore
 from autonomous_rc_car.web_app.session import SessionConflictError, SessionManager
 
 _STATIC_DIR = Path(__file__).resolve().parent / "static"
-ALLOWED_VIDEO_EXTENSIONS = frozenset({".mp4", ".avi", ".mov", ".mkv", ".m4v", ".webm"})
 
 
 def create_app(
     session_manager: SessionManager | None = None,
     *,
     runs_dir: Path | str = Path("runs"),
-    videos_dir: Path | str | None = None,
-    uploads_dir: Path | str | None = None,
+    videos_dir: Path | str = Path("data/videos"),
     config_path: Path | str = Path("config/default.yaml"),
 ) -> Flask:
     """Create and configure the Flask web application."""
@@ -36,15 +31,10 @@ def create_app(
         config_store=ConfigStore(default_path=Path(config_path)),
         runs_store=RunsStore(runs_dir=Path(runs_dir)),
     )
-    _ = videos_dir  # Kept optional for backwards-compatible callers; data/videos is not required.
-    uploads_root = Path(uploads_dir) if uploads_dir is not None else (Path(runs_dir) / "_uploads")
+    videos_root = Path(videos_dir)
 
     app = Flask(__name__, static_folder=str(_STATIC_DIR), static_url_path="/static")
     app.config["SESSION_MANAGER"] = mgr
-
-    @app.errorhandler(ConfigError)
-    def _handle_config_error(exc: ConfigError) -> tuple[Response, int]:
-        return jsonify({"error": str(exc)}), 400
 
     @app.after_request
     def _no_cache_static(response: Response) -> Response:
@@ -100,66 +90,16 @@ def create_app(
 
     @app.get("/api/options")
     def api_options() -> Response:
+        videos: list[str] = []
+        if videos_root.is_dir():
+            videos = sorted(
+                str(p) for p in videos_root.iterdir() if p.is_file() and p.suffix.lower() in {".mp4", ".avi", ".mov"}
+            )
         return jsonify(
             {
-                "videos": [],
-                "tracks": list(ALLOWED_SIM_TRACKS),
+                "videos": videos,
+                "tracks": sorted(ALLOWED_SIM_TRACKS, key=lambda t: (not t.startswith(("real_mat", "teacher")), t)),
                 "config": mgr.config_store.get_tunable_dict(),
-            }
-        )
-
-    @app.post("/api/videos/upload")
-    def api_videos_upload() -> tuple[Response, int] | Response:
-        uploaded = request.files.get("file")
-        if uploaded is None or not uploaded.filename:
-            return jsonify({"error": "No video file selected."}), 400
-
-        safe_name = Path(uploaded.filename.replace("\\", "/")).name
-        ext = Path(safe_name).suffix.lower()
-        if ext not in ALLOWED_VIDEO_EXTENSIONS:
-            allowed = ", ".join(sorted(ALLOWED_VIDEO_EXTENSIONS))
-            return jsonify({"error": f"Unsupported video format {ext!r}. Allowed: {allowed}"}), 400
-
-        clean_name = re.sub(r"[^A-Za-z0-9._-]", "_", safe_name)
-        uploads_root.mkdir(parents=True, exist_ok=True)
-        dest = uploads_root / f"{uuid.uuid4().hex[:8]}_{clean_name}"
-        uploaded.save(dest)
-
-        cap = cv2.VideoCapture(str(dest))
-        try:
-            ok_frame = False
-            fps = 0.0
-            frame_count = 0
-            if cap.isOpened():
-                ok_frame, _ = cap.read()
-                fps = float(cap.get(cv2.CAP_PROP_FPS) or 0.0)
-                frame_count = int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
-        finally:
-            cap.release()
-
-        if not ok_frame:
-            dest.unlink(missing_ok=True)
-            return jsonify({"error": "Selected file is not a readable video."}), 400
-
-        if mgr.snapshot().get("mode") != "AUTONOMOUS":
-            try:
-                existing = sorted(
-                    (p for p in uploads_root.iterdir() if p.is_file()),
-                    key=lambda p: p.stat().st_mtime,
-                    reverse=True,
-                )
-                for old in existing[5:]:
-                    old.unlink(missing_ok=True)
-            except OSError:
-                pass
-
-        return jsonify(
-            {
-                "video_path": str(dest),
-                "filename": safe_name,
-                "size_bytes": dest.stat().st_size,
-                "fps": round(fps, 2) if fps > 0 else 0.0,
-                "frames": max(0, frame_count),
             }
         )
 

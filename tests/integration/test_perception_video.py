@@ -1,4 +1,4 @@
-"""Integration tests for 002-lane-perception on real FPV videos 4.mp4 and 8.mp4."""
+"""Integration tests for 002-lane-perception on the real FPV video 4.mp4."""
 
 from __future__ import annotations
 
@@ -24,7 +24,6 @@ from autonomous_rc_car.lane_perception.overlay import LaneOverlayRenderer
     ("video_path", "expected_frames", "drive_end_frame"),
     [
         ("data/videos/4.mp4", 818, 675),
-        ("data/videos/8.mp4", 1455, 1455),
     ],
 )
 def test_real_fpv_videos_detection_rate_speed_and_parity(

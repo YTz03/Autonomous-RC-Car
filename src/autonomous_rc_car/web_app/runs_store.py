@@ -28,7 +28,7 @@ class RunsStore:
 
         items: list[tuple[float, dict[str, Any]]] = []
         for entry in self._runs_dir.iterdir():
-            if not entry.is_dir() or entry.name == "training" or entry.name.startswith((".", "_")):
+            if not entry.is_dir() or entry.name == "training" or entry.name.startswith("."):
                 continue
             files = [name for name in _ORDERED_FILES if (entry / name).is_file()]
             if not files:
@@ -78,7 +78,7 @@ class RunsStore:
             or "/" in run_id
             or "\\" in run_id
             or ".." in run_id
-            or run_id.startswith((".", "_"))
+            or run_id.startswith(".")
         ):
             raise ValueError(f"Invalid run_id: {run_id!r}")
         if filename not in ALLOWED_RUN_FILES:

@@ -38,19 +38,14 @@ def test_overlay_draws_yellow_center_line_and_controls_without_mutating_input() 
     )
     assert top_left_white.sum() > 20
 
-    # Clean mode draws yellow center line and outer boundaries by default
-    green_mask = (clean[:, :, 0] == 0) & (clean[:, :, 1] == 220) & (clean[:, :, 2] == 0)
-    assert green_mask.sum() > 10
+    # Both track lines are red, also without the debug overlay
+    red_mask = (clean[:, :, 0] == 0) & (clean[:, :, 1] == 0) & (clean[:, :, 2] == 255)
+    assert red_mask[:, :150].sum() > 10 and red_mask[:, 200:].sum() > 10
 
-    # show_boundaries=False suppresses outer boundary lines in clean mode
-    no_bounds = LaneOverlayRenderer(
-        debug_overlay=False, show_controls=True, show_boundaries=False
-    ).render(frame, perc, cmd)
-    assert ((no_bounds[:, :, 0] == 0) & (no_bounds[:, :, 1] == 220) & (no_bounds[:, :, 2] == 0)).sum() == 0
-
+    # The region of interest is only drawn in debug mode
     dbg = LaneOverlayRenderer(debug_overlay=True, show_controls=True).render(frame, perc, cmd)
-    dbg_green = (dbg[:, :, 0] == 0) & (dbg[:, :, 1] == 220) & (dbg[:, :, 2] == 0)
-    assert dbg_green.sum() > 10
+    cyan = (220, 200, 0)
+    assert (dbg == cyan).all(axis=2).sum() > 10 and (clean == cyan).all(axis=2).sum() == 0
 
     # Invalid perception draws no yellow center line (controls box still renders when show_controls=True)
     stop_cmd = DrivingCommand(wheel=50.0, speed=0.0, state="FAILSAFE_STOP")

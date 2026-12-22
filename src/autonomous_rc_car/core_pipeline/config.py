@@ -70,6 +70,8 @@ ALLOWED_CONTROL_KEYS = frozenset(
         "k_speed_steer",
         "steer_smoothing",
         "max_steer_rate_per_s",
+        "max_left_curvature",
+        "max_right_curvature",
         "max_accel_rate_per_s",
         "max_decel_rate_per_s",
         "min_confidence",
@@ -80,7 +82,6 @@ ALLOWED_SIM_KEYS = frozenset(
     {
         "track",
         "style",
-        "background",
         "custom_mat_path",
         "custom_mat_width_m",
         "width",
@@ -101,9 +102,21 @@ ALLOWED_SIM_KEYS = frozenset(
         "max_duration_s",
     }
 )
-ALLOWED_SIM_TRACKS = frozenset({"oval", "s_curve", "hairpin", "tight_circuit"})
+ALLOWED_SIM_TRACKS = frozenset(
+    {
+        "real_mat",
+        "real_mat_reverse",
+        "real_mat_half",
+        "real_mat_half_reverse",
+        "teacher",
+        "teacher_reverse",
+        "oval",
+        "s_curve",
+        "hairpin",
+        "tight_circuit",
+    }
+)
 ALLOWED_SIM_STYLES = frozenset({"dark_on_light", "light_on_dark"})
-ALLOWED_SIM_BACKGROUNDS = frozenset({"real", "synthetic"})
 
 
 class ConfigError(ValueError):
@@ -114,8 +127,8 @@ class ConfigError(ValueError):
 class RunConfig:
     """Validated runtime settings for pipeline execution."""
 
-    source: str = "sim"
-    video_path: str | None = None
+    source: str = "video"
+    video_path: str = "data/videos/4.mp4"
     realtime: bool = False
     max_duration_s: float | None = None
     record: bool = True
@@ -140,8 +153,8 @@ class PerceptionConfig:
 
     proc_width: int = 320
     proc_height: int = 180
-    roi_top_ratio: float = 0.58
-    trapezoid_top_width: float = 0.26
+    roi_top_ratio: float = 0.55
+    trapezoid_top_width: float = 0.45
     trapezoid_bottom_width: float = 1.0
     track_polarity: str = "auto"
     lane_mode: str = "road"
@@ -172,19 +185,21 @@ class PerceptionConfig:
 class ControlConfig:
     """Validated settings for Stanley + curvature driving control and fail-safe."""
 
-    k_offset: float = 3.5
-    k_heading: float = 0.80
-    k_curvature: float = 0.14
+    k_offset: float = 3.0
+    k_heading: float = 0.45
+    k_curvature: float = 0.07
     max_steer_rad: float = 0.65
-    min_speed: float = 18.0
-    max_speed: float = 100.0
-    k_speed_curvature: float = 3.80
-    k_speed_offset: float = 5.00
-    k_speed_steer: float = 3.20
-    steer_smoothing: float = 0.65
-    max_steer_rate_per_s: float = 295.0
-    max_accel_rate_per_s: float = 160.0
-    max_decel_rate_per_s: float = 650.0
+    min_speed: float = 25.0
+    max_speed: float = 70.0
+    k_speed_curvature: float = 0.90
+    k_speed_offset: float = 2.50
+    k_speed_steer: float = 0.60
+    steer_smoothing: float = 0.45
+    max_steer_rate_per_s: float = 220.0
+    max_left_curvature: float = 0.94
+    max_right_curvature: float = 1.90
+    max_accel_rate_per_s: float = 120.0
+    max_decel_rate_per_s: float = 250.0
     min_confidence: float = 0.30
     caution_confidence: float = 0.65
 
@@ -201,6 +216,8 @@ class ControlConfig:
             "k_speed_steer": self.k_speed_steer,
             "steer_smoothing": self.steer_smoothing,
             "max_steer_rate_per_s": self.max_steer_rate_per_s,
+            "max_left_curvature": self.max_left_curvature,
+            "max_right_curvature": self.max_right_curvature,
             "max_accel_rate_per_s": self.max_accel_rate_per_s,
             "max_decel_rate_per_s": self.max_decel_rate_per_s,
             "min_confidence": self.min_confidence,
@@ -214,7 +231,6 @@ class SimConfig:
 
     track: str = "oval"
     style: str = "dark_on_light"
-    background: str = "real"
     custom_mat_path: str | None = None
     custom_mat_width_m: float = 4.0
     width: int = 640
@@ -238,7 +254,6 @@ class SimConfig:
         return {
             "track": self.track,
             "style": self.style,
-            "background": self.background,
             "custom_mat_path": self.custom_mat_path,
             "custom_mat_width_m": self.custom_mat_width_m,
             "width": self.width,
@@ -509,47 +524,53 @@ def _parse_control_config(raw_section: Any) -> ControlConfig:
             f"Unknown key(s) in 'control' config: {', '.join(sorted(unknown_keys))}"
         )
 
-    k_offset = _validate_non_negative_float(raw_section.get("k_offset", 3.5), "control.k_offset")
-    k_heading = _validate_non_negative_float(raw_section.get("k_heading", 0.80), "control.k_heading")
+    k_offset = _validate_non_negative_float(raw_section.get("k_offset", 2.2), "control.k_offset")
+    k_heading = _validate_non_negative_float(raw_section.get("k_heading", 0.70), "control.k_heading")
     k_curvature = _validate_non_negative_float(
-        raw_section.get("k_curvature", 0.14), "control.k_curvature"
+        raw_section.get("k_curvature", 0.18), "control.k_curvature"
     )
     max_steer_rad = _validate_positive_float(
         raw_section.get("max_steer_rad", 0.65), "control.max_steer_rad"
     )
     min_speed = _validate_float_range(
-        raw_section.get("min_speed", 18.0), "control.min_speed", 0.0, 100.0
+        raw_section.get("min_speed", 25.0), "control.min_speed", 0.0, 100.0
     )
     max_speed = _validate_float_range(
-        raw_section.get("max_speed", 100.0), "control.max_speed", 0.0, 100.0
+        raw_section.get("max_speed", 70.0), "control.max_speed", 0.0, 100.0
     )
     if min_speed > max_speed:
         raise ConfigError("Invalid config 'control.min_speed': must be <= max_speed")
 
     k_speed_curvature = _validate_non_negative_float(
-        raw_section.get("k_speed_curvature", 3.80), "control.k_speed_curvature"
+        raw_section.get("k_speed_curvature", 0.90), "control.k_speed_curvature"
     )
     k_speed_offset = _validate_non_negative_float(
-        raw_section.get("k_speed_offset", 5.00), "control.k_speed_offset"
+        raw_section.get("k_speed_offset", 2.50), "control.k_speed_offset"
     )
     k_speed_steer = _validate_non_negative_float(
-        raw_section.get("k_speed_steer", 3.20), "control.k_speed_steer"
+        raw_section.get("k_speed_steer", 0.60), "control.k_speed_steer"
     )
     steer_smoothing = _validate_float_range(
-        raw_section.get("steer_smoothing", 0.65),
+        raw_section.get("steer_smoothing", 0.45),
         "control.steer_smoothing",
         0.0,
         1.0,
         low_inclusive=False,
     )
     max_steer_rate_per_s = _validate_positive_float(
-        raw_section.get("max_steer_rate_per_s", 295.0), "control.max_steer_rate_per_s"
+        raw_section.get("max_steer_rate_per_s", 220.0), "control.max_steer_rate_per_s"
+    )
+    max_left_curvature = _validate_positive_float(
+        raw_section.get("max_left_curvature", 0.94), "control.max_left_curvature"
+    )
+    max_right_curvature = _validate_positive_float(
+        raw_section.get("max_right_curvature", 1.90), "control.max_right_curvature"
     )
     max_accel_rate_per_s = _validate_positive_float(
-        raw_section.get("max_accel_rate_per_s", 160.0), "control.max_accel_rate_per_s"
+        raw_section.get("max_accel_rate_per_s", 120.0), "control.max_accel_rate_per_s"
     )
     max_decel_rate_per_s = _validate_positive_float(
-        raw_section.get("max_decel_rate_per_s", 650.0), "control.max_decel_rate_per_s"
+        raw_section.get("max_decel_rate_per_s", 250.0), "control.max_decel_rate_per_s"
     )
     min_confidence = _validate_float_range(
         raw_section.get("min_confidence", 0.30),
@@ -582,6 +603,8 @@ def _parse_control_config(raw_section: Any) -> ControlConfig:
         k_speed_steer=k_speed_steer,
         steer_smoothing=steer_smoothing,
         max_steer_rate_per_s=max_steer_rate_per_s,
+        max_left_curvature=max_left_curvature,
+        max_right_curvature=max_right_curvature,
         max_accel_rate_per_s=max_accel_rate_per_s,
         max_decel_rate_per_s=max_decel_rate_per_s,
         min_confidence=min_confidence,
@@ -608,10 +631,6 @@ def _parse_sim_config(raw_section: Any) -> SimConfig:
     style = raw_section.get("style", "dark_on_light")
     if not isinstance(style, str) or style not in ALLOWED_SIM_STYLES:
         raise ConfigError(f"Invalid config 'sim.style': {style!r}")
-
-    background = raw_section.get("background", "real")
-    if not isinstance(background, str) or background not in ALLOWED_SIM_BACKGROUNDS:
-        raise ConfigError(f"Invalid config 'sim.background': {background!r}")
 
     custom_mat_path = raw_section.get("custom_mat_path", None)
     if custom_mat_path is not None:
@@ -688,7 +707,6 @@ def _parse_sim_config(raw_section: Any) -> SimConfig:
     return SimConfig(
         track=track,
         style=style,
-        background=background,
         custom_mat_path=custom_mat_path,
         custom_mat_width_m=custom_mat_width_m,
         width=width,
@@ -847,8 +865,6 @@ def load_config(
     control_overrides: dict[str, Any] | None = None,
     sim_overrides: dict[str, Any] | None = None,
     car_overrides: dict[str, Any] | None = None,
-    *,
-    require_video_exists: bool = True,
 ) -> PipelineConfig:
     """Load default YAML, merge optional overrides, and validate all fields upfront."""
     raw = _load_yaml_dict(Path(default_path), "default")
@@ -898,23 +914,19 @@ def load_config(
             f"Unknown key(s) in 'run' config: {', '.join(sorted(unknown_run_keys))}"
         )
 
-    source = run_raw.get("source", "sim")
+    source = run_raw.get("source", "video")
     if not isinstance(source, str) or source not in ALLOWED_SOURCES:
         raise ConfigError(
             f"Invalid config 'run.source': {source!r} (allowed: {', '.join(sorted(ALLOWED_SOURCES))})"
         )
 
-    video_path = run_raw.get("video_path", None)
-    if video_path is not None:
-        if not isinstance(video_path, str):
-            raise ConfigError("Invalid config 'run.video_path': must be a string or null")
-        if not video_path.strip():
-            raise ConfigError("Invalid config 'run.video_path': must be a non-empty string")
-    if source == "video" and require_video_exists:
-        if not video_path:
-            raise ConfigError("Invalid config 'run.video_path': must be a non-empty string")
-        if not Path(video_path).is_file():
-            raise ConfigError(f"Invalid config 'run.video_path': file not found: {video_path}")
+    video_path = run_raw.get(
+        "video_path", "data/videos/4.mp4" if source in {"sim", "car"} else None
+    )
+    if not isinstance(video_path, str) or not video_path.strip():
+        raise ConfigError("Invalid config 'run.video_path': must be a non-empty string")
+    if source == "video" and not Path(video_path).is_file():
+        raise ConfigError(f"Invalid config 'run.video_path': file not found: {video_path}")
 
     realtime = _validate_bool(run_raw.get("realtime", False), "run.realtime")
     record = _validate_bool(run_raw.get("record", True), "run.record")

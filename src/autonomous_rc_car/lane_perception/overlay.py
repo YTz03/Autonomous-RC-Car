@@ -1,4 +1,4 @@
-"""Overlay renderer drawing the yellow lane center line, Gate 2a controls, and optional diagnostics."""
+"""Overlay renderer drawing the yellow lane center line, red track lines, Gate 2a controls, and optional diagnostics."""
 
 from __future__ import annotations
 
@@ -8,25 +8,18 @@ import numpy as np
 from autonomous_rc_car.core_pipeline.contracts import DrivingCommand, Frame, LanePerceptionResult
 
 _YELLOW_BGR = (0, 255, 255)
-_GREEN_BGR = (0, 220, 0)
-_ORANGE_BGR = (0, 140, 255)
+_RED_BGR = (0, 0, 255)
 _CYAN_BGR = (220, 200, 0)
 _WHITE_BGR = (255, 255, 255)
 _STOP_RED_BGR = (80, 80, 255)
 
 
 class LaneOverlayRenderer:
-    """OverlayStage rendering the yellow center line, Gate 2a Wheel/Speed box, and optional diagnostics."""
+    """OverlayStage rendering the yellow center line, red track lines, Gate 2a Wheel/Speed box, and optional diagnostics."""
 
-    def __init__(
-        self,
-        debug_overlay: bool = False,
-        show_controls: bool = True,
-        show_boundaries: bool = True,
-    ) -> None:
+    def __init__(self, debug_overlay: bool = False, show_controls: bool = True) -> None:
         self.debug_overlay = bool(debug_overlay)
         self.show_controls = bool(show_controls)
-        self.show_boundaries = bool(show_boundaries)
 
     def render(
         self,
@@ -40,7 +33,8 @@ class LaneOverlayRenderer:
         thickness = max(3, int(round(orig_w / 200.0)))
 
         if self.debug_overlay and perception.debug_info is not None:
-            roi_poly = perception.debug_info.get("roi_polygon_px")
+            info = perception.debug_info
+            roi_poly = info.get("roi_polygon_px")
             if roi_poly is not None and len(roi_poly) >= 3:
                 cv2.polylines(
                     vis,
@@ -50,21 +44,16 @@ class LaneOverlayRenderer:
                     thickness=1,
                 )
 
-        if (
-            perception.valid
-            and (self.show_boundaries or self.debug_overlay)
-            and perception.debug_info is not None
-        ):
-            info = perception.debug_info
-            for key, color in (("left_line_px", _GREEN_BGR), ("right_line_px", _ORANGE_BGR)):
-                pts = info.get(key)
+        if perception.valid and perception.debug_info is not None:
+            for key in ("left_line_px", "right_line_px"):
+                pts = perception.debug_info.get(key)
                 if pts is not None and len(pts) >= 2:
                     cv2.polylines(
                         vis,
                         [np.asarray(pts, dtype=np.int32)],
                         isClosed=False,
-                        color=color,
-                        thickness=max(2, thickness - 1),
+                        color=_RED_BGR,
+                        thickness=thickness,
                         lineType=cv2.LINE_AA,
                     )
 

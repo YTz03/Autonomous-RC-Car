@@ -2,13 +2,10 @@
 
 from __future__ import annotations
 
-import io
 import json
 from pathlib import Path
 import time
 
-import cv2
-import numpy as np
 import pytest
 
 from autonomous_rc_car.core_pipeline.config import CarConfig
@@ -56,7 +53,7 @@ def _make_test_app(tmp_path: Path):
     app = create_app(
         session_manager=mgr,
         runs_dir=runs_dir,
-        uploads_dir=tmp_path / "uploads",
+        videos_dir=Path("data/videos"),
         config_path=cfg_file,
     )
     return app, mgr, sinks, cfg_file, runs_dir
@@ -210,101 +207,5 @@ def test_web_api_config_reset_syncs_manual_and_saves_toggles(tmp_path: Path) -> 
         assert "min_speed: 25.0" in saved_text
         assert "debug_overlay: true" in saved_text
         assert "record: false" in saved_text
-    finally:
-        mgr.close()
-
-
-def _build_synthetic_mp4_bytes(tmp_path: Path, n_frames: int = 4) -> bytes:
-    vid = tmp_path / "synth.mp4"
-    writer = cv2.VideoWriter(str(vid), cv2.VideoWriter_fourcc(*"mp4v"), 15.0, (160, 90))
-    assert writer.isOpened()
-    for i in range(n_frames):
-        frame = np.full((90, 160, 3), 220, dtype=np.uint8)
-        cv2.line(frame, (80, 40), (80, 89), (30, 30, 30), 6)
-        frame[0, 0, 0] = i % 255
-        writer.write(frame)
-    writer.release()
-    return vid.read_bytes()
-
-
-def test_web_api_video_upload_and_no_data_videos_required(tmp_path: Path) -> None:
-    app, mgr, _sinks, cfg_file, runs_dir = _make_test_app(tmp_path)
-    # Even if default.yaml still points to a missing data/videos/4.mp4, nothing returns 500
-    legacy_text = cfg_file.read_text(encoding="utf-8")
-    legacy_text = legacy_text.replace('source: "sim"', 'source: "video"', 1).replace(
-        "video_path: null", 'video_path: "data/videos/4.mp4"', 1
-    )
-    cfg_file.write_text(legacy_text, encoding="utf-8")
-
-    client = app.test_client()
-    try:
-        html = client.get("/").data.decode("utf-8")
-        assert "autoVideoFile" in html
-        assert "btnPickVideo" in html
-        assert "autoVideo\"" not in html
-
-        assert client.get("/api/state").status_code == 200
-        opts = client.get("/api/options")
-        assert opts.status_code == 200
-        assert opts.get_json()["videos"] == []
-        assert client.get("/api/events?once=1").status_code == 200
-        assert client.post("/api/config", json={"control.max_speed": 70.0}).status_code == 200
-        assert client.post("/api/manual/start", json={"dry_run": True, "no_camera": True}).status_code == 200
-        assert client.post("/api/stop").status_code == 200
-        assert client.post("/api/estop").status_code == 200
-
-        # Missing video_path for source="video" fails cleanly with 400 (not 500)
-        r_no_vid = client.post("/api/autonomous/start", json={"source": "video"})
-        assert r_no_vid.status_code == 400
-
-        # Upload validation errors (missing file, bad extension, corrupt video bytes)
-        assert client.post("/api/videos/upload").status_code == 400
-        assert (
-            client.post(
-                "/api/videos/upload",
-                data={"file": (io.BytesIO(b"hello"), "notes.txt")},
-                content_type="multipart/form-data",
-            ).status_code
-            == 400
-        )
-        assert (
-            client.post(
-                "/api/videos/upload",
-                data={"file": (io.BytesIO(b"not a real mp4"), "bad.mp4")},
-                content_type="multipart/form-data",
-            ).status_code
-            == 400
-        )
-
-        # Valid video upload + autonomous run using uploaded path
-        mp4_bytes = _build_synthetic_mp4_bytes(tmp_path, n_frames=5)
-        r_up = client.post(
-            "/api/videos/upload",
-            data={"file": (io.BytesIO(mp4_bytes), "my track.mp4")},
-            content_type="multipart/form-data",
-        )
-        assert r_up.status_code == 200
-        up_json = r_up.get_json()
-        assert up_json["filename"] == "my track.mp4"
-        assert up_json["frames"] >= 1
-        assert Path(up_json["video_path"]).is_file()
-
-        r_start = client.post(
-            "/api/autonomous/start",
-            json={
-                "source": "video",
-                "video_path": up_json["video_path"],
-                "record": False,
-                "realtime": False,
-            },
-        )
-        assert r_start.status_code == 200
-        deadline = time.monotonic() + 3.0
-        while client.get("/api/state").get_json()["mode"] != "IDLE" and time.monotonic() < deadline:
-            time.sleep(0.02)
-        assert client.get("/api/state").get_json()["mode"] == "IDLE"
-
-        # _uploads directory is never listed in /api/runs
-        assert client.get("/api/runs").get_json()["runs"] == []
     finally:
         mgr.close()

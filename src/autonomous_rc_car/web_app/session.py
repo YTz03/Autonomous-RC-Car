@@ -26,8 +26,8 @@ from autonomous_rc_car.core_pipeline.pipeline import Pipeline
 from autonomous_rc_car.core_pipeline.recorder import RunRecorder, make_unique_run_dir
 from autonomous_rc_car.core_pipeline.sources import VideoFileSource
 from autonomous_rc_car.driving_controller.controller import DrivingController
-from autonomous_rc_car.fpv_simulator.simulator import FpvSimulator
-from autonomous_rc_car.lane_perception.detector import LaneDetector
+from autonomous_rc_car.fpv_simulator import FpvSimulator, RealTrackSimulator, make_simulator
+from autonomous_rc_car.lane_perception import detector_for
 from autonomous_rc_car.lane_perception.overlay import LaneOverlayRenderer
 from autonomous_rc_car.web_app.broadcaster import FrameBroadcaster
 from autonomous_rc_car.web_app.config_store import ConfigStore
@@ -202,9 +202,6 @@ class SessionManager:
                     f"Cannot start Autonomous Mode while {self._mode} is active. Stop or E-STOP first."
                 )
 
-            if source_name == "video" and (not video_path or not video_path.strip()):
-                raise ValueError("Please choose a video file from your computer first.")
-
             cli_ov: dict[str, Any] = {
                 "source": source_name,
                 "runs_dir": str(self.runs_store.runs_dir),
@@ -225,17 +222,16 @@ class SessionManager:
                 cli_overrides=cli_ov,
                 perception_overrides=perc_ov,
                 sim_overrides=sim_ov,
-                require_video_exists=(source_name == "video"),
             )
 
-            sim_instance: FpvSimulator | None = None
+            sim_instance: FpvSimulator | RealTrackSimulator | None = None
             source: FrameSource | None = None
             sink: CommandSink | None = None
             recorder: RunRecorder | None = None
             run_dir_str: str | None = None
             try:
                 if source_name == "sim":
-                    sim_instance = FpvSimulator(cfg.sim)
+                    sim_instance = make_simulator(cfg.sim, cfg.car)
                     source = sim_instance
                     sink = sim_instance
                     effective_max_dur = max_dur if max_dur is not None else cfg.sim.max_duration_s
@@ -244,8 +240,6 @@ class SessionManager:
                     sink = self._actuator_factory(cfg.car, dry_run)
                     effective_max_dur = cfg.run.max_duration_s
                 else:
-                    if not cfg.run.video_path:
-                        raise ValueError("Please choose a video file from your computer first.")
                     source = VideoFileSource(
                         path=cfg.run.video_path,
                         realtime=False,
@@ -332,7 +326,7 @@ class SessionManager:
             pipeline = Pipeline(
                 source=source,
                 sink=sink,
-                perception=LaneDetector(cfg.perception),
+                perception=detector_for(getattr(sim_instance, "detector_source", source_name), cfg.perception),
                 control=DrivingController(cfg.control),
                 overlay=LaneOverlayRenderer(debug_overlay=cfg.perception.debug_overlay),
                 recorder=recorder,
@@ -436,7 +430,7 @@ class SessionManager:
             def _camera_loop() -> None:
                 if camera is None:
                     return
-                detector = LaneDetector(cfg.perception)
+                detector = detector_for("car", cfg.perception)
                 overlay = LaneOverlayRenderer(debug_overlay=cfg.perception.debug_overlay)
                 while not stop_event.is_set():
                     frame = camera.read()
