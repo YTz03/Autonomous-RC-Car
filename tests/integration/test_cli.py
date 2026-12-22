@@ -15,6 +15,7 @@ def test_cli_max_duration_with_config_override(tmp_path: Path, capsys) -> None:
     override.write_text(
         f"""
 run:
+  source: "video"
   video_path: "data/videos/4.mp4"
   runs_dir: "{runs_dir}"
   max_duration_s: 0.4

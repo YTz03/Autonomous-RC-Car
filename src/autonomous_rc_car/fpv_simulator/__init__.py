@@ -5,6 +5,7 @@ from autonomous_rc_car.fpv_simulator.simulator import (
     RaceTelemetry,
     VehicleState,
 )
+from autonomous_rc_car.fpv_simulator.backgrounds import floor_texture, wall_backdrop
 from autonomous_rc_car.fpv_simulator.tracks import TrackLayout, build_track
 
 __all__ = [

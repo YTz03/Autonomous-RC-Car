@@ -18,9 +18,15 @@ _STOP_RED_BGR = (80, 80, 255)
 class LaneOverlayRenderer:
     """OverlayStage rendering the yellow center line, Gate 2a Wheel/Speed box, and optional diagnostics."""
 
-    def __init__(self, debug_overlay: bool = False, show_controls: bool = True) -> None:
+    def __init__(
+        self,
+        debug_overlay: bool = False,
+        show_controls: bool = True,
+        show_boundaries: bool = True,
+    ) -> None:
         self.debug_overlay = bool(debug_overlay)
         self.show_controls = bool(show_controls)
+        self.show_boundaries = bool(show_boundaries)
 
     def render(
         self,
@@ -34,8 +40,7 @@ class LaneOverlayRenderer:
         thickness = max(3, int(round(orig_w / 200.0)))
 
         if self.debug_overlay and perception.debug_info is not None:
-            info = perception.debug_info
-            roi_poly = info.get("roi_polygon_px")
+            roi_poly = perception.debug_info.get("roi_polygon_px")
             if roi_poly is not None and len(roi_poly) >= 3:
                 cv2.polylines(
                     vis,
@@ -44,6 +49,13 @@ class LaneOverlayRenderer:
                     color=_CYAN_BGR,
                     thickness=1,
                 )
+
+        if (
+            perception.valid
+            and (self.show_boundaries or self.debug_overlay)
+            and perception.debug_info is not None
+        ):
+            info = perception.debug_info
             for key, color in (("left_line_px", _GREEN_BGR), ("right_line_px", _ORANGE_BGR)):
                 pts = info.get(key)
                 if pts is not None and len(pts) >= 2:

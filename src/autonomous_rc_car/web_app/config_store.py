@@ -39,6 +39,7 @@ class ConfigStore:
         control_overrides: dict[str, Any] | None = None,
         sim_overrides: dict[str, Any] | None = None,
         car_overrides: dict[str, Any] | None = None,
+        require_video_exists: bool = False,
     ) -> PipelineConfig:
         """Return validated PipelineConfig with current session overrides + optional run overrides."""
         with self._lock:
@@ -55,6 +56,7 @@ class ConfigStore:
             control_overrides=c_ov or None,
             sim_overrides=s_ov or None,
             car_overrides=car_ov or None,
+            require_video_exists=require_video_exists,
         )
 
     def get_tunable_dict(self) -> dict[str, Any]:
@@ -106,6 +108,7 @@ class ConfigStore:
                 control_overrides=candidate.get("control") or None,
                 sim_overrides=candidate.get("sim") or None,
                 car_overrides=candidate.get("car") or None,
+                require_video_exists=False,
             )
             self._overrides = candidate
             return cfg
@@ -120,6 +123,7 @@ class ConfigStore:
                 control_overrides=self._overrides.get("control") or None,
                 sim_overrides=self._overrides.get("sim") or None,
                 car_overrides=self._overrides.get("car") or None,
+                require_video_exists=False,
             )
             raw_disk = yaml.safe_load(self._default_path.read_text(encoding="utf-8")) or {}
             merged = _deep_merge(raw_disk, self._overrides)
@@ -151,4 +155,4 @@ class ConfigStore:
         """Discard session-only overrides and reload from config/default.yaml."""
         with self._lock:
             self._overrides = {}
-            return load_config(default_path=self._default_path)
+            return load_config(default_path=self._default_path, require_video_exists=False)

@@ -1,6 +1,6 @@
 run:
-  source: "video"
-  video_path: "data/videos/4.mp4"
+  source: "sim"
+  video_path: null
   realtime: false
   max_duration_s: null
   record: true
@@ -10,8 +10,8 @@ run:
 perception:
   proc_width: 320
   proc_height: 180
-  roi_top_ratio: 0.55
-  trapezoid_top_width: 0.45
+  roi_top_ratio: 0.58
+  trapezoid_top_width: 0.26
   trapezoid_bottom_width: 1.0
   track_polarity: "auto"
   lane_mode: "road"
@@ -22,25 +22,26 @@ perception:
   debug_overlay: false
 
 control:
-  k_offset: 3.0
-  k_heading: 0.45
-  k_curvature: 0.07
+  k_offset: 3.5
+  k_heading: 0.80
+  k_curvature: 0.14
   max_steer_rad: 0.65
-  min_speed: 25.0
-  max_speed: 70.0
-  k_speed_curvature: 0.90
-  k_speed_offset: 2.50
-  k_speed_steer: 0.60
-  steer_smoothing: 0.45
-  max_steer_rate_per_s: 220.0
-  max_accel_rate_per_s: 120.0
-  max_decel_rate_per_s: 250.0
+  min_speed: 18.0
+  max_speed: 100.0
+  k_speed_curvature: 3.80
+  k_speed_offset: 5.00
+  k_speed_steer: 3.20
+  steer_smoothing: 0.65
+  max_steer_rate_per_s: 295.0
+  max_accel_rate_per_s: 160.0
+  max_decel_rate_per_s: 650.0
   min_confidence: 0.30
   caution_confidence: 0.65
 
 sim:
   track: "oval"
   style: "dark_on_light"
+  background: "real"   # "real" = backdrop and floor from real car footage; "synthetic" = plain generated
   custom_mat_path: null
   custom_mat_width_m: 4.0
   width: 640
@@ -73,7 +74,7 @@ car:
   steer_invert: false
   steer_trim: -21
   steer_center: 128
-  steer_half_range: 64
+  steer_half_range: 105
   steer_min_byte: 0
   steer_max_byte: 255
   throttle_stop: 128

@@ -12,6 +12,7 @@ import numpy as np
 
 from autonomous_rc_car.core_pipeline.config import SimConfig
 from autonomous_rc_car.core_pipeline.contracts import NEUTRAL_STOP, DrivingCommand, Frame, clamp_command
+from autonomous_rc_car.fpv_simulator.backgrounds import wall_backdrop
 from autonomous_rc_car.fpv_simulator.tracks import TrackLayout, build_track
 
 
@@ -74,6 +75,7 @@ class FpvSimulator:
             style=self.cfg.style,
             custom_mat_path=self.cfg.custom_mat_path,
             custom_mat_width_m=self.cfg.custom_mat_width_m,
+            background=self.cfg.background,
         )
         self._dt = 1.0 / float(self.cfg.fps)
         self._delay_steps = max(0, int(round(self.cfg.latency_s * self.cfg.fps)))
@@ -116,6 +118,8 @@ class FpvSimulator:
         return (int(self.cfg.width), int(self.cfg.height))
 
     def _build_wall_background(self, w: int, h: int) -> np.ndarray:
+        if self.cfg.background == "real":
+            return wall_backdrop(w, h)
         bg = np.empty((h, w, 3), dtype=np.uint8)
         rows = np.linspace(0.0, 1.0, h, dtype=np.float32)[:, None]
         # Subtle indoor classroom wall gradient (warm grey/beige)
@@ -222,7 +226,8 @@ class FpvSimulator:
         v_horizon = int(max(0, min(h, round(self._cy - self._fx * math.tan(theta)))))
         if v_horizon > 0:
             rendered[:v_horizon, :] = self._wall_bg[:v_horizon, :]
-            cv2.line(rendered, (0, v_horizon), (w - 1, v_horizon), (95, 92, 90), 2)
+            if self.cfg.background != "real":
+                cv2.line(rendered, (0, v_horizon), (w - 1, v_horizon), (95, 92, 90), 2)
 
         if self.cfg.realism:
             rendered = cv2.GaussianBlur(rendered, (3, 3), 0.6)

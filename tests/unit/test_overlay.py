@@ -38,9 +38,15 @@ def test_overlay_draws_yellow_center_line_and_controls_without_mutating_input() 
     )
     assert top_left_white.sum() > 20
 
-    # No debug lines in clean mode
+    # Clean mode draws yellow center line and outer boundaries by default
     green_mask = (clean[:, :, 0] == 0) & (clean[:, :, 1] == 220) & (clean[:, :, 2] == 0)
-    assert green_mask.sum() == 0
+    assert green_mask.sum() > 10
+
+    # show_boundaries=False suppresses outer boundary lines in clean mode
+    no_bounds = LaneOverlayRenderer(
+        debug_overlay=False, show_controls=True, show_boundaries=False
+    ).render(frame, perc, cmd)
+    assert ((no_bounds[:, :, 0] == 0) & (no_bounds[:, :, 1] == 220) & (no_bounds[:, :, 2] == 0)).sum() == 0
 
     dbg = LaneOverlayRenderer(debug_overlay=True, show_controls=True).render(frame, perc, cmd)
     dbg_green = (dbg[:, :, 0] == 0) & (dbg[:, :, 1] == 220) & (dbg[:, :, 2] == 0)

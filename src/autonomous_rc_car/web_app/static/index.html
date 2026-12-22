@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Autonomous RC Car</title>
-  <link rel="stylesheet" href="/static/style.css?v=2" />
+  <link rel="stylesheet" href="/static/style.css?v=3" />
 </head>
 <body>
   <header class="topbar">
@@ -51,9 +51,14 @@
         <label id="wrapTrack">Track
           <select id="autoTrack"></select>
         </label>
-        <label id="wrapVideo" class="hidden">Video File
-          <select id="autoVideo"></select>
-        </label>
+        <div id="wrapVideo" class="video-picker hidden">
+          <span class="field-lbl">Video File</span>
+          <input id="autoVideoFile" class="hidden" type="file" accept="video/*,.mp4,.avi,.mov,.mkv,.m4v,.webm" />
+          <div class="file-picker-row">
+            <button id="btnPickVideo" class="btn btn-outline" type="button">Choose Video from Computer…</button>
+            <span id="lblVideoFile" class="file-name">No video selected</span>
+          </div>
+        </div>
         <label class="check-row"><input id="autoRecord" type="checkbox" checked /> Record Run</label>
         <label class="check-row"><input id="autoDebug" type="checkbox" /> Debug Overlay</label>
         <label id="wrapDryRun" class="check-row hidden"><input id="autoDryRun" type="checkbox" /> Dry-Run (0 UDP)</label>
@@ -100,20 +105,20 @@
     <section id="tab-tuning" class="panel">
       <p class="hint">Changes are session-only until you click <strong>Save to Config</strong>.</p>
       <div class="sliders">
-        <label>Max Speed (%): <strong id="lblMaxSpeed">70</strong>
-          <input id="cfgMaxSpeed" type="range" min="15" max="100" step="1" value="70" />
+        <label>Max Speed (%): <strong id="lblMaxSpeed">100</strong>
+          <input id="cfgMaxSpeed" type="range" min="15" max="100" step="1" value="100" />
         </label>
-        <label>Min Speed (%): <strong id="lblMinSpeed">20</strong>
-          <input id="cfgMinSpeed" type="range" min="0" max="100" step="1" value="20" />
+        <label>Min Speed (%): <strong id="lblMinSpeed">18</strong>
+          <input id="cfgMinSpeed" type="range" min="0" max="100" step="1" value="18" />
         </label>
-        <label>Offset Gain (k_offset): <strong id="lblKOffset">3.0</strong>
-          <input id="cfgKOffset" type="range" min="0.5" max="6.0" step="0.1" value="3.0" />
+        <label>Offset Gain (k_offset): <strong id="lblKOffset">3.50</strong>
+          <input id="cfgKOffset" type="range" min="0.5" max="6.0" step="0.1" value="3.5" />
         </label>
-        <label>Heading Gain (k_heading): <strong id="lblKHeading">0.45</strong>
-          <input id="cfgKHeading" type="range" min="0.05" max="1.5" step="0.05" value="0.45" />
+        <label>Heading Gain (k_heading): <strong id="lblKHeading">0.80</strong>
+          <input id="cfgKHeading" type="range" min="0.05" max="1.5" step="0.05" value="0.80" />
         </label>
-        <label>Steer Smoothing: <strong id="lblSteerSmooth">0.45</strong>
-          <input id="cfgSteerSmooth" type="range" min="0.1" max="1.0" step="0.05" value="0.45" />
+        <label>Steer Smoothing: <strong id="lblSteerSmooth">0.65</strong>
+          <input id="cfgSteerSmooth" type="range" min="0.1" max="1.0" step="0.05" value="0.65" />
         </label>
       </div>
       <div class="btn-row">
@@ -131,6 +136,6 @@
     </section>
   </main>
 
-  <script src="/static/app.js?v=2"></script>
+  <script src="/static/app.js?v=3"></script>
 </body>
 </html>

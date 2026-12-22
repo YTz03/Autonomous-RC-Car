@@ -3,6 +3,8 @@
 
   let currentMode = "IDLE";
   let manualSpeedCap = 40;
+  let selectedVideoPath = null;
+  let uploadingVideo = false;
   const held = { w: false, s: false, a: false, d: false };
   let keepaliveTimer = null;
 
@@ -75,7 +77,7 @@
     const isManual = currentMode === "MANUAL";
     const locked = isAuto || isManual;
 
-    $("btnStartAuto").disabled = locked;
+    $("btnStartAuto").disabled = locked || uploadingVideo;
     $("btnStopAuto").disabled = !isAuto;
     $("btnStartManual").disabled = locked;
     $("btnStopManual").disabled = !isManual;
@@ -285,12 +287,58 @@
       }
     });
 
+    $("btnPickVideo").addEventListener("click", () => {
+      $("autoVideoFile").click();
+    });
+
+    $("autoVideoFile").addEventListener("change", async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      uploadingVideo = true;
+      selectedVideoPath = null;
+      $("btnStartAuto").disabled = true;
+      $("lblVideoFile").textContent = `Uploading ${file.name}…`;
+      showError("");
+      try {
+        const formData = new FormData();
+        formData.append("file", file);
+        const res = await fetch("/api/videos/upload", { method: "POST", body: formData });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data.error || `HTTP ${res.status}`);
+        }
+        selectedVideoPath = data.video_path;
+        const framesTxt = data.frames ? ` (${data.frames} frames)` : "";
+        $("lblVideoFile").textContent = `${data.filename}${framesTxt}`;
+        showToast(`Loaded ${data.filename}`);
+      } catch (err) {
+        selectedVideoPath = null;
+        $("lblVideoFile").textContent = "No video selected";
+        showError(err.message);
+      } finally {
+        uploadingVideo = false;
+        e.target.value = "";
+        $("btnStartAuto").disabled = (currentMode === "AUTONOMOUS" || currentMode === "MANUAL");
+      }
+    });
+
     $("btnStartAuto").addEventListener("click", async () => {
+      const src = $("autoSource").value;
+      if (src === "video") {
+        if (uploadingVideo) {
+          showError("Video upload is still in progress.");
+          return;
+        }
+        if (!selectedVideoPath) {
+          showError("Please choose a video file from your computer first.");
+          return;
+        }
+      }
       try {
         const snap = await api("/api/autonomous/start", "POST", {
-          source: $("autoSource").value,
+          source: src,
           track: $("autoTrack").value,
-          video_path: $("autoVideo").value || null,
+          video_path: src === "video" ? selectedVideoPath : null,
           record: $("autoRecord").checked,
           debug_overlay: $("autoDebug").checked,
           dry_run: $("autoDryRun").checked,
@@ -417,12 +465,6 @@
       o.value = t;
       o.textContent = t;
       $("autoTrack").appendChild(o);
-    });
-    opts.videos.forEach((v) => {
-      const o = document.createElement("option");
-      o.value = v;
-      o.textContent = v;
-      $("autoVideo").appendChild(o);
     });
     applyConfigInputs(opts.config);
     updateSourceFields();

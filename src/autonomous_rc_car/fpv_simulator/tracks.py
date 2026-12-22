@@ -9,6 +9,8 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+from autonomous_rc_car.fpv_simulator.backgrounds import floor_texture
+
 _N_CENTERLINE = 600
 _PX_PER_M = 260.0
 
@@ -216,6 +218,7 @@ def build_track(
     style: str = "dark_on_light",
     custom_mat_path: str | None = None,
     custom_mat_width_m: float = 4.0,
+    background: str = "real",
 ) -> TrackLayout:
     """Build a closed-loop TrackLayout with pre-rendered top-down mat canvas."""
     centerline, arc_s, total_len = _generate_centerline(name)
@@ -267,7 +270,12 @@ def build_track(
 
     w_px = int(math.ceil((max_x - min_x) * _PX_PER_M))
     h_px = int(math.ceil((max_y - min_y) * _PX_PER_M))
-    canvas = np.full((h_px, w_px, 3), floor_bgr, dtype=np.uint8)
+    if background == "real":
+        canvas = floor_texture((h_px, w_px), _PX_PER_M)
+    elif background == "synthetic":
+        canvas = np.full((h_px, w_px, 3), floor_bgr, dtype=np.uint8)
+    else:
+        raise ValueError(f"Unknown background: {background!r}")
 
     # White/dark rectangular track mat inside floor margin
     mx0 = int(round(floor_pad_m * _PX_PER_M))

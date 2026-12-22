@@ -75,6 +75,9 @@ def test_runs_store_listing_and_path_traversal_guard(tmp_path: Path) -> None:
     runs_dir = tmp_path / "runs"
     runs_dir.mkdir()
     (runs_dir / "training").mkdir()  # ignored
+    uploads_dir = runs_dir / "_uploads"
+    uploads_dir.mkdir()
+    (uploads_dir / "clip.mp4").write_bytes(b"")  # ignored
 
     r1 = runs_dir / "sim_oval_1"
     r1.mkdir()
@@ -104,8 +107,26 @@ def test_runs_store_listing_and_path_traversal_guard(tmp_path: Path) -> None:
         store.resolve_artifact("../etc", "meta.json")
     with pytest.raises(ValueError):
         store.resolve_artifact("sim_oval_1", "secret.txt")
+    with pytest.raises(ValueError):
+        store.resolve_artifact("_uploads", "meta.json")
     with pytest.raises(FileNotFoundError):
         store.resolve_artifact("sim_oval_1", "overlay.mp4")
+
+
+def test_config_store_ignores_missing_default_video_path(tmp_path: Path) -> None:
+    cfg_file = tmp_path / "default.yaml"
+    text = Path("config/default.yaml").read_text(encoding="utf-8")
+    text = text.replace('source: "sim"', 'source: "video"', 1).replace(
+        "video_path: null", 'video_path: "data/videos/does_not_exist.mp4"', 1
+    )
+    cfg_file.write_text(text, encoding="utf-8")
+
+    store = ConfigStore(default_path=cfg_file)
+    assert store.load_effective().run.source == "video"
+    assert store.get_tunable_dict()["car"]["steer_trim"] == -21
+    store.update_session({"car.steer_trim": -10})
+    store.save_to_yaml()
+    assert store.reset_session().car.steer_trim == -10
 
 
 class _MockSink:

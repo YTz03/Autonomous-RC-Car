@@ -392,3 +392,43 @@ def test_manual_drive_session_pulse_autostop_and_estop() -> None:
     assert quit_flag is True and sink.stopped == 2
     sess.close()
     assert sink.closed == 1
+
+
+def test_default_capture_factory_sets_low_latency_rtsp_options(monkeypatch: pytest.MonkeyPatch) -> None:
+    import os
+    from autonomous_rc_car.car_bridge import camera as cam_mod
+
+    captured_calls: list[tuple[tuple[object, ...], str | None]] = []
+
+    class _FakeCap:
+        def isOpened(self) -> bool:
+            return True
+
+        def set(self, *_args) -> bool:
+            return True
+
+        def release(self) -> None:
+            pass
+
+    def _fake_vc(*args):
+        captured_calls.append((args, os.environ.get("OPENCV_FFMPEG_CAPTURE_OPTIONS")))
+        return _FakeCap()
+
+    monkeypatch.setattr(cam_mod.cv2, "VideoCapture", _fake_vc)
+    cap = cam_mod._default_capture_factory("rtsp://172.16.11.1/live/ch00_1")
+    assert cap.isOpened()
+    assert len(captured_calls) == 1
+    args, opts = captured_calls[0]
+    assert args[0] == "rtsp://172.16.11.1/live/ch00_1"
+    assert args[1] == cv2.CAP_FFMPEG
+    if hasattr(cv2, "CAP_PROP_N_THREADS"):
+        assert args[2] == [cv2.CAP_PROP_N_THREADS, 1]
+    assert opts is not None
+    for token in (
+        "rtsp_transport;tcp",
+        "fflags;nobuffer",
+        "flags;low_delay",
+        "max_delay;0",
+        "reorder_queue_size;0",
+    ):
+        assert token in opts

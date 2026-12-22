@@ -11,23 +11,26 @@ from autonomous_rc_car.core_pipeline.config import ConfigError, load_config
 
 def test_load_default_config() -> None:
     cfg = load_config()
-    assert cfg.run.source == "video"
-    assert cfg.run.video_path == "data/videos/4.mp4"
+    assert cfg.run.source == "sim"
+    assert cfg.run.video_path is None
     assert cfg.run.record is True
     assert cfg.run.max_duration_s is None
     assert cfg.run.default_fps == 30.0
     assert cfg.perception.proc_width == 320
     assert cfg.perception.proc_height == 180
+    assert cfg.perception.roi_top_ratio == 0.58
+    assert cfg.perception.trapezoid_top_width == 0.26
     assert cfg.perception.track_polarity == "auto"
     assert cfg.perception.lane_mode == "road"
     assert cfg.perception.debug_overlay is False
-    assert cfg.control.max_speed == 70.0
-    assert cfg.control.min_speed == 25.0
-    assert cfg.control.k_offset == 3.0
+    assert cfg.control.max_speed == 100.0
+    assert cfg.control.min_speed == 18.0
+    assert cfg.control.k_offset == 3.5
     assert cfg.sim.track == "oval"
     assert cfg.sim.style == "dark_on_light"
     assert cfg.sim.realism is True
     assert cfg.car.steer_trim == -21
+    assert cfg.car.steer_half_range == 105
     assert cfg.car.manual_idle_timeout_s == 0.45
     assert cfg.car.port == 23458
 
@@ -52,15 +55,18 @@ app:
 """.strip(),
         encoding="utf-8",
     )
+    sample_vid = tmp_path / "sample.mp4"
+    sample_vid.write_bytes(b"")
     cfg = load_config(
         override_path=override,
-        cli_overrides={"video_path": "data/videos/8.mp4"},
+        cli_overrides={"source": "video", "video_path": str(sample_vid)},
         perception_overrides={"debug_overlay": True},
         control_overrides={"min_speed": 20.0},
         sim_overrides={"seed": 7},
         car_overrides={"steer_trim": -10},
     )
-    assert cfg.run.video_path == "data/videos/8.mp4"
+    assert cfg.run.source == "video"
+    assert cfg.run.video_path == str(sample_vid)
     assert cfg.run.max_duration_s == 12.5
     assert cfg.run.record is False
     assert cfg.perception.lane_width_m == 0.25
@@ -104,9 +110,22 @@ def test_invalid_configs_fail_fast(tmp_path: Path) -> None:
         load_config(override_path=bad_fps)
 
     missing_vid = tmp_path / "missing_vid.yaml"
-    missing_vid.write_text("run:\n  video_path: data/videos/does_not_exist.mp4\n", encoding="utf-8")
+    missing_vid.write_text(
+        "run:\n  source: video\n  video_path: data/videos/does_not_exist.mp4\n",
+        encoding="utf-8",
+    )
     with pytest.raises(ConfigError, match="video_path"):
         load_config(override_path=missing_vid)
+
+    # require_video_exists=False allows loading even when video_path does not exist
+    relaxed = load_config(override_path=missing_vid, require_video_exists=False)
+    assert relaxed.run.source == "video"
+    assert relaxed.run.video_path == "data/videos/does_not_exist.mp4"
+
+    null_vid = tmp_path / "null_vid.yaml"
+    null_vid.write_text("run:\n  source: video\n  video_path: null\n", encoding="utf-8")
+    with pytest.raises(ConfigError, match="video_path"):
+        load_config(override_path=null_vid)
 
 
 @pytest.mark.parametrize(

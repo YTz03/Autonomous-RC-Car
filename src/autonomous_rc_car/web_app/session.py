@@ -202,6 +202,9 @@ class SessionManager:
                     f"Cannot start Autonomous Mode while {self._mode} is active. Stop or E-STOP first."
                 )
 
+            if source_name == "video" and (not video_path or not video_path.strip()):
+                raise ValueError("Please choose a video file from your computer first.")
+
             cli_ov: dict[str, Any] = {
                 "source": source_name,
                 "runs_dir": str(self.runs_store.runs_dir),
@@ -222,6 +225,7 @@ class SessionManager:
                 cli_overrides=cli_ov,
                 perception_overrides=perc_ov,
                 sim_overrides=sim_ov,
+                require_video_exists=(source_name == "video"),
             )
 
             sim_instance: FpvSimulator | None = None
@@ -240,6 +244,8 @@ class SessionManager:
                     sink = self._actuator_factory(cfg.car, dry_run)
                     effective_max_dur = cfg.run.max_duration_s
                 else:
+                    if not cfg.run.video_path:
+                        raise ValueError("Please choose a video file from your computer first.")
                     source = VideoFileSource(
                         path=cfg.run.video_path,
                         realtime=False,

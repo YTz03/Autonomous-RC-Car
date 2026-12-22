@@ -202,8 +202,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             print("Error: --manual requires --source car (or omit --source)", file=sys.stderr)
             return 1
         cli_overrides["source"] = args.source
-    elif args.manual:
+    elif args.manual or args.check:
         cli_overrides["source"] = "car"
+    elif args.video is not None:
+        cli_overrides["source"] = "video"
     if args.video is not None:
         cli_overrides["video_path"] = args.video
     if args.max_duration is not None:
@@ -286,6 +288,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                 sink = RCCarActuator(cfg.car, dry_run=args.dry_run)
                 effective_max_dur = cfg.run.max_duration_s
             else:
+                if not cfg.run.video_path:
+                    raise ConfigError("Invalid config 'run.video_path': must be a non-empty string")
                 source = VideoFileSource(
                     path=cfg.run.video_path,
                     realtime=cfg.run.realtime,
