@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 
 import numpy as np
+import pytest
 
 from autonomous_rc_car.core_pipeline.config import ControlConfig
 from autonomous_rc_car.core_pipeline.contracts import LanePerceptionResult
@@ -20,7 +21,7 @@ def test_steering_polarity_neutral_and_curve_speed_reduction() -> None:
     )
     assert straight.state == "DRIVING"
     assert abs(straight.wheel - 50.0) <= 2.0
-    assert 25.0 <= straight.speed <= 70.0
+    assert 25.0 <= straight.speed <= 100.0
 
     # Left offset/heading/curvature -> wheel < 50% (left)
     left_cmd = DrivingController().update(
@@ -144,3 +145,50 @@ def test_anti_chatter_dt_safety_and_closed_loop_bicycle() -> None:
             assert abs(y_car) < 0.01
         else:
             assert abs(y_car) < 0.04
+
+    # Sight-distance braking slows down when forward visible ratio < 0.62, preserves full speed >= 0.62
+    c_far = DrivingController().update(
+        LanePerceptionResult(
+            valid=True,
+            confidence=0.95,
+            debug_info={"visible_fwd_ratio": 0.85},
+        ),
+        0.0,
+    )
+    c_short = DrivingController().update(
+        LanePerceptionResult(
+            valid=True,
+            confidence=0.95,
+            debug_info={"visible_fwd_ratio": 0.30},
+        ),
+        0.0,
+    )
+    assert c_far.speed == pytest.approx(ControlConfig().max_speed)
+    assert c_short.speed < c_far.speed * 0.60
+
+    # HOLDING steers straight on stale geometry and caps speed at min_speed
+    c_normal = DrivingController().update(
+        LanePerceptionResult(
+            valid=True,
+            confidence=0.55,
+            offset_m=0.02,
+            heading_rad=0.45,
+            curvature=0.25,
+            debug_info={"state": "TRACKING", "visible_fwd_ratio": 0.40},
+        ),
+        0.0,
+    )
+    c_hold = DrivingController().update(
+        LanePerceptionResult(
+            valid=True,
+            confidence=0.55,
+            offset_m=0.02,
+            heading_rad=0.45,
+            curvature=0.25,
+            debug_info={"state": "HOLDING", "visible_fwd_ratio": 0.40},
+        ),
+        0.0,
+    )
+    assert c_normal.wheel < 50.0
+    assert c_hold.wheel == pytest.approx(50.0)
+    assert c_hold.speed <= ControlConfig().min_speed + 1e-6

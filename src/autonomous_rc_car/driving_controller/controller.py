@@ -70,22 +70,41 @@ class DrivingController:
 
         dt = self._safe_dt(timestamp_s)
 
+        di = perception.debug_info
+        # While holding the last lane geometry, heading and offset are stale.
+        # Steering on them (and boosting them 1.5x) drove the car off track.
+        # Steer straight and cap speed at min_speed until the lane is re-acquired.
+        holding = isinstance(di, dict) and di.get("state") == "HOLDING"
+
         # Stanley lateral + heading law with curvature feedforward (+ = left turn -> wheel < 50%)
         delta_rad = (
             math.atan(cfg.k_offset * perception.offset_m)
             + cfg.k_heading * perception.heading_rad
             + cfg.k_curvature * perception.curvature
         )
+        if holding:
+            # Hold steering straight while the lane is re-acquired.
+            delta_rad = 0.0
         norm_steer = max(-1.0, min(1.0, delta_rad / cfg.max_steer_rad))
         wheel_target = 50.0 - 50.0 * norm_steer
 
-        # Hyperbolic curve / offset / steering speed reduction
+        # Hyperbolic curve / offset / steering / sight-distance speed reduction
+        sight_penalty = 0.0
+        if isinstance(di, dict) and "visible_fwd_ratio" in di:
+            vf = di["visible_fwd_ratio"]
+            if isinstance(vf, (int, float)) and math.isfinite(vf) and vf < 0.62:
+                frac = (0.62 - float(vf)) / 0.62
+                sight_penalty = 8.0 * frac + 16.0 * (frac * frac)
+
         penalty = (
             cfg.k_speed_curvature * abs(perception.curvature)
             + cfg.k_speed_offset * abs(perception.offset_m)
             + cfg.k_speed_steer * abs(wheel_target - 50.0) / 50.0
+            + sight_penalty
         )
         speed_target = cfg.min_speed + (cfg.max_speed - cfg.min_speed) / (1.0 + penalty)
+        if holding:
+            speed_target = min(speed_target, cfg.min_speed)
 
         if perception.confidence < cfg.caution_confidence:
             state = "CAUTION"
