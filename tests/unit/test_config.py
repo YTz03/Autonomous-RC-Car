@@ -54,13 +54,13 @@ app:
     )
     cfg = load_config(
         override_path=override,
-        cli_overrides={"video_path": "data/videos/8.mp4"},
+        cli_overrides={"video_path": "data/videos/4.mp4"},
         perception_overrides={"debug_overlay": True},
         control_overrides={"min_speed": 20.0},
         sim_overrides={"seed": 7},
         car_overrides={"steer_trim": -10},
     )
-    assert cfg.run.video_path == "data/videos/8.mp4"
+    assert cfg.run.video_path == "data/videos/4.mp4"
     assert cfg.run.max_duration_s == 12.5
     assert cfg.run.record is False
     assert cfg.perception.lane_width_m == 0.25

@@ -27,7 +27,7 @@ from autonomous_rc_car.core_pipeline.recorder import RunRecorder, make_unique_ru
 from autonomous_rc_car.core_pipeline.sources import VideoFileSource
 from autonomous_rc_car.driving_controller.controller import DrivingController
 from autonomous_rc_car.fpv_simulator.simulator import FpvSimulator
-from autonomous_rc_car.lane_perception.detector import LaneDetector
+from autonomous_rc_car.lane_perception import detector_for
 from autonomous_rc_car.lane_perception.overlay import LaneOverlayRenderer
 from autonomous_rc_car.web_app.broadcaster import FrameBroadcaster
 from autonomous_rc_car.web_app.config_store import ConfigStore
@@ -326,7 +326,7 @@ class SessionManager:
             pipeline = Pipeline(
                 source=source,
                 sink=sink,
-                perception=LaneDetector(cfg.perception),
+                perception=detector_for(source_name, cfg.perception, cfg.sim),
                 control=DrivingController(cfg.control),
                 overlay=LaneOverlayRenderer(debug_overlay=cfg.perception.debug_overlay),
                 recorder=recorder,
@@ -430,7 +430,7 @@ class SessionManager:
             def _camera_loop() -> None:
                 if camera is None:
                     return
-                detector = LaneDetector(cfg.perception)
+                detector = detector_for("car", cfg.perception)
                 overlay = LaneOverlayRenderer(debug_overlay=cfg.perception.debug_overlay)
                 while not stop_event.is_set():
                     frame = camera.read()

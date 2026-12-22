@@ -59,3 +59,5 @@ data/videos/**/*.avi
 data/videos/**/*.mov
 data/videos/**/*.MOV
 data/videos/**/*.mkv
+# used by the tests
+!data/videos/4.mp4

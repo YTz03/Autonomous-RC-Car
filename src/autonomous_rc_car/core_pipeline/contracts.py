@@ -28,6 +28,9 @@ class LanePerceptionResult:
     offset_m: float = 0.0
     heading_rad: float = 0.0
     curvature: float = 0.0
+    path_m: np.ndarray | None = None  # road centre ahead: (right, forward) metres from the camera
+    speed_mps: float | None = None  # measured speed of the car, when known
+    next_corner: int = 0  # side the road is expected to turn to: -1 left, 1 right, 0 unknown
     debug_info: dict[str, Any] | None = None
 
 

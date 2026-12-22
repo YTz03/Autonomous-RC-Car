@@ -6,6 +6,7 @@ import errno
 import math
 import os
 import socket
+import sys
 import threading
 import time
 from typing import Any, Callable
@@ -14,6 +15,7 @@ from urllib.parse import urlsplit
 import cv2
 import numpy as np
 
+from autonomous_rc_car.car_bridge.rtsp import RtspCapture
 from autonomous_rc_car.core_pipeline.config import CarConfig
 from autonomous_rc_car.core_pipeline.contracts import Frame
 
@@ -77,12 +79,17 @@ def check_car_connection(cfg: CarConfig, timeout_s: float = 2.0) -> tuple[bool, 
     )
 
 
-def _default_capture_factory(url: str) -> cv2.VideoCapture:
+def _default_capture_factory(url: str) -> cv2.VideoCapture | RtspCapture:
     if url.lower().startswith("rtsp://"):
+        try:
+            return RtspCapture(url)
+        except (OSError, EOFError, RuntimeError, ValueError, cv2.error) as exc:
+            print(f"Fast camera receiver not usable ({exc}); using OpenCV's receiver.", file=sys.stderr)
         last_cap: cv2.VideoCapture | None = None
         for transport in ("tcp", "udp"):
             os.environ["OPENCV_FFMPEG_CAPTURE_OPTIONS"] = f"rtsp_transport;{transport}"
-            cap = cv2.VideoCapture(url, cv2.CAP_FFMPEG)
+            # with more decoding threads, FFmpeg holds back one picture for each of them
+            cap = cv2.VideoCapture(url, cv2.CAP_FFMPEG, [cv2.CAP_PROP_N_THREADS, 1])
             if cap.isOpened():
                 try:
                     cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
