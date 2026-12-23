@@ -29,7 +29,9 @@ class LanePerceptionResult:
     heading_rad: float = 0.0
     curvature: float = 0.0
     path_m: np.ndarray | None = None  # road centre ahead: (right, forward) metres from the camera
+    road_width_m: float | None = None  # solid line to solid line, in the metres of path_m
     speed_mps: float | None = None  # measured speed of the car, when known
+    turn_rate_rad_s: float | None = None  # measured turning of the car, + = left, when known
     next_corner: int = 0  # side the road is expected to turn to: -1 left, 1 right, 0 unknown
     debug_info: dict[str, Any] | None = None
 

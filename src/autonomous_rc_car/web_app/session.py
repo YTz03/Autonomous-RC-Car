@@ -25,7 +25,7 @@ from autonomous_rc_car.core_pipeline.contracts import (
 from autonomous_rc_car.core_pipeline.pipeline import Pipeline
 from autonomous_rc_car.core_pipeline.recorder import RunRecorder, make_unique_run_dir
 from autonomous_rc_car.core_pipeline.sources import VideoFileSource
-from autonomous_rc_car.driving_controller.controller import DrivingController
+from autonomous_rc_car.driving_controller import DrivingController, vehicle_for
 from autonomous_rc_car.fpv_simulator import FpvSimulator, RealTrackSimulator, make_simulator
 from autonomous_rc_car.lane_perception import detector_for
 from autonomous_rc_car.lane_perception.overlay import LaneOverlayRenderer
@@ -323,11 +323,13 @@ class SessionManager:
                 self._emit_snapshot(force=False)
 
             pace_fps = source.fps if (realtime and source_name in {"video", "sim"}) else None
+            # a copy of a real track is seen and driven like the real car
+            world = getattr(sim_instance, "detector_source", source_name)
             pipeline = Pipeline(
                 source=source,
                 sink=sink,
-                perception=detector_for(getattr(sim_instance, "detector_source", source_name), cfg.perception),
-                control=DrivingController(cfg.control),
+                perception=detector_for(world, cfg.perception, cfg.sim),
+                control=DrivingController(cfg.control, vehicle_for(world, cfg)),
                 overlay=LaneOverlayRenderer(debug_overlay=cfg.perception.debug_overlay),
                 recorder=recorder,
                 max_duration_s=effective_max_dur,

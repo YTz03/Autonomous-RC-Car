@@ -9,7 +9,8 @@ import pytest
 
 from autonomous_rc_car.core_pipeline.config import CarConfig, ControlConfig, SimConfig
 from autonomous_rc_car.core_pipeline.contracts import DrivingCommand
-from autonomous_rc_car.driving_controller.controller import DrivingController
+from autonomous_rc_car.driving_controller import DrivingController
+from autonomous_rc_car.driving_controller.vehicle import real_car
 from autonomous_rc_car.fpv_simulator import FpvSimulator, RealTrackSimulator, make_simulator
 from autonomous_rc_car.fpv_simulator.real_scene import FLOOR_PX, FLOOR_X0, FLOOR_X1, FLOOR_Z1, HALF_MAT_END_Z, _fold
 from autonomous_rc_car.fpv_simulator.real_track import ROAD_W
@@ -163,3 +164,29 @@ def test_full_left_can_be_set_to_the_circle_measured_in_manual() -> None:
     sim = RealTrackSimulator(replace(CFG, track="teacher"), CarConfig(steer_half_range=127), left_stop=0.165)
     _drive(sim, 0.0, 18.0, 2.0)
     assert 0.14 < sim._curvature < 0.17
+
+
+@pytest.mark.parametrize("track", ["teacher", "teacher_reverse"])
+def test_a_healthy_car_laps_the_teachers_track_both_ways(track: str) -> None:
+    """The whole chain: camera pictures, lane detection and the planned line.
+
+    Regression: in the hairpin the road was lost or read as a straight, and the car turned back.
+    """
+    car = CarConfig(steer_trim=0, steer_half_range=127)
+    sim = RealTrackSimulator(replace(CFG, track=track, healthy_car=True, max_duration_s=40.0), car)
+    det, ctl = detector_for("car"), DrivingController(ControlConfig(max_speed=70.0), real_car(car))
+    inside = []
+    while (frame := sim.read()) is not None and not sim.telemetry().laps_completed:
+        sim.send(ctl.update(det.process(frame), frame.timestamp_s))
+        inside.append(sim._inside())
+    assert sim.telemetry().laps_completed == 1
+    assert min(inside) > -0.35  # at most 1 cm over a line
+
+
+def test_healthy_car_turns_the_same_to_both_sides() -> None:
+    sim, turned = RealTrackSimulator(replace(CFG, healthy_car=True), CarConfig(steer_trim=0, steer_half_range=127)), []
+    for wheel in (0.0, 100.0):
+        sim.reset()
+        _drive(sim, wheel, 18.0, 2.0)
+        turned.append(sim._curvature)
+    assert turned[0] == pytest.approx(-turned[1], rel=0.03)

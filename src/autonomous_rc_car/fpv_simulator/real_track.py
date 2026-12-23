@@ -28,17 +28,15 @@ _AXLE = 0.95  # rear axle behind the camera
 _CAR_CM, _ROAD_CM = 2.5, 6.5
 _HALF_CAR = 0.5 * _CAR_CM / _ROAD_CM * ROAD_W
 
-# Fitted on nine recordings of the car on the floor (2026-12-21 and 2026-12-22), and checked
-# on a tenth one (11:42) that the fit did not use.
+# Fitted on 19 recordings of the car on the floor, 2026-12-20 to 2026-12-22.
 # Curvature per steering byte away from straight, and where the steering hits its stop.  To the
-# left it stops at 0.125, long before the last byte.  To the right it was still growing at
-# 107 bytes (0.25), measured on the right turns of the live run of 12:31:47 on 2026-12-22.
-_LEFT_PER_BYTE, _LEFT_STOP = 0.0022, 0.124
-_RIGHT_PER_BYTE, _RIGHT_STOP = 0.0024, 1.0
-_DELAY_S = 0.40  # command to visible movement: network, servo and camera together
-_STEER_LAG_S = 0.13
+# left it stops at 0.13, long before the last byte.  To the right it is still growing at 107 bytes.
+_LEFT_PER_BYTE, _LEFT_STOP = 0.0036, 0.130
+_RIGHT_PER_BYTE, _RIGHT_STOP = 0.0026, 0.60
+_DELAY_S = 0.18  # command to visible movement, with the fast receiver
+_STEER_LAG_S = 0.15
 _DRIVE_LAG_S, _SPEED_UP_S, _SPEED_DOWN_S = 0.10, 0.26, 0.25
-_SPEED_AT_20, _SPEED_POWER, _TURN_SLOWDOWN = 3.97, 1.50, 0.61
+_SPEED_AT_20, _SPEED_POWER, _TURN_SLOWDOWN = 3.9, 1.34, 0.56
 _THROTTLE_KNOWN = 45.0  # % throttle; the fit says nothing about more than this
 _SHUTTER_S = 0.025
 _CAMERA_FPS = 24.4
@@ -103,9 +101,9 @@ class RealTrackSimulator:
         self._rng = rng = np.random.default_rng(self.cfg.seed if seed is None else int(seed))
         vary = 1.0 if self.cfg.realism else 0.0
         # the same command drove the car at 0.67 to 1.46 times the fitted speed from run to run
-        self._speed_factor = math.exp(vary * float(np.clip(rng.normal(0.0, 0.25), -0.42, 0.40)))
+        self._speed_factor = math.exp(vary * float(np.clip(rng.normal(0.0, 0.27), -0.50, 0.42)))
         self._turn_factor = 1.0 + vary * float(np.clip(rng.normal(0.0, 0.07), -0.15, 0.15))
-        self._delay = _DELAY_S + vary * float(rng.uniform(-0.03, 0.05))
+        self._delay = _DELAY_S + vary * float(rng.uniform(-0.06, 0.08))
         x0, z0, heading0, self._ahead = _STARTS[self.cfg.track]
         aside = -start_offset_m / self._metres + vary * float(rng.normal(0.0, 0.08))
         ahead = start_ahead_m / self._metres
@@ -180,7 +178,8 @@ class RealTrackSimulator:
         # Bytes to the left of straight ahead.  The trim is what makes the car go straight.
         left = car.steer_center + car.steer_trim - map_wheel_byte(cmd.wheel, car)
         left = -left if car.steer_invert else left
-        per_byte, stop = (_LEFT_PER_BYTE, self._left_stop) if left > 0 else (_RIGHT_PER_BYTE, _RIGHT_STOP)
+        weak = left > 0 and not self.cfg.healthy_car  # the left side of the measured car is damaged
+        per_byte, stop = (_LEFT_PER_BYTE, self._left_stop) if weak else (_RIGHT_PER_BYTE, _RIGHT_STOP)
         curvature = stop * math.tanh(left * per_byte / stop) * self._turn_factor
         byte = map_throttle_byte(cmd.speed, car, reverse=reverse)
         span = max(1, car.throttle_max - car.throttle_deadband)

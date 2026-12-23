@@ -65,13 +65,9 @@ def test_failsafe_caution_nonfinite_recovery_and_reset() -> None:
     assert c_caution.state == "CAUTION"
     assert c_caution.speed < c_full.speed
 
-    # Low confidence while driving -> RECOVER: hold the last steering and creep
+    # Low confidence below min_confidence or NaN/inf -> immediate FAILSAFE_STOP
     c_low = ctrl.update(LanePerceptionResult(valid=True, confidence=0.20), 0.08)
-    assert c_low.state == "RECOVER"
-    assert c_low.wheel == c1.wheel
-    assert 0.0 < c_low.speed < c_full.speed
-
-    # NaN/inf inputs -> immediate FAILSAFE_STOP
+    assert c_low.state == "FAILSAFE_STOP" and c_low.speed == 0.0 and c_low.wheel == 50.0
 
     c_nan = DrivingController().update(
         LanePerceptionResult(valid=True, confidence=0.95, offset_m=float("nan")), 0.0
@@ -148,51 +144,3 @@ def test_anti_chatter_dt_safety_and_closed_loop_bicycle() -> None:
             assert abs(y_car) < 0.01
         else:
             assert abs(y_car) < 0.04
-
-
-def test_lost_lane_coasts_on_last_steer_then_stops() -> None:
-    ctrl = DrivingController()
-    t = 0.0
-    last = None
-    for _ in range(15):  # steady left correction for half a second
-        last = ctrl.update(
-            LanePerceptionResult(valid=True, confidence=0.9, offset_m=0.06, heading_rad=0.2), t
-        )
-        t += 1.0 / 30.0
-    assert last.state == "DRIVING" and last.wheel < 48.0
-
-    # Lane leaves the view: keep the same steering and creep instead of stopping at once
-    rec = ctrl.update(LanePerceptionResult(valid=False), t)
-    t += 1.0 / 30.0
-    assert rec.state == "RECOVER"
-    assert rec.wheel == last.wheel
-    assert 0.0 < rec.speed <= last.speed
-
-    # Still lost after the recovery window -> full stop
-    stopped = None
-    for _ in range(40):  # about 1.3 s, longer than the recovery window
-        stopped = ctrl.update(LanePerceptionResult(valid=False), t)
-        t += 1.0 / 30.0
-    assert stopped.state == "FAILSAFE_STOP" and stopped.speed == 0.0 and stopped.wheel == 50.0
-
-
-def test_short_dropout_recovers_without_stopping() -> None:
-    ctrl = DrivingController()
-    t = 0.0
-    for _ in range(15):
-        ctrl.update(LanePerceptionResult(valid=True, confidence=0.9, offset_m=0.06, heading_rad=0.2), t)
-        t += 1.0 / 30.0
-    cruise = ctrl.update(LanePerceptionResult(valid=True, confidence=0.9, offset_m=0.06, heading_rad=0.2), t)
-    t += 1.0 / 30.0
-
-    # Three frames of HOLDING-style low confidence, then the lane is back
-    states = []
-    for _ in range(3):
-        states.append(ctrl.update(LanePerceptionResult(valid=True, confidence=0.2), t).state)
-        t += 1.0 / 30.0
-    assert states == ["RECOVER", "RECOVER", "RECOVER"]
-
-    back = ctrl.update(LanePerceptionResult(valid=True, confidence=0.9, offset_m=0.06, heading_rad=0.2), t)
-    assert back.state == "DRIVING"
-    assert back.speed > 0.0
-    assert back.wheel < 50.0 and abs(back.wheel - cruise.wheel) < 10.0

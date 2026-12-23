@@ -33,9 +33,6 @@ control:
   k_speed_steer: 0.60
   steer_smoothing: 0.45
   max_steer_rate_per_s: 220.0
-  # Tightest turn of the real car at full wheel, 1/m, measured on 18 recordings up to 2026-12-22 11:42.
-  max_left_curvature: 0.92
-  max_right_curvature: 1.90
   max_accel_rate_per_s: 120.0
   max_decel_rate_per_s: 250.0
   min_confidence: 0.30
@@ -60,6 +57,7 @@ sim:
   cam_pitch_deg: 3.0
   cam_hfov_deg: 78.0
   realism: true
+  healthy_car: false  # real_mat and teacher tracks: true drives a car without the weak left side
   seed: 42
   max_duration_s: 60.0
 
@@ -76,9 +74,7 @@ car:
   steer_invert: false
   steer_trim: -21
   steer_center: 128
-  # 64 used only 60% of the left steering and could not make the mat's 90 degree corner;
-  # 107 reaches byte 0 (full left) from the trimmed centre byte 107.
-  steer_half_range: 107
+  steer_half_range: 127
   steer_min_byte: 0
   steer_max_byte: 255
   throttle_stop: 128

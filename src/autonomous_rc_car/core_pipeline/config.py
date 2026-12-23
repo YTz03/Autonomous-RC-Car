@@ -70,8 +70,6 @@ ALLOWED_CONTROL_KEYS = frozenset(
         "k_speed_steer",
         "steer_smoothing",
         "max_steer_rate_per_s",
-        "max_left_curvature",
-        "max_right_curvature",
         "max_accel_rate_per_s",
         "max_decel_rate_per_s",
         "min_confidence",
@@ -98,6 +96,7 @@ ALLOWED_SIM_KEYS = frozenset(
         "cam_pitch_deg",
         "cam_hfov_deg",
         "realism",
+        "healthy_car",
         "seed",
         "max_duration_s",
     }
@@ -196,8 +195,6 @@ class ControlConfig:
     k_speed_steer: float = 0.60
     steer_smoothing: float = 0.45
     max_steer_rate_per_s: float = 220.0
-    max_left_curvature: float = 0.94
-    max_right_curvature: float = 1.90
     max_accel_rate_per_s: float = 120.0
     max_decel_rate_per_s: float = 250.0
     min_confidence: float = 0.30
@@ -216,8 +213,6 @@ class ControlConfig:
             "k_speed_steer": self.k_speed_steer,
             "steer_smoothing": self.steer_smoothing,
             "max_steer_rate_per_s": self.max_steer_rate_per_s,
-            "max_left_curvature": self.max_left_curvature,
-            "max_right_curvature": self.max_right_curvature,
             "max_accel_rate_per_s": self.max_accel_rate_per_s,
             "max_decel_rate_per_s": self.max_decel_rate_per_s,
             "min_confidence": self.min_confidence,
@@ -247,6 +242,7 @@ class SimConfig:
     cam_pitch_deg: float = 3.0
     cam_hfov_deg: float = 78.0
     realism: bool = True
+    healthy_car: bool = False  # real tracks only: a car whose left side turns as well as its right
     seed: int = 42
     max_duration_s: float = 60.0
 
@@ -270,6 +266,7 @@ class SimConfig:
             "cam_pitch_deg": self.cam_pitch_deg,
             "cam_hfov_deg": self.cam_hfov_deg,
             "realism": self.realism,
+            "healthy_car": self.healthy_car,
             "seed": self.seed,
             "max_duration_s": self.max_duration_s,
         }
@@ -560,12 +557,6 @@ def _parse_control_config(raw_section: Any) -> ControlConfig:
     max_steer_rate_per_s = _validate_positive_float(
         raw_section.get("max_steer_rate_per_s", 220.0), "control.max_steer_rate_per_s"
     )
-    max_left_curvature = _validate_positive_float(
-        raw_section.get("max_left_curvature", 0.94), "control.max_left_curvature"
-    )
-    max_right_curvature = _validate_positive_float(
-        raw_section.get("max_right_curvature", 1.90), "control.max_right_curvature"
-    )
     max_accel_rate_per_s = _validate_positive_float(
         raw_section.get("max_accel_rate_per_s", 120.0), "control.max_accel_rate_per_s"
     )
@@ -603,8 +594,6 @@ def _parse_control_config(raw_section: Any) -> ControlConfig:
         k_speed_steer=k_speed_steer,
         steer_smoothing=steer_smoothing,
         max_steer_rate_per_s=max_steer_rate_per_s,
-        max_left_curvature=max_left_curvature,
-        max_right_curvature=max_right_curvature,
         max_accel_rate_per_s=max_accel_rate_per_s,
         max_decel_rate_per_s=max_decel_rate_per_s,
         min_confidence=min_confidence,
@@ -699,6 +688,7 @@ def _parse_sim_config(raw_section: Any) -> SimConfig:
         high_inclusive=False,
     )
     realism = _validate_bool(raw_section.get("realism", True), "sim.realism")
+    healthy_car = _validate_bool(raw_section.get("healthy_car", False), "sim.healthy_car")
     seed = _validate_int_min(raw_section.get("seed", 42), "sim.seed", 0)
     max_duration_s = _validate_positive_float(
         raw_section.get("max_duration_s", 60.0), "sim.max_duration_s"
@@ -723,6 +713,7 @@ def _parse_sim_config(raw_section: Any) -> SimConfig:
         cam_pitch_deg=cam_pitch_deg,
         cam_hfov_deg=cam_hfov_deg,
         realism=realism,
+        healthy_car=healthy_car,
         seed=seed,
         max_duration_s=max_duration_s,
     )

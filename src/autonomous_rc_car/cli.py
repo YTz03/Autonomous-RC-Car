@@ -10,12 +10,13 @@ from typing import Sequence
 from autonomous_rc_car.car_bridge.actuator import RCCarActuator
 from autonomous_rc_car.car_bridge.camera import CarCameraSource, check_car_connection
 from autonomous_rc_car.car_bridge.manual import run_terminal_manual
+from autonomous_rc_car.car_bridge.rtsp import describe_streams
 from autonomous_rc_car.core_pipeline.config import ConfigError, load_config
 from autonomous_rc_car.core_pipeline.contracts import CommandSink, FrameSource, NullCommandSink
 from autonomous_rc_car.core_pipeline.pipeline import Pipeline
 from autonomous_rc_car.core_pipeline.recorder import RunRecorder, make_unique_run_dir
 from autonomous_rc_car.core_pipeline.sources import VideoFileSource
-from autonomous_rc_car.driving_controller.controller import DrivingController
+from autonomous_rc_car.driving_controller import DrivingController, vehicle_for
 from autonomous_rc_car.fpv_simulator import FpvSimulator, RealTrackSimulator, make_simulator
 from autonomous_rc_car.lane_perception import detector_for
 from autonomous_rc_car.lane_perception.overlay import LaneOverlayRenderer
@@ -60,6 +61,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--check",
         action="store_true",
         help="Check direct container TCP 554 and RTSP DESCRIBE connectivity to the RC car",
+    )
+    parser.add_argument(
+        "--check-streams",
+        action="store_true",
+        help="Measure the picture size and rate of every video stream the RC car offers",
     )
     parser.add_argument("--video", type=str, default=None, help="Override run.video_path")
     parser.add_argument(
@@ -281,6 +287,10 @@ def main(argv: Sequence[str] | None = None) -> int:
                 ok, msg = check_car_connection(cfg.car)
                 print(msg, file=sys.stdout if ok else sys.stderr)
                 return 0 if ok else 1
+            if args.check_streams:
+                print("Measuring the car's video streams, about 5 seconds each...")
+                print("\n".join(describe_streams(cfg.car.stream_url)))
+                return 0
             if args.manual:
                 return run_terminal_manual(
                     cfg,
@@ -341,11 +351,13 @@ def main(argv: Sequence[str] | None = None) -> int:
                         sim_instance.render_topdown if sim_instance is not None else None
                     ),
                 )
+            # a copy of a real track is seen and driven like the real car
+            world = getattr(sim_instance, "detector_source", cfg.run.source)
             pipeline = Pipeline(
                 source=source,
                 sink=sink,
-                perception=detector_for(getattr(sim_instance, "detector_source", cfg.run.source), cfg.perception),
-                control=DrivingController(cfg.control),
+                perception=detector_for(world, cfg.perception, cfg.sim),
+                control=DrivingController(cfg.control, vehicle_for(world, cfg)),
                 overlay=LaneOverlayRenderer(debug_overlay=cfg.perception.debug_overlay),
                 recorder=recorder,
                 max_duration_s=effective_max_dur,
