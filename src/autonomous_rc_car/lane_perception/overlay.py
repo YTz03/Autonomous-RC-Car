@@ -12,12 +12,14 @@ _RED_BGR = (0, 0, 255)
 _CYAN_BGR = (220, 200, 0)
 _WHITE_BGR = (255, 255, 255)
 _STOP_RED_BGR = (80, 80, 255)
+_SOURCE_LABELS = {"sim": "SIMULATOR", "car": "REAL CAR", "video": "RECORDING"}
 
 
 class LaneOverlayRenderer:
     """OverlayStage rendering the yellow center line, red track lines, Gate 2a Wheel/Speed box, and optional diagnostics."""
 
-    def __init__(self, debug_overlay: bool = False, show_controls: bool = True) -> None:
+    def __init__(self, debug_overlay: bool = False, show_controls: bool = True, source: str | None = None) -> None:
+        self.source_label = _SOURCE_LABELS.get(source or "")
         self.debug_overlay = bool(debug_overlay)
         self.show_controls = bool(show_controls)
 
@@ -137,5 +139,12 @@ class LaneOverlayRenderer:
                 2,
                 cv2.LINE_AA,
             )
+
+        if self.source_label:  # top right, clear of the controls box
+            scale = max(0.45, orig_w / 1300.0)
+            (w, h), _ = cv2.getTextSize(self.source_label, cv2.FONT_HERSHEY_SIMPLEX, scale, 2)
+            x, y = orig_w - w - 16, 10 + h + 8
+            cv2.rectangle(vis, (x - 6, 10), (x + w + 6, y + 8), (18, 18, 18), -1)
+            cv2.putText(vis, self.source_label, (x, y), cv2.FONT_HERSHEY_SIMPLEX, scale, _WHITE_BGR, 2, cv2.LINE_AA)
 
         return vis

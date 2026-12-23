@@ -44,6 +44,8 @@ class ConfigStore:
         with self._lock:
             ov = copy.deepcopy(self._overrides)
         r_ov = _deep_merge(ov.get("run", {}), cli_overrides or {})
+        # the app names the source of each run; until it does, no recording has to be on disk
+        r_ov.setdefault("source", "sim")
         p_ov = _deep_merge(ov.get("perception", {}), perception_overrides or {})
         c_ov = _deep_merge(ov.get("control", {}), control_overrides or {})
         s_ov = _deep_merge(ov.get("sim", {}), sim_overrides or {})

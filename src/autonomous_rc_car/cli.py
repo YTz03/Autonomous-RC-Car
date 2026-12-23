@@ -341,7 +341,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 sink=sink,
                 perception=detector_for(world, cfg.perception, cfg.sim),
                 control=DrivingController(cfg.control, vehicle_for(world, cfg)),
-                overlay=LaneOverlayRenderer(debug_overlay=cfg.perception.debug_overlay),
+                overlay=LaneOverlayRenderer(debug_overlay=cfg.perception.debug_overlay, source=source.name),
                 recorder=recorder,
                 max_duration_s=effective_max_dur,
                 default_fps=cfg.run.default_fps,

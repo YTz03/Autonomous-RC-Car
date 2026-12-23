@@ -244,7 +244,7 @@ def run_terminal_manual(
             config_snapshot=cfg.to_dict(),
         )
         detector = detector_for("car", cfg.perception)
-        overlay = LaneOverlayRenderer(debug_overlay=cfg.perception.debug_overlay)
+        overlay = LaneOverlayRenderer(debug_overlay=cfg.perception.debug_overlay, source="car")
 
     is_tty = sys.stdin.isatty()
     old_term_attrs = None

@@ -47,6 +47,7 @@ class SessionManager:
         config_store: ConfigStore | None = None,
         broadcaster: FrameBroadcaster | None = None,
         runs_store: RunsStore | None = None,
+        map_broadcaster: FrameBroadcaster | None = None,
         actuator_factory: Callable[[CarConfig, bool], CommandSink] | None = None,
         camera_factory: Callable[[CarConfig, float], FrameSource] | None = None,
         car_check_fn: Callable[[CarConfig], tuple[bool, str]] | None = None,
@@ -54,6 +55,8 @@ class SessionManager:
         self.config_store = config_store or ConfigStore()
         self.broadcaster = broadcaster or FrameBroadcaster()
         self.runs_store = runs_store or RunsStore()
+        # the simulator's view from above, shown beside the car's picture
+        self.map_broadcaster = map_broadcaster or FrameBroadcaster()
         self._actuator_factory = actuator_factory or (
             lambda car_cfg, dry_run: RCCarActuator(car_cfg, dry_run=dry_run)
         )
@@ -65,6 +68,8 @@ class SessionManager:
         self._lock = threading.RLock()
         self._mode = "IDLE"
         self._source: str | None = None
+        self._track: str | None = None  # simulator only
+        self._healthy_car: bool | None = None  # simulator only
         self._dry_run = False
         self._camera_active = False
         self._error: str | None = None
@@ -72,6 +77,7 @@ class SessionManager:
 
         self._frames = 0
         self._fps = 0.0
+        self._skipped = 0  # simulator pictures passed over to keep real time
         self._wheel = 50.0
         self._speed = 0.0
         self._command_state = "IDLE"
@@ -113,8 +119,11 @@ class SessionManager:
             return {
                 "mode": self._mode,
                 "source": self._source,
+                "track": self._track,
+                "healthy_car": self._healthy_car,
                 "frames": self._frames,
                 "fps": round(self._fps, 1),
+                "skipped": self._skipped,
                 "wheel": round(self._wheel, 1),
                 "speed": round(self._speed, 1),
                 "command_state": self._command_state,
@@ -179,6 +188,8 @@ class SessionManager:
         if track not in ALLOWED_SIM_TRACKS:
             raise ValueError(f"Invalid track: {track!r}")
 
+        healthy_car = payload.get("healthy_car")
+
         dry_run = bool(payload.get("dry_run", False))
         realtime = bool(payload.get("realtime", True))
         video_path = payload.get("video_path")
@@ -217,7 +228,7 @@ class SessionManager:
                 cli_ov["realtime"] = False  # Pipeline paces uniformly via realtime_fps
 
             perc_ov = {"debug_overlay": debug_override} if debug_override is not None else None
-            sim_ov = {"track": track} if source_name == "sim" else None
+            sim_ov = self._sim_overrides(track, healthy_car) if source_name == "sim" else None
 
             cfg = self.config_store.load_effective(
                 cli_overrides=cli_ov,
@@ -234,7 +245,7 @@ class SessionManager:
             run_dir_str: str | None = None
             try:
                 if source_name == "sim":
-                    sim_instance = make_simulator(cfg.sim, cfg.car)
+                    sim_instance = make_simulator(cfg.sim, cfg.car, draw_ahead=realtime)
                     source = sim_instance
                     sink = sim_instance
                     effective_max_dur = max_dur if max_dur is not None else cfg.sim.max_duration_s
@@ -291,10 +302,13 @@ class SessionManager:
             self._active_sink = sink
             self._mode = "AUTONOMOUS"
             self._source = source_name
+            self._track = cfg.sim.track if sim_instance is not None else None
+            self._healthy_car = cfg.sim.healthy_car if sim_instance is not None else None
             self._dry_run = dry_run
             self._camera_active = True
             self._error = None
             self._run_dir = run_dir_str
+            self._skipped = 0
             self._frames = 0
             self._fps = 0.0
             self._wheel = 50.0
@@ -313,6 +327,8 @@ class SessionManager:
                 cmd: DrivingCommand,
             ) -> None:
                 self.broadcaster.publish_bgr(vis)
+                if sim_instance is not None:
+                    self.map_broadcaster.publish_bgr(sim_instance.render_topdown())
                 if lap_counter is not None:
                     lap_counter.update(frame.image, cmd.speed, frame.timestamp_s)
                 now_t = time.monotonic()
@@ -327,6 +343,7 @@ class SessionManager:
                     self._elapsed_s = elapsed_t
                     if sim_instance is not None:
                         tel = sim_instance.telemetry()
+                        self._skipped = sim_instance.skipped
                         self._laps_completed = tel.laps_completed
                         self._lane_exits = tel.lane_exits
                     elif lap_counter is not None:
@@ -341,7 +358,7 @@ class SessionManager:
                 sink=sink,
                 perception=detector_for(world, cfg.perception, cfg.sim),
                 control=DrivingController(cfg.control, vehicle_for(world, cfg)),
-                overlay=LaneOverlayRenderer(debug_overlay=cfg.perception.debug_overlay),
+                overlay=LaneOverlayRenderer(debug_overlay=cfg.perception.debug_overlay, source=source.name),
                 recorder=recorder,
                 max_duration_s=effective_max_dur,
                 default_fps=cfg.run.default_fps,
@@ -382,6 +399,13 @@ class SessionManager:
         self._emit_snapshot(force=True)
         return self.snapshot()
 
+    @staticmethod
+    def _sim_overrides(track: str, healthy_car: Any) -> dict[str, Any]:
+        overrides: dict[str, Any] = {"track": track}
+        if healthy_car is not None:
+            overrides["healthy_car"] = bool(healthy_car)
+        return overrides
+
     def start_manual(self, *, dry_run: bool = False, no_camera: bool = False) -> dict[str, Any]:
         """Enter Manual Mode backed by 005 ManualDriveSession and 50 ms disconnect watchdog."""
         with self._lock:
@@ -408,6 +432,7 @@ class SessionManager:
             self._manual_session = session
             self._mode = "MANUAL"
             self._source = "car"
+            self._track = self._healthy_car = None
             self._dry_run = bool(dry_run)
             self._camera_active = camera is not None
             self._error = cam_err
@@ -446,7 +471,7 @@ class SessionManager:
                 if camera is None:
                     return
                 detector = detector_for("car", cfg.perception)
-                overlay = LaneOverlayRenderer(debug_overlay=cfg.perception.debug_overlay)
+                overlay = LaneOverlayRenderer(debug_overlay=cfg.perception.debug_overlay, source="car")
                 while not stop_event.is_set():
                     frame = camera.read()
                     if frame is None:

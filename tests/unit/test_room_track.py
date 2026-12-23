@@ -90,3 +90,77 @@ def test_the_road_can_be_lapped(track: str) -> None:
     assert sim.telemetry().laps_completed == 1
     # this simple driver follows the middle; the pink board's wide hairpins ask for a better line
     assert sim.telemetry().lane_exits <= (0 if track.startswith("white") else 3)
+
+
+def _beside_the_road(sim: RoomTrackSimulator, over_edge_cm: float) -> None:
+    """Put the car along the road with the outer side of its right or left wheels past an edge."""
+    outer = sim._edges[0]
+    i = int(np.argmin(np.hypot(*(outer - (sim._x, sim._z)).T)))  # the straight by the start
+    t = outer[(i + 4) % len(outer)] - outer[i - 4]
+    sim._heading = math.atan2(-t[0], t[1])
+    out = outer[i] - sim._centre[int(np.argmin(np.hypot(*(sim._centre - outer[i]).T)))]
+    out = out / np.hypot(*out)
+    middle = outer[i] + out * (over_edge_cm - 1.25)
+    sim._x, sim._z = middle + 1.4 * np.array([math.sin(sim._heading), -math.cos(sim._heading)])
+
+
+@pytest.mark.parametrize(
+    ("over_edge_cm", "exit_"),
+    [(0.4, False), (0.8, False), (1.3, True), (2.5, True)],  # line 0.5 cm, wheel 0.5 cm
+)
+def test_an_exit_is_a_whole_wheel_past_the_line(over_edge_cm: float, exit_: bool) -> None:
+    sim = make_simulator(CFG, CarConfig())
+    _beside_the_road(sim, over_edge_cm)
+    assert (sim._past_line() > 0.0) == exit_
+    sim._score()
+    assert sim.telemetry().lane_exits == int(exit_)
+
+
+@pytest.mark.parametrize(("seconds", "left_road", "good"), [(30.0, False, 1), (61.0, False, 0), (30.0, True, 0)])
+def test_a_lap_is_successful_under_a_minute_without_an_exit(seconds: float, left_road: bool, good: int) -> None:
+    sim = make_simulator(CFG, CarConfig())
+    if left_road:
+        start = sim._x, sim._z, sim._heading
+        _beside_the_road(sim, 2.5)
+        sim._score()
+        sim._x, sim._z, sim._heading = start
+        sim._score()
+    sim._elapsed, sim._progress = seconds, sim._length + 1.0
+    sim._score()
+    tel = sim.telemetry()
+    assert (tel.laps_completed, tel.successful_laps, tel.passed_min_goal) == (1, good, bool(good))
+
+
+def test_drawing_ahead_gives_the_same_drive() -> None:
+    def drive(draw_ahead: bool):
+        sim = make_simulator(replace(CFG, realism=True, seed=5), CarConfig(), draw_ahead=draw_ahead)
+        pictures = []
+        for i in range(30):
+            pictures.append(sim.read())
+            sim.send(DrivingCommand(wheel=30.0 + i, speed=25.0, state="DRIVING"))
+        sim.close()
+        return pictures
+
+    for plain, ahead in zip(drive(False), drive(True), strict=True):
+        assert plain.timestamp_s == ahead.timestamp_s
+        assert np.array_equal(plain.image, ahead.image)
+
+
+@pytest.mark.parametrize("draw_ahead", [False, True])
+def test_late_pictures_pass_in_the_cars_time_without_being_drawn(draw_ahead: bool) -> None:
+    sim = make_simulator(CFG, CarConfig(), draw_ahead=draw_ahead)
+
+    def next_picture():
+        frame = sim.read()
+        sim.send(DrivingCommand(wheel=50.0, speed=25.0, state="DRIVING"))
+        return frame
+
+    first = next_picture()
+    sim.keep_up(1.0)  # the computer stalled for a second
+    frames = [next_picture(), next_picture()]
+    late = frames[-1]
+    assert first.frame_index == 0
+    assert late.timestamp_s >= 0.9
+    assert late.frame_index == pytest.approx(late.timestamp_s * sim.fps, abs=1)
+    assert sim.skipped >= 20
+    sim.close()

@@ -47,6 +47,34 @@
     if (name === "runs") loadRuns();
   }
 
+  function showSource(snap) {
+    const running = snap.mode === "AUTONOMOUS" || snap.mode === "MANUAL";
+    const banner = $("sourceBanner");
+    let text = "Nothing is running";
+    let kind = "";
+    if (running && snap.source === "sim") {
+      const car = snap.healthy_car ? "regular car" : "Jonathan's car (weak left turn)";
+      text = `SIMULATOR · ${snap.track} · ${car}`;
+      kind = "sim";
+    } else if (running && snap.source === "video") {
+      text = "REPLAY of a recording · steering and speed shown do nothing";
+      kind = "video";
+    } else if (running) {
+      text = snap.dry_run ? "REAL CAR camera · dry run, nothing is sent" : "REAL CAR";
+      kind = "car";
+    }
+    banner.textContent = text;
+    banner.className = `source-banner ${kind}`;
+
+    // the map stays up after a simulator drive so the way driven can still be seen
+    if (running) {
+      const sim = snap.source === "sim";
+      $("mapWrap").classList.toggle("hidden", !sim);
+      $("views").classList.toggle("with-map", sim);
+      if (sim && !$("mapStream").getAttribute("src")) $("mapStream").src = "/api/map.mjpg";
+    }
+  }
+
   function updateUI(snap) {
     currentMode = snap.mode || "IDLE";
     manualSpeedCap = snap.manual_speed_cap ?? 40;
@@ -54,7 +82,8 @@
     badge.textContent = currentMode;
     badge.className = `badge badge-${currentMode.toLowerCase()}`;
 
-    $("tFps").textContent = Number(snap.fps || 0).toFixed(1);
+    const skipped = snap.skipped ? ` (${snap.skipped} skipped)` : "";
+    $("tFps").textContent = Number(snap.fps || 0).toFixed(1) + skipped;
     $("tWheel").textContent = `${Number(snap.wheel ?? 50).toFixed(0)}%`;
     $("tSpeed").textContent = `${Number(snap.speed ?? 0).toFixed(0)}%`;
     $("tConf").textContent = Number(snap.confidence || 0).toFixed(2);
@@ -70,6 +99,7 @@
     }
 
     showError(snap.error || "");
+    showSource(snap);
 
     const isAuto = currentMode === "AUTONOMOUS";
     const isManual = currentMode === "MANUAL";
@@ -161,6 +191,7 @@
   function updateSourceFields() {
     const src = $("autoSource").value;
     $("wrapTrack").classList.toggle("hidden", src !== "sim");
+    $("wrapCar").classList.toggle("hidden", src !== "sim");
     $("wrapVideo").classList.toggle("hidden", src !== "video");
     $("wrapDryRun").classList.toggle("hidden", src !== "car");
     $("btnCheckCar").classList.toggle("hidden", src !== "car");
@@ -290,6 +321,7 @@
         const snap = await api("/api/autonomous/start", "POST", {
           source: $("autoSource").value,
           track: $("autoTrack").value,
+          healthy_car: $("autoCar").value === "regular",
           video_path: $("autoVideo").value || null,
           record: $("autoRecord").checked,
           debug_overlay: $("autoDebug").checked,
@@ -308,7 +340,6 @@
           dry_run: $("manualDryRun").checked,
           no_camera: $("manualNoCam").checked,
         });
-        updateUI(snap);
       } catch (e) {
         showError(e.message);
       }
@@ -425,6 +456,7 @@
       $("autoVideo").appendChild(o);
     });
     applyConfigInputs(opts.config);
+    $("autoCar").value = opts.healthy_car ? "regular" : "mine";
     updateSourceFields();
     updateUI(await api("/api/state"));
 

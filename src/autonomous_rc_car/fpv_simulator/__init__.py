@@ -5,9 +5,9 @@ from autonomous_rc_car.fpv_simulator.room_track import ROOM_TRACKS, RoomTrackSim
 from autonomous_rc_car.fpv_simulator.telemetry import RaceTelemetry, VehicleState
 
 
-def make_simulator(sim: SimConfig, car: CarConfig | None = None) -> RoomTrackSimulator:
+def make_simulator(sim: SimConfig, car: CarConfig | None = None, *, draw_ahead: bool = False) -> RoomTrackSimulator:
     """The simulator of ``sim.track``."""
-    return RoomTrackSimulator(sim, car)
+    return RoomTrackSimulator(sim, car, draw_ahead=draw_ahead)
 
 
 __all__ = [

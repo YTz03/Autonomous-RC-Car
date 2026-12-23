@@ -35,6 +35,7 @@ class RaceTelemetry:
     distance_m: float
     elapsed_s: float
     passed_min_goal: bool
+    successful_laps: int = 0  # under 60 s with no whole wheel past a solid line
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -48,4 +49,5 @@ class RaceTelemetry:
             "distance_m": round(self.distance_m, 3),
             "elapsed_s": round(self.elapsed_s, 3),
             "passed_min_goal": self.passed_min_goal,
+            "successful_laps": self.successful_laps,
         }

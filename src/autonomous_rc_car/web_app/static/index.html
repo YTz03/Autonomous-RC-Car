@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Autonomous RC Car</title>
-  <link rel="stylesheet" href="/static/style.css?v=2" />
+  <link rel="stylesheet" href="/static/style.css?v=3" />
 </head>
 <body>
   <header class="topbar">
@@ -17,8 +17,14 @@
 
   <main class="container">
     <section class="video-card">
-      <div class="video-wrap">
-        <img id="videoStream" src="/api/video.mjpg" alt="Live FPV Overlay Stream" />
+      <div id="sourceBanner" class="source-banner">Nothing is running</div>
+      <div id="views" class="views">
+        <div class="video-wrap">
+          <img id="videoStream" src="/api/video.mjpg" alt="Live FPV Overlay Stream" />
+        </div>
+        <div id="mapWrap" class="video-wrap map-wrap hidden">
+          <img id="mapStream" alt="Simulator map seen from above" />
+        </div>
       </div>
       <div class="telemetry-grid">
         <div class="stat"><span class="lbl">FPS</span><span id="tFps" class="val">0.0</span></div>
@@ -43,13 +49,19 @@
       <div class="form-grid">
         <label>Source
           <select id="autoSource">
-            <option value="sim">Simulator</option>
-            <option value="video">Recorded Video</option>
-            <option value="car">Physical RC Car</option>
+            <option value="sim">Simulator (live)</option>
+            <option value="video">Replay a recording (no steering)</option>
+            <option value="car">Real RC car</option>
           </select>
         </label>
         <label id="wrapTrack">Track
           <select id="autoTrack"></select>
+        </label>
+        <label id="wrapCar">Simulated car
+          <select id="autoCar">
+            <option value="regular">Regular car</option>
+            <option value="mine">Jonathan's car (weak left turn)</option>
+          </select>
         </label>
         <label id="wrapVideo" class="hidden">Video File
           <select id="autoVideo"></select>
@@ -131,6 +143,6 @@
     </section>
   </main>
 
-  <script src="/static/app.js?v=2"></script>
+  <script src="/static/app.js?v=3"></script>
 </body>
 </html>

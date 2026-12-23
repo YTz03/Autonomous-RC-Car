@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import math
 from collections import deque
+from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import replace
 
 import cv2
@@ -36,6 +37,9 @@ ROOM_TRACKS = {
 ROAD_CM = 10.0  # solid line to solid line on the boards
 _AXLE = 2.8  # rear axle behind the camera
 _HALF_CAR = 1.25  # the car is 2.5 cm wide
+_WHEEL_W, _WHEEL_L = 0.5, 1.0  # a tyre's width and its length on the road, estimated
+_LINE_CM = 0.5  # from the road's edge to the far side of the solid line, measured on both boards
+LAP_LIMIT_S = 60.0  # a successful lap is quicker and has no line exit
 _STEER_LAG_S = 0.03
 _DELAY_S, _DELAY_SPREAD = 0.15, 0.05  # command to visible movement
 _SHUTTER_S = 0.02
@@ -62,7 +66,7 @@ _WEAK = {
     "right": ((0.0009, 0.0007, 0.0013), (0.13, 0.09, 0.16)),
     "speed_at_20": 10.2, "power": 1.23, "lag": 0.34,
 }
-_BACK_ON = 0.08 * ROAD_CM  # this far inside the edge the car counts as back on the road
+_BACK_ON = 0.08 * ROAD_CM  # an exit ends once every wheel is this far short of leaving the line
 
 
 class RoomTrackSimulator:
@@ -77,9 +81,12 @@ class RoomTrackSimulator:
         car: CarConfig | None = None,
         *,
         max_off_track_frames: int | None = None,  # training ends a run that stays off the road
+        draw_ahead: bool = False,  # for a watched run: draw the next picture while this one is used
     ) -> None:
         self.cfg = cfg or SimConfig()
         self._max_off_track_frames = max_off_track_frames
+        self._painter = ThreadPoolExecutor(1, "sim-picture") if draw_ahead else None
+        self._pending: Future[Frame] | None = None
         self.car = car or CarConfig()
         folder, self._way = ROOM_TRACKS[self.cfg.track]
         camera = "regular" if self.cfg.healthy_car else "jonathan"
@@ -121,6 +128,11 @@ class RoomTrackSimulator:
         start_ahead_m: float = 0.0,
     ) -> None:
         """Put the car at the start mark; every seed is a slightly different car and run."""
+        if self._pending is not None:
+            self._pending.result()
+        self._pending, self._seen_at, self.skipped = None, 0.0, 0
+        self._clock_s = 0.0
+        self._map: tuple[tuple, np.ndarray] | None = None
         self._rng = rng = np.random.default_rng(self.cfg.seed if seed is None else int(seed))
         vary = 1.0 if self.cfg.realism else 0.0
 
@@ -163,6 +175,7 @@ class RoomTrackSimulator:
         self._lap_start = self._progress = 0.0
         self._exits = self._off_frames = self._samples = 0
         self._off = False
+        self._lap_dirty, self._good_laps = False, 0
         self._sum_offset = self._max_offset = 0.0
         self._last_arc = self._locate()[0]
         self._trail: list[tuple[float, float]] = []
@@ -172,11 +185,42 @@ class RoomTrackSimulator:
     def _camera(self) -> tuple[float, float]:
         return self._x - _AXLE * math.sin(self._heading), self._z + _AXLE * math.cos(self._heading)
 
-    def read(self) -> Frame | None:
+    def _over(self) -> bool:
         if self._closed or self._elapsed >= self.cfg.max_duration_s - 1e-9:
-            return None
-        if self._max_off_track_frames is not None and self._off_frames >= self._max_off_track_frames:
-            return None
+            return True
+        return self._max_off_track_frames is not None and self._off_frames >= self._max_off_track_frames
+
+    def keep_up(self, clock_s: float) -> None:
+        """Say how long the run has been going on the clock: pictures already too late are not drawn."""
+        self._clock_s = float(clock_s)
+
+    def _pass_late_pictures(self) -> None:
+        # as with the real camera, the car drives on and the late pictures are never seen
+        while self._elapsed < self._clock_s - 1.0 / _CAMERA_FPS and not self._over():
+            self._frame_index += 1
+            self.skipped += 1
+            self._advance()
+
+    def read(self) -> Frame | None:
+        if self._painter is None:
+            self._pass_late_pictures()
+            return None if self._over() else self._picture()
+        if self._pending is None:
+            self._pass_late_pictures()
+            if self._over():
+                return None
+            self._pending = self._painter.submit(self._picture)
+        frame, self._pending = self._pending.result(), None
+        # A command takes longer to act (0.10 s or more) than one picture lasts, so the car can
+        # already move on, and the next picture be drawn, before this picture's command is known.
+        self._seen_at = frame.timestamp_s
+        self._advance()
+        self._pass_late_pictures()
+        if not self._over():
+            self._pending = self._painter.submit(self._picture)
+        return frame
+
+    def _picture(self) -> Frame:
         x, z = self._camera()
         shutter = _SHUTTER_S if self.cfg.realism else 0.0
         img = self._scene.render(
@@ -206,7 +250,13 @@ class RoomTrackSimulator:
         """Take the command for the last picture and drive until the next one."""
         if self._closed:
             return
-        self._queue.append((self._elapsed + self._delay, clamp_command(cmd)))
+        ahead = self._painter is not None  # then read() has already driven on
+        self._queue.append(((self._seen_at if ahead else self._elapsed) + self._delay, clamp_command(cmd)))
+        if not ahead:
+            self._advance()
+
+    def _advance(self) -> None:
+        """Drive until the next picture."""
         self._drive(self._next_dt)
         jitter = float(self._rng.normal(0.0, 0.006)) if self.cfg.realism else 0.0
         self._next_dt = max(0.02, 1.0 / _CAMERA_FPS + jitter)
@@ -284,6 +334,8 @@ class RoomTrackSimulator:
     def close(self) -> None:
         self.stop()
         self._closed = True
+        if self._painter is not None:
+            self._painter.shutdown(wait=True)
 
     # ---- score --------------------------------------------------------------------------
 
@@ -303,6 +355,25 @@ class RoomTrackSimulator:
             min(cv2.pointPolygonTest(outer, p, True), -cv2.pointPolygonTest(inner, p, True)) for p in self._wheels()
         )
 
+    def _past_line(self) -> float:
+        """How far beyond a solid line the whole of the furthest-out wheel is; positive is an exit."""
+        outer, inner = self._edges
+        s, c = math.sin(self._heading), math.cos(self._heading)
+
+        def beyond(along: float, side: float) -> float:
+            p = (self._x - along * s + side * c, self._z + along * c + side * s)
+            return -min(cv2.pointPolygonTest(outer, p, True), -cv2.pointPolygonTest(inner, p, True))
+
+        return max(
+            min(
+                beyond(axle + da, side * (_HALF_CAR - dw))
+                for da in (-0.5 * _WHEEL_L, 0.5 * _WHEEL_L)
+                for dw in (0.0, _WHEEL_W)
+            )
+            for axle in (0.0, _AXLE)
+            for side in (-1.0, 1.0)
+        ) - _LINE_CM
+
     def _locate(self) -> tuple[float, float]:
         """Distance along the road and distance from its centre, for the middle of the car."""
         x = self._x - 0.5 * _AXLE * math.sin(self._heading)
@@ -316,19 +387,21 @@ class RoomTrackSimulator:
         step = (arc - self._last_arc + 0.5 * self._length) % self._length - 0.5 * self._length
         self._last_arc = arc
         self._progress += self._along * step
-        if self._progress >= self._length * (len(self._laps) + 1):
-            self._laps.append(self._elapsed - self._lap_start)
-            self._lap_start = self._elapsed
-        self._samples += 1
-        self._sum_offset += offset
-        self._max_offset = max(self._max_offset, offset)
-        inside = self._inside()
-        if inside < 0.0:
+        past = self._past_line()
+        if past > 0.0:
             self._off_frames += 1
             self._exits += not self._off
             self._off = True
-        elif inside > _BACK_ON:
+        elif past < -_BACK_ON:
             self._off = False
+        self._lap_dirty |= self._off
+        if self._progress >= self._length * (len(self._laps) + 1):
+            self._laps.append(self._elapsed - self._lap_start)
+            self._good_laps += not self._lap_dirty and self._laps[-1] < LAP_LIMIT_S
+            self._lap_start, self._lap_dirty = self._elapsed, self._off
+        self._samples += 1
+        self._sum_offset += offset
+        self._max_offset = max(self._max_offset, offset)
         self._trail.append(self._camera())
 
     def state(self) -> VehicleState:
@@ -350,7 +423,8 @@ class RoomTrackSimulator:
             max_abs_offset_m=self._max_offset * m,
             distance_m=self._distance * m,
             elapsed_s=self._elapsed,
-            passed_min_goal=bool(self._laps) and self._laps[0] < 60.0 and self._exits == 0,
+            passed_min_goal=self._good_laps > 0,
+            successful_laps=self._good_laps,
         )
 
     # ---- view from above ----------------------------------------------------------------
@@ -358,6 +432,9 @@ class RoomTrackSimulator:
     def render_topdown(self, size: tuple[int, int] = (640, 480)) -> np.ndarray:
         """The track from above, with the car and the way it came."""
         out_w, out_h = int(size[0]), int(size[1])
+        now = (out_w, out_h, self._elapsed, self._x, self._z, self._heading, self._exits, len(self._laps))
+        if self._map is not None and self._map[0] == now:  # asked for by the screen and the recorder
+            return self._map[1]
         hud = 36
         scene = self._scene
         low, high = self._edges[0].min(axis=0) - 12.0, self._edges[0].max(axis=0) + 12.0
@@ -388,8 +465,9 @@ class RoomTrackSimulator:
         out = np.full((out_h, out_w, 3), (32, 28, 28), np.uint8)
         out[hud:] = view
         text = (
-            f"Time: {self._elapsed:05.2f}s | Laps: {len(self._laps)} | Exits: {self._exits} | "
+            f"SIMULATOR | Time: {self._elapsed:05.2f}s | Laps: {len(self._laps)} | Exits: {self._exits} | "
             f"{'OFF THE ROAD' if self._off else 'on the road'}"
         )
         cv2.putText(out, text, (12, 24), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (240, 240, 240), 1, cv2.LINE_AA)
+        self._map = (now, out)
         return out
