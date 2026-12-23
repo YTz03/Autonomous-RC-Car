@@ -29,6 +29,7 @@ from autonomous_rc_car.driving_controller import DrivingController, vehicle_for
 from autonomous_rc_car.fpv_simulator import FpvSimulator, RealTrackSimulator, make_simulator
 from autonomous_rc_car.lane_perception import detector_for
 from autonomous_rc_car.lane_perception.overlay import LaneOverlayRenderer
+from autonomous_rc_car.lap_counter import LapCounter
 from autonomous_rc_car.web_app.broadcaster import FrameBroadcaster
 from autonomous_rc_car.web_app.config_store import ConfigStore
 from autonomous_rc_car.web_app.runs_store import RunsStore
@@ -225,6 +226,8 @@ class SessionManager:
             )
 
             sim_instance: FpvSimulator | RealTrackSimulator | None = None
+            # real car: count laps from the camera picture (start line and start view)
+            lap_counter: LapCounter | None = LapCounter() if source_name == "car" else None
             source: FrameSource | None = None
             sink: CommandSink | None = None
             recorder: RunRecorder | None = None
@@ -260,7 +263,11 @@ class SessionManager:
                         extra_meta_provider=(
                             (lambda: {"race_telemetry": sim_instance.telemetry().to_dict()})
                             if sim_instance is not None
-                            else None
+                            else (
+                                (lambda: {"lap_telemetry": lap_counter.telemetry.to_dict()})
+                                if lap_counter is not None
+                                else None
+                            )
                         ),
                         topdown_provider=(
                             sim_instance.render_topdown if sim_instance is not None else None
@@ -306,6 +313,8 @@ class SessionManager:
                 cmd: DrivingCommand,
             ) -> None:
                 self.broadcaster.publish_bgr(vis)
+                if lap_counter is not None:
+                    lap_counter.update(frame.image, cmd.speed, frame.timestamp_s)
                 now_t = time.monotonic()
                 with self._lock:
                     self._frames += 1
@@ -320,6 +329,8 @@ class SessionManager:
                         tel = sim_instance.telemetry()
                         self._laps_completed = tel.laps_completed
                         self._lane_exits = tel.lane_exits
+                    elif lap_counter is not None:
+                        self._laps_completed = lap_counter.laps
                 self._emit_snapshot(force=False)
 
             pace_fps = source.fps if (realtime and source_name in {"video", "sim"}) else None
@@ -345,6 +356,8 @@ class SessionManager:
                 except Exception as exc:
                     err_msg = str(exc)
                 finally:
+                    if lap_counter is not None:
+                        lap_counter.close()
                     try:
                         sink.close()
                     finally:
