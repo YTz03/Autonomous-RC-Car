@@ -15,6 +15,7 @@ the known floors shows a clear road first is used from then on.
 
 from __future__ import annotations
 
+import dataclasses
 import math
 
 import cv2
@@ -23,6 +24,7 @@ import numpy as np
 from autonomous_rc_car.core_pipeline.config import PerceptionConfig
 from autonomous_rc_car.core_pipeline.contracts import Frame, LanePerceptionResult
 from autonomous_rc_car.lane_perception import floor_plane as fp
+from autonomous_rc_car.lane_perception.off_board import GONE, ON, BoardWatch
 from autonomous_rc_car.lane_perception.floor_plane import CURVE, LEFT, RIGHT, STRAIGHT, Floor, Marks
 
 _CORNER_COST = 0.12  # a corner must beat a straight by this much
@@ -50,7 +52,12 @@ _COARSE = {
     LEFT: _grid(np.arange(-3, 3.01, 0.3), np.arange(-0.6, 6.3, 0.3), _deg(np.arange(-75, 76, 15.0))),
 }
 _COARSE[RIGHT] = _COARSE[LEFT]
-_COARSE_TABLE = {f: {side: f.coarse_table(poses, side, 2) for side, poses in _COARSE.items()} for f in (*fp.FLOORS, fp.GENERATED)}
+# Other cars carry the camera at other tilts, which puts the horizon on another image row
+# (a fraction of the height).  With these, the board road is found from about 0.46 to 0.56.
+_TILTED = tuple(
+    fp.Floor(h * fp.H, fp.COURSE.road_w, fp.COURSE.corner_r, bends=True, mostly_bends=True) for h in (0.47, 0.55)
+)
+_COARSE_TABLE = {f: {side: f.coarse_table(poses, side, 2) for side, poses in _COARSE.items()} for f in (*fp.FLOORS, *_TILTED, fp.GENERATED)}
 _REFINE = (
     _grid(np.arange(-0.3, 0.31, 0.15), np.arange(-0.3, 0.31, 0.15), _deg([-10, -5, 0, 5, 10])),
     _grid([-0.08, 0, 0.08], [-0.08, 0, 0.08], _deg([-2.5, 0, 2.5])),
@@ -77,6 +84,8 @@ _BEHIND = 6.0  # how much of the bending road is kept behind the car
 _ARC_DARK, _ARC_GAP, _ARC_SEEN = 0.55, 0.2, 8  # what an arc needs to count as seen
 _LINE_DARK, _MISSING_COST = np.array([0.4, 0.8, 0.8]), 0.6  # centre, left and right line
 _EDGE_SURE = 1.6
+# blending a new road with the last one: marks for full trust, least trust, and how far apart is another road
+_FULL_SUPPORT, _MIN_SHARE, _BLEND_UPTO = 160.0, 0.4, 0.6
 _CENTRE_SEEN = 10  # points of the centre line needed to start from that line alone
 _NEAR_ROAD, _MAX_JUMP, _JUMP_GROWTH = 5, 0.6, 0.1  # the next 2.5 of the road cannot suddenly be this far away
 # An unseen road is assumed to bend on as before for this many steps, but not sharper than this.
@@ -116,10 +125,15 @@ class RoadDetector:
 
     def __init__(self, cfg: PerceptionConfig | None = None, floors: tuple[Floor, ...] = fp.FLOORS) -> None:
         self.cfg = cfg or PerceptionConfig()
-        self._floors = floors  # the kinds of road and camera to look for
+        # with the default floors a board road is also looked for with other camera tilts
+        tilted = _TILTED if self.cfg.adapt_tilt and fp.COURSE in floors else ()
+        self._floors = (*floors, *tilted)  # the kinds of road and camera to look for
         self.reset()
 
     def reset(self) -> None:
+        self._shown: np.ndarray | None = None  # the centre line reported last
+        self._board = BoardWatch()
+        self._step = (0.0, 0.0, 0.0)
         self.floor = self._floors[-1]  # so the first one is tried first
         self._floor_found = False  # keep to this floor
         self._lost_s = 0.0
@@ -144,7 +158,9 @@ class RoadDetector:
         if step is None or abs(step[2]) > 0.35 or not -0.3 < step[1] < 1.2:
             self._speed *= 0.9
             self._turn *= 0.9
-            return 0.0, self._speed * dt, self._turn * dt
+            self._step = 0.0, self._speed * dt, self._turn * dt
+            return self._step
+        self._step = step
         self._speed += 0.35 * (max(0.0, step[1]) / dt - self._speed)
         self._turn += 0.35 * (step[2] / dt - self._turn)
         return step
@@ -171,18 +187,20 @@ class RoadDetector:
 
     @staticmethod
     def _accept_find(f: _Fit) -> bool:
-        """A first lock needs all three lines and clean gaps.
+        """A first lock needs two solid edges, with dashes between them.
 
-        On the recordings the mat scores 2.2 or more and the bare floor 2.0 or less.
+        A road with both edges clearly seen may lock at a slightly lower score, and stray
+        marks beside the road no longer block it, so neighbouring lanes do not count against it.
         """
+        both = min(f.cov[1], f.cov[2]) >= 0.45 and min(f.seen[1], f.seen[2]) >= 30
         return (
-            f.score >= 2.15
-            and f.cov[0] >= 0.3
-            and f.cov[3] + f.cov[4] < 0.2
+            (f.score >= 2.15 or (f.score >= 2.05 and both))
+            and (f.cov[0] >= 0.3 or (both and f.cov[0] >= 0.2))
+            and (f.cov[3] + f.cov[4] < 0.2 or both)
             and f.seen[0] >= 12
             and f.seen[:3].sum() >= 60
-            and min(f.cov[1], f.cov[2]) >= 0.5
-            and max(f.cov[1], f.cov[2]) >= 0.7
+            and min(f.cov[1], f.cov[2]) >= 0.45
+            and max(f.cov[1], f.cov[2]) >= 0.68
         )
 
     @staticmethod
@@ -501,8 +519,25 @@ class RoadDetector:
     # ---- output -------------------------------------------------------------------------
 
     def process(self, frame: Frame) -> LanePerceptionResult:
+        result = self._read(frame)
+        if not self.cfg.off_board_check:
+            return result
+        path = None
+        if result.valid:
+            path = result.path_m / (self.cfg.lane_width_m / self._floors[0].road_w)
+        board = self._board.update(frame.image, self.floor, path, frame.timestamp_s)
+        if board == ON or not result.valid:
+            return result
+        if board == GONE:
+            return LanePerceptionResult(valid=False, debug_info={"state": "OFF_BOARD", "off_board": True})
+        return dataclasses.replace(
+            result, confidence=min(result.confidence, 0.3), debug_info={**result.debug_info, "off_board": True}
+        )
+
+    def _read(self, frame: Frame) -> LanePerceptionResult:
         state = self._update(frame)
         if state == "LOST":
+            self._shown = None
             return LanePerceptionResult(valid=False, debug_info={"state": "LOST"})
         if state == "TRACKING":
             confidence = float(np.clip(0.70 + 0.25 * (self._fit.score - 1.1), 0.70, 0.98))
@@ -515,12 +550,14 @@ class RoadDetector:
         # from beside the car to the end of the known road
         near = int(np.argmin(np.hypot(path[:, 0], path[:, 1] + 1.0)))
         path = path[max(0, near - 4) :]
+        support = float((self._fit.cov[:3] * np.minimum(self._fit.seen[:3], 40)).sum()) if state == "TRACKING" else 0.0
+        path = self._blend(path, support)
         ahead = int(np.argmin(np.abs(np.hypot(path[:, 0], path[:, 1]) - self.floor.look_ahead)))
         tangent = path[min(ahead + 1, len(path) - 1)] - path[ahead - 1]
         return LanePerceptionResult(
             valid=True,
             confidence=round(confidence, 4),
-            center_line_px=self._draw(0.0, frame.image.shape),
+            center_line_px=self._pixels(path, frame.image.shape),
             offset_m=-float(path[ahead, 0]) * metres,  # + = road centre is to the left
             heading_rad=-math.atan2(tangent[0], tangent[1]),
             curvature=(0.0 if self._side == CURVE else -self._side) / (self.floor.corner_r * metres),
@@ -539,6 +576,33 @@ class RoadDetector:
             },
         )
 
+    def _blend(self, path: np.ndarray, support: float) -> np.ndarray:
+        """Move a new centre line sideways towards the last one, carried along with the car.
+
+        The fewer marks support the new line, the more the last one counts.  A line that is
+        clearly somewhere else is taken as it is.
+        """
+        shown, self._shown = self._shown, path
+        if shown is None:
+            return path
+        step = self._step
+        c, s = math.cos(step[2]), math.sin(step[2])
+        x, z = shown[:, 0] - step[0], shown[:, 1] - step[1]
+        old = np.column_stack([x * c + z * s, -x * s + z * c])
+        diff = path[:, None, :] - old[None, :, :]
+        j = np.argmin((diff * diff).sum(axis=2), axis=1)
+        along = np.gradient(old, axis=0)[j]
+        along /= np.maximum(np.linalg.norm(along, axis=1, keepdims=True), 1e-6)
+        normal = np.column_stack([along[:, 1], -along[:, 0]])
+        apart = ((path - old[j]) * normal).sum(axis=1)
+        inside = (j > 0) & (j < len(old) - 1)  # past its ends the last line says nothing
+        if not inside.any() or np.abs(apart[inside]).mean() > _BLEND_UPTO:
+            return path
+        new_share = float(np.clip(support / _FULL_SUPPORT, _MIN_SHARE, 1.0))
+        out = path - np.where(inside, (1.0 - new_share) * apart, 0.0)[:, None] * normal
+        self._shown = out
+        return out
+
     def _painted(self, offset: float, before: float = 6.0, after: float = 6.0) -> np.ndarray:
         """Points of the line ``offset`` to the right of the road centre, seen from the camera."""
         if self._side == CURVE:
@@ -547,7 +611,9 @@ class RoadDetector:
 
     def _draw(self, line: float, shape: tuple[int, ...]) -> np.ndarray | None:
         """Pixels of one road line: its longest stretch that is in view."""
-        pts = self._painted(line * self.floor.road_w + self._shift[line])
+        return self._pixels(self._painted(line * self.floor.road_w + self._shift[line]), shape)
+
+    def _pixels(self, pts: np.ndarray, shape: tuple[int, ...]) -> np.ndarray | None:
         front = (pts[:, 1] > 1.2) & (np.abs(pts[:, 0]) < 1.4 * pts[:, 1]) & (pts[:, 1] < 9.0)
         edges = np.flatnonzero(np.diff(np.r_[False, front, False].astype(np.int8)))
         if len(edges) == 0:

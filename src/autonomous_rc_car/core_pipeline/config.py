@@ -53,6 +53,8 @@ ALLOWED_PERCEPTION_KEYS = frozenset(
         "smoothing_alpha",
         "hold_frames",
         "debug_overlay",
+        "off_board_check",
+        "adapt_tilt",
     }
 )
 ALLOWED_TRACK_POLARITIES = frozenset({"auto", "dark_on_light", "light_on_dark"})
@@ -162,6 +164,8 @@ class PerceptionConfig:
     smoothing_alpha: float = 0.45
     hold_frames: int = 8
     debug_overlay: bool = False
+    off_board_check: bool = False  # doubt, then drop, a road that is no longer on a board
+    adapt_tilt: bool = True  # also look for a board road as a tilted camera sees it
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -177,6 +181,8 @@ class PerceptionConfig:
             "smoothing_alpha": self.smoothing_alpha,
             "hold_frames": self.hold_frames,
             "debug_overlay": self.debug_overlay,
+            "off_board_check": self.off_board_check,
+            "adapt_tilt": self.adapt_tilt,
         }
 
 
@@ -492,6 +498,10 @@ def _parse_perception_config(raw_section: Any) -> PerceptionConfig:
     debug_overlay = _validate_bool(
         raw_section.get("debug_overlay", False), "perception.debug_overlay"
     )
+    off_board_check = _validate_bool(
+        raw_section.get("off_board_check", False), "perception.off_board_check"
+    )
+    adapt_tilt = _validate_bool(raw_section.get("adapt_tilt", True), "perception.adapt_tilt")
 
     return PerceptionConfig(
         proc_width=proc_width,
@@ -506,6 +516,8 @@ def _parse_perception_config(raw_section: Any) -> PerceptionConfig:
         smoothing_alpha=smoothing_alpha,
         hold_frames=hold_frames,
         debug_overlay=debug_overlay,
+        off_board_check=off_board_check,
+        adapt_tilt=adapt_tilt,
     )
 
 

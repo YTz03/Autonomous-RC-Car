@@ -20,6 +20,8 @@ perception:
   smoothing_alpha: 0.45
   hold_frames: 8
   debug_overlay: false
+  off_board_check: false  # stop trusting the road once the floor no longer looks like a board
+  adapt_tilt: true  # also look for a board road as a tilted camera sees it
 
 control:
   k_offset: 3.0
