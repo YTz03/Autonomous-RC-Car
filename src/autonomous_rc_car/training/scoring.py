@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Sequence
 
-from autonomous_rc_car.fpv_simulator.simulator import RaceTelemetry
+from autonomous_rc_car.fpv_simulator.telemetry import RaceTelemetry
 
 
 @dataclass(frozen=True)

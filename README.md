@@ -69,7 +69,7 @@ docker compose up -d --build
 ```
 
 ### A. Train the Driving Algorithm (Headless Evolutionary Trainer)
-Optimizes `DrivingController` software parameters across **all 4 tracks** (`oval`, `s_curve`, `hairpin`, `tight_circuit`) with zero `.mp4` clutter during training:
+Optimizes `DrivingController` software parameters across **all 4 tracks** (the two real boards, each in both directions) (`white`, `white_reverse`, `pink`, `pink_reverse`) with zero `.mp4` clutter during training:
 
 ```bash
 docker compose exec app python -m autonomous_rc_car.training
@@ -88,7 +88,7 @@ docker compose exec app python -m autonomous_rc_car.training
 docker compose exec app python -m autonomous_rc_car --source sim
 ```
 
-- **Interactive prompts**: lets you choose a single track (`oval`, `s_curve`, `hairpin`, `tight_circuit`) or **All available tracks**, and pick which algorithm to test (`Default`, `Original baseline`, `Best trained`, or any saved generation).
+- **Interactive prompts**: lets you choose a single track (`white`, `white_reverse`, `pink`, `pink_reverse`) or **All available tracks**, and pick which algorithm to test (`Default`, `Original baseline`, `Best trained`, or any saved generation).
 - **Non-interactive example**:
   ```bash
   docker compose exec app python -m autonomous_rc_car --source sim --track all --config runs/training/best_config.yaml --no-prompt

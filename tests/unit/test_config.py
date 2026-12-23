@@ -24,7 +24,7 @@ def test_load_default_config() -> None:
     assert cfg.control.max_speed == 70.0
     assert cfg.control.min_speed == 25.0
     assert cfg.control.k_offset == 3.0
-    assert cfg.sim.track == "oval"
+    assert cfg.sim.track == "white"
     assert cfg.sim.style == "dark_on_light"
     assert cfg.sim.realism is True
     assert cfg.car.steer_trim == -21
@@ -154,7 +154,6 @@ def test_invalid_control_configs_fail_fast(tmp_path: Path, yaml_body: str, match
         ("sim:\n  bogus: 1\n", "Unknown key"),
         ("sim:\n  track: figure8\n", "sim.track"),
         ("sim:\n  style: neon\n", "sim.style"),
-        ("sim:\n  custom_mat_path: /tmp/does_not_exist_mat.png\n", "custom_mat_path"),
         ("sim:\n  width: 100\n", "sim.width"),
         ("sim:\n  fps: 0\n", "sim.fps"),
         ("sim:\n  latency_s: -0.1\n", "sim.latency_s"),

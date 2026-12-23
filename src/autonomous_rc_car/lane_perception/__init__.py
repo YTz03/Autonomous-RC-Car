@@ -18,7 +18,7 @@ def detector_for(source: str, cfg=None, sim=None):
     if source != "sim":
         return RoadDetector(cfg)
     usual = SimConfig()
-    settings = ("style", "custom_mat_path", "lane_width_m", "cam_height_m", "cam_pitch_deg", "cam_hfov_deg")
+    settings = ("style", "lane_width_m", "cam_height_m", "cam_pitch_deg", "cam_hfov_deg")
     if any(getattr(sim or usual, name) != getattr(usual, name) for name in settings):
         return LaneDetector(cfg)
     return RoadDetector(cfg, floors=(GENERATED,))

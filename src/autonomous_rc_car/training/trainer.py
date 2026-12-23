@@ -1,4 +1,4 @@
-"""Evolutionary trainer optimizing DrivingController in headless FpvSimulator."""
+"""Evolutionary trainer optimizing DrivingController on the simulated tracks."""
 
 from __future__ import annotations
 
@@ -13,6 +13,7 @@ import numpy as np
 import yaml
 
 from autonomous_rc_car.core_pipeline.config import (
+    CarConfig,
     ControlConfig,
     PerceptionConfig,
     PipelineConfig,
@@ -20,8 +21,8 @@ from autonomous_rc_car.core_pipeline.config import (
 )
 from autonomous_rc_car.core_pipeline.pipeline import Pipeline
 from autonomous_rc_car.driving_controller.controller import DrivingController
-from autonomous_rc_car.fpv_simulator.simulator import FpvSimulator, RaceTelemetry
-from autonomous_rc_car.lane_perception.detector import LaneDetector
+from autonomous_rc_car.fpv_simulator import RaceTelemetry, RoomTrackSimulator
+from autonomous_rc_car.lane_perception import detector_for
 from autonomous_rc_car.training.genome import mutate_control_config
 from autonomous_rc_car.training.scoring import ScoreWeights, score_rollouts
 
@@ -35,7 +36,7 @@ class TrainingConfig:
     elite_count: int = 3
     mutation_rate: float = 0.40
     mutation_scale: float = 1.0
-    tracks: tuple[str, ...] = ("oval", "s_curve", "hairpin", "tight_circuit")
+    tracks: tuple[str, ...] = ("white", "white_reverse", "pink", "pink_reverse")
     sim_duration_s: float = 20.0
     max_off_track_frames: int = 25
     keep_last_generations: int = 5
@@ -98,6 +99,7 @@ def _evaluate_candidate_task(
         ControlConfig,
         PerceptionConfig,
         SimConfig,
+        CarConfig,
         tuple[str, ...],
         float,
         int,
@@ -110,6 +112,7 @@ def _evaluate_candidate_task(
         control_cfg,
         perception_cfg,
         base_sim_cfg,
+        car_cfg,
         tracks,
         sim_duration_s,
         max_off_track,
@@ -126,8 +129,8 @@ def _evaluate_candidate_task(
             width=perception_cfg.proc_width if fast_render else base_sim_cfg.width,
             height=perception_cfg.proc_height if fast_render else base_sim_cfg.height,
         )
-        sim = FpvSimulator(sim_cfg, max_off_track_frames=max_off_track)
-        detector = LaneDetector(perception_cfg)
+        sim = RoomTrackSimulator(sim_cfg, car_cfg, max_off_track_frames=max_off_track)
+        detector = detector_for(sim.detector_source, perception_cfg)
         controller = DrivingController(control_cfg)
         pipeline = Pipeline(
             source=sim,
@@ -210,6 +213,7 @@ class EvolutionaryTrainer:
                 cand,
                 self.app_cfg.perception,
                 self.app_cfg.sim,
+                self.app_cfg.car,
                 self.train_cfg.tracks,
                 self.train_cfg.sim_duration_s,
                 self.train_cfg.max_off_track_frames,

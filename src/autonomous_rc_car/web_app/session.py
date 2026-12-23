@@ -26,7 +26,7 @@ from autonomous_rc_car.core_pipeline.pipeline import Pipeline
 from autonomous_rc_car.core_pipeline.recorder import RunRecorder, make_unique_run_dir
 from autonomous_rc_car.core_pipeline.sources import VideoFileSource
 from autonomous_rc_car.driving_controller import DrivingController, vehicle_for
-from autonomous_rc_car.fpv_simulator import FpvSimulator, RealTrackSimulator, make_simulator
+from autonomous_rc_car.fpv_simulator import RoomTrackSimulator, make_simulator
 from autonomous_rc_car.lane_perception import detector_for
 from autonomous_rc_car.lane_perception.overlay import LaneOverlayRenderer
 from autonomous_rc_car.lap_counter import LapCounter
@@ -175,7 +175,7 @@ class SessionManager:
         if source_name not in {"video", "sim", "car"}:
             raise ValueError(f"Invalid source: {source_name!r}")
 
-        track = str(payload.get("track") or "oval")
+        track = str(payload.get("track") or "white")
         if track not in ALLOWED_SIM_TRACKS:
             raise ValueError(f"Invalid track: {track!r}")
 
@@ -225,7 +225,7 @@ class SessionManager:
                 sim_overrides=sim_ov,
             )
 
-            sim_instance: FpvSimulator | RealTrackSimulator | None = None
+            sim_instance: RoomTrackSimulator | None = None
             # real car: count laps from the camera picture (start line and start view)
             lap_counter: LapCounter | None = LapCounter() if source_name == "car" else None
             source: FrameSource | None = None

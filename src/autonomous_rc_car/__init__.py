@@ -43,11 +43,10 @@ from autonomous_rc_car.core_pipeline import (
 )
 from autonomous_rc_car.driving_controller import DrivingController
 from autonomous_rc_car.fpv_simulator import (
-    FpvSimulator,
     RaceTelemetry,
-    TrackLayout,
+    RoomTrackSimulator,
     VehicleState,
-    build_track,
+    make_simulator,
 )
 from autonomous_rc_car.lane_perception import LaneDetector, LaneOverlayRenderer
 from autonomous_rc_car.web_app import SessionManager, create_app
@@ -61,7 +60,6 @@ __all__ = [
     "ControlStage",
     "DrivingCommand",
     "DrivingController",
-    "FpvSimulator",
     "Frame",
     "FrameSource",
     "LaneDetector",
@@ -80,20 +78,20 @@ __all__ = [
     "PipelineConfig",
     "RCCarActuator",
     "RaceTelemetry",
+    "RoomTrackSimulator",
     "RunConfig",
     "RunRecorder",
     "RunSummary",
     "SimConfig",
     "SessionManager",
-    "TrackLayout",
     "VehicleState",
     "VideoFileSource",
     "build_control_packet",
-    "build_track",
     "check_car_connection",
     "clamp_command",
     "create_app",
     "load_config",
+    "make_simulator",
     "make_unique_run_dir",
     "map_throttle_byte",
     "map_wheel_byte",

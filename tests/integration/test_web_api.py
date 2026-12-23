@@ -72,7 +72,7 @@ def test_web_api_autonomous_estop_mode_lock_and_streaming(tmp_path: Path) -> Non
 
         r_opts = client.get("/api/options")
         assert r_opts.status_code == 200
-        assert "oval" in r_opts.get_json()["tracks"]
+        assert "white" in r_opts.get_json()["tracks"]
 
         r_chk = client.post("/api/car/check")
         assert r_chk.status_code == 200 and r_chk.get_json()["ok"] is True
@@ -80,7 +80,7 @@ def test_web_api_autonomous_estop_mode_lock_and_streaming(tmp_path: Path) -> Non
         # Start autonomous sim run
         r_start = client.post(
             "/api/autonomous/start",
-            json={"source": "sim", "track": "oval", "record": False, "realtime": True, "max_duration_s": 4.0},
+            json={"source": "sim", "track": "white", "record": False, "realtime": True, "max_duration_s": 4.0},
         )
         assert r_start.status_code == 200
         assert r_start.get_json()["mode"] == "AUTONOMOUS"

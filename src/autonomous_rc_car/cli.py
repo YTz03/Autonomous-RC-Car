@@ -17,7 +17,7 @@ from autonomous_rc_car.core_pipeline.pipeline import Pipeline
 from autonomous_rc_car.core_pipeline.recorder import RunRecorder, make_unique_run_dir
 from autonomous_rc_car.core_pipeline.sources import VideoFileSource
 from autonomous_rc_car.driving_controller import DrivingController, vehicle_for
-from autonomous_rc_car.fpv_simulator import FpvSimulator, RealTrackSimulator, make_simulator
+from autonomous_rc_car.fpv_simulator import RoomTrackSimulator, make_simulator
 from autonomous_rc_car.lane_perception import detector_for
 from autonomous_rc_car.lane_perception.overlay import LaneOverlayRenderer
 from autonomous_rc_car.web_app.server import run_web_server
@@ -72,7 +72,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--track",
         type=str,
         default=None,
-        help="Override sim.track (real_mat, real_mat_reverse, real_mat_half, real_mat_half_reverse, teacher, teacher_reverse, oval, s_curve, hairpin, tight_circuit, or all)",
+        help="Override sim.track (white, white_reverse, pink, pink_reverse, or all)",
     )
     parser.add_argument(
         "--no-prompt",
@@ -87,6 +87,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="Override sim.style",
     )
     parser.add_argument("--seed", type=int, default=None, help="Override sim.seed")
+    parser.add_argument(
+        "--weak-car",
+        action="store_true",
+        help="Simulate Jonathan's car, which turns less to the left, instead of a regular one",
+    )
     parser.add_argument(
         "--no-realism",
         action="store_true",
@@ -140,47 +145,23 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-_ALL_SIM_TRACKS = ("oval", "s_curve", "hairpin", "tight_circuit")
+_ALL_SIM_TRACKS = ("white", "white_reverse", "pink", "pink_reverse")
 
 
 def _prompt_sim_tracks() -> list[str]:
     print("\nChoose which track(s) to simulate:")
-    print("  [1] oval")
-    print("  [2] s_curve")
-    print("  [3] hairpin")
-    print("  [4] tight_circuit (90+ deg technical corners)")
-    print("  [5] All generated tracks (1-4)")
-    print("  [6] real_mat: your real mat, room, camera and car (Recommended)")
-    print("  [7] real_mat_reverse: the same, driving the other way round")
-    print("  [8] real_mat_half: only the half of the mat that lay on the floor")
-    print("  [9] real_mat_half_reverse: that half, driving the other way round")
-    print("  [10] teacher: the teacher's track, driving the way the video does")
-    print("  [11] teacher_reverse: the teacher's track, driving the other way round")
+    print("  [1] white: the white board in its room (Recommended)")
+    print("  [2] white_reverse: the same, driving the other way round")
+    print("  [3] pink: the pink board in its room")
+    print("  [4] pink_reverse: the same, driving the other way round")
+    print("  [5] All of them")
     while True:
-        choice = input("Select track [1-11, default 6]: ").strip() or "6"
-        if choice == "1":
-            return ["oval"]
-        if choice == "2":
-            return ["s_curve"]
-        if choice == "3":
-            return ["hairpin"]
-        if choice == "4":
-            return ["tight_circuit"]
+        choice = input("Select track [1-5, default 1]: ").strip() or "1"
+        if choice in ("1", "2", "3", "4"):
+            return [_ALL_SIM_TRACKS[int(choice) - 1]]
         if choice == "5":
             return list(_ALL_SIM_TRACKS)
-        if choice == "6":
-            return ["real_mat"]
-        if choice == "7":
-            return ["real_mat_reverse"]
-        if choice == "8":
-            return ["real_mat_half"]
-        if choice == "9":
-            return ["real_mat_half_reverse"]
-        if choice == "10":
-            return ["teacher"]
-        if choice == "11":
-            return ["teacher_reverse"]
-        print("  Please enter a number from 1 to 11.")
+        print("  Please enter a number from 1 to 5.")
 
 
 def _prompt_sim_algorithm(train_dir: Path = Path("runs/training")) -> str | None:
@@ -252,6 +233,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         sim_overrides["seed"] = args.seed
     if args.no_realism:
         sim_overrides["realism"] = False
+    if args.weak_car:
+        sim_overrides["healthy_car"] = False
 
     car_overrides: dict[str, object] = {}
     if args.stream_url is not None:
@@ -274,7 +257,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         if track_choice is not None:
             run_sim_overrides["track"] = track_choice
 
-        sim_instance: FpvSimulator | RealTrackSimulator | None = None
+        sim_instance: RoomTrackSimulator | None = None
         try:
             cfg = load_config(
                 override_path=selected_config,

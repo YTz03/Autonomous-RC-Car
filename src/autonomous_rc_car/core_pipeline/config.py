@@ -82,8 +82,6 @@ ALLOWED_SIM_KEYS = frozenset(
     {
         "track",
         "style",
-        "custom_mat_path",
-        "custom_mat_width_m",
         "width",
         "height",
         "fps",
@@ -99,22 +97,17 @@ ALLOWED_SIM_KEYS = frozenset(
         "cam_hfov_deg",
         "realism",
         "healthy_car",
+        "camera_tilt_spread_deg",
         "seed",
         "max_duration_s",
     }
 )
 ALLOWED_SIM_TRACKS = frozenset(
     {
-        "real_mat",
-        "real_mat_reverse",
-        "real_mat_half",
-        "real_mat_half_reverse",
-        "teacher",
-        "teacher_reverse",
-        "oval",
-        "s_curve",
-        "hairpin",
-        "tight_circuit",
+        "white",
+        "white_reverse",
+        "pink",
+        "pink_reverse",
     }
 )
 ALLOWED_SIM_STYLES = frozenset({"dark_on_light", "light_on_dark"})
@@ -230,10 +223,8 @@ class ControlConfig:
 class SimConfig:
     """Validated settings for the flat-world FPV simulator."""
 
-    track: str = "oval"
+    track: str = "white"
     style: str = "dark_on_light"
-    custom_mat_path: str | None = None
-    custom_mat_width_m: float = 4.0
     width: int = 640
     height: int = 360
     fps: float = 25.0
@@ -248,7 +239,9 @@ class SimConfig:
     cam_pitch_deg: float = 3.0
     cam_hfov_deg: float = 78.0
     realism: bool = True
-    healthy_car: bool = False  # real tracks only: a car whose left side turns as well as its right
+    healthy_car: bool = True  # False: Jonathan's car, whose left side turns less than its right
+    # regular car only: each seed tilts the camera up or down by at most this; 0 turns it off
+    camera_tilt_spread_deg: float = 1.5
     seed: int = 42
     max_duration_s: float = 60.0
 
@@ -256,8 +249,6 @@ class SimConfig:
         return {
             "track": self.track,
             "style": self.style,
-            "custom_mat_path": self.custom_mat_path,
-            "custom_mat_width_m": self.custom_mat_width_m,
             "width": self.width,
             "height": self.height,
             "fps": self.fps,
@@ -273,6 +264,7 @@ class SimConfig:
             "cam_hfov_deg": self.cam_hfov_deg,
             "realism": self.realism,
             "healthy_car": self.healthy_car,
+            "camera_tilt_spread_deg": self.camera_tilt_spread_deg,
             "seed": self.seed,
             "max_duration_s": self.max_duration_s,
         }
@@ -625,7 +617,7 @@ def _parse_sim_config(raw_section: Any) -> SimConfig:
             f"Unknown key(s) in 'sim' config: {', '.join(sorted(unknown_keys))}"
         )
 
-    track = raw_section.get("track", "oval")
+    track = raw_section.get("track", "white")
     if not isinstance(track, str) or track not in ALLOWED_SIM_TRACKS:
         raise ConfigError(f"Invalid config 'sim.track': {track!r}")
 
@@ -633,20 +625,6 @@ def _parse_sim_config(raw_section: Any) -> SimConfig:
     if not isinstance(style, str) or style not in ALLOWED_SIM_STYLES:
         raise ConfigError(f"Invalid config 'sim.style': {style!r}")
 
-    custom_mat_path = raw_section.get("custom_mat_path", None)
-    if custom_mat_path is not None:
-        if not isinstance(custom_mat_path, str) or not custom_mat_path.strip():
-            raise ConfigError("Invalid config 'sim.custom_mat_path': must be a non-empty string or null")
-        if not Path(custom_mat_path).is_file():
-            raise ConfigError(f"Invalid config 'sim.custom_mat_path': file not found: {custom_mat_path}")
-
-    custom_mat_width_m = _validate_float_range(
-        raw_section.get("custom_mat_width_m", 4.0),
-        "sim.custom_mat_width_m",
-        0.5,
-        100.0,
-        low_inclusive=False,
-    )
     width = _validate_int_min(raw_section.get("width", 640), "sim.width", 160)
     height = _validate_int_min(raw_section.get("height", 360), "sim.height", 120)
     fps = _validate_positive_float(raw_section.get("fps", 25.0), "sim.fps")
@@ -700,7 +678,10 @@ def _parse_sim_config(raw_section: Any) -> SimConfig:
         high_inclusive=False,
     )
     realism = _validate_bool(raw_section.get("realism", True), "sim.realism")
-    healthy_car = _validate_bool(raw_section.get("healthy_car", False), "sim.healthy_car")
+    healthy_car = _validate_bool(raw_section.get("healthy_car", True), "sim.healthy_car")
+    camera_tilt_spread_deg = _validate_float_range(
+        raw_section.get("camera_tilt_spread_deg", 1.5), "sim.camera_tilt_spread_deg", 0.0, 10.0
+    )
     seed = _validate_int_min(raw_section.get("seed", 42), "sim.seed", 0)
     max_duration_s = _validate_positive_float(
         raw_section.get("max_duration_s", 60.0), "sim.max_duration_s"
@@ -709,8 +690,6 @@ def _parse_sim_config(raw_section: Any) -> SimConfig:
     return SimConfig(
         track=track,
         style=style,
-        custom_mat_path=custom_mat_path,
-        custom_mat_width_m=custom_mat_width_m,
         width=width,
         height=height,
         fps=fps,
@@ -726,6 +705,7 @@ def _parse_sim_config(raw_section: Any) -> SimConfig:
         cam_hfov_deg=cam_hfov_deg,
         realism=realism,
         healthy_car=healthy_car,
+        camera_tilt_spread_deg=camera_tilt_spread_deg,
         seed=seed,
         max_duration_s=max_duration_s,
     )

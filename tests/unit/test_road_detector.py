@@ -10,8 +10,6 @@ import pytest
 
 from autonomous_rc_car.core_pipeline.config import SimConfig
 from autonomous_rc_car.core_pipeline.contracts import Frame
-from autonomous_rc_car.driving_controller.controller import DrivingController
-from autonomous_rc_car.fpv_simulator.simulator import FpvSimulator
 from autonomous_rc_car.lane_perception import RoadDetector, detector_for
 from autonomous_rc_car.lane_perception import floor_plane as fp
 
@@ -158,17 +156,3 @@ def test_every_usual_source_uses_the_road_detector() -> None:
     for source in ("car", "video", "sim"):
         assert isinstance(detector_for(source, None, SimConfig()), RoadDetector)
     assert not isinstance(detector_for("sim", None, SimConfig(style="light_on_dark")), RoadDetector)
-
-
-@pytest.mark.parametrize("track", ["oval", "s_curve", "hairpin", "tight_circuit"])
-def test_drives_a_lap_of_the_generated_tracks(track: str) -> None:
-    sim = FpvSimulator(SimConfig(track=track, max_duration_s=32.0))
-    det, ctrl = detector_for("sim", None, sim.cfg), DrivingController()
-    lost = 0
-    while (frame := sim.read()) is not None and sim.telemetry().laps_completed == 0:
-        seen = det.process(frame)
-        lost += not seen.valid
-        sim.send(ctrl.update(seen, frame.timestamp_s))
-    assert sim.telemetry().laps_completed == 1
-    assert sim.telemetry().off_track_frames == 0
-    assert lost < 20  # only before the first lock

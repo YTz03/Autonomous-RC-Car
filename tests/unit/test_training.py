@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 
 from autonomous_rc_car.core_pipeline.config import ControlConfig, load_config
-from autonomous_rc_car.fpv_simulator.simulator import RaceTelemetry
+from autonomous_rc_car.fpv_simulator.telemetry import RaceTelemetry
 from autonomous_rc_car.training.genome import (
     CONTROL_PARAM_BOUNDS,
     mutate_control_config,
@@ -51,7 +51,7 @@ def test_score_telemetry_rewards_distance_and_penalizes_time_and_exits() -> None
     """
     weights = ScoreWeights()
     fast_clean = RaceTelemetry(
-        track="oval",
+        track="white",
         laps_completed=1,
         lap_times_s=(12.0,),
         lane_exits=0,
@@ -63,7 +63,7 @@ def test_score_telemetry_rewards_distance_and_penalizes_time_and_exits() -> None
         passed_min_goal=True,
     )
     slow_clean = RaceTelemetry(
-        track="oval",
+        track="white",
         laps_completed=1,
         lap_times_s=(25.0,),
         lane_exits=0,
@@ -75,7 +75,7 @@ def test_score_telemetry_rewards_distance_and_penalizes_time_and_exits() -> None
         passed_min_goal=True,
     )
     off_track = RaceTelemetry(
-        track="oval",
+        track="white",
         laps_completed=0,
         lap_times_s=(),
         lane_exits=2,
@@ -123,7 +123,7 @@ def test_evolutionary_trainer_smoke_run_saves_original_best_and_no_videos(tmp_pa
         generations=7,
         population=2,
         elite_count=1,
-        tracks=("oval",),
+        tracks=("white",),
         sim_duration_s=1.0,
         keep_last_generations=5,
         keep_every_generations=10,
@@ -172,7 +172,7 @@ def test_trainer_resumes_from_highest_remaining_generation_after_deletion(tmp_pa
         generations=4,
         population=1,
         elite_count=1,
-        tracks=("oval",),
+        tracks=("white",),
         sim_duration_s=0.4,
         workers=1,
         seed=11,
@@ -188,7 +188,7 @@ def test_trainer_resumes_from_highest_remaining_generation_after_deletion(tmp_pa
         generations=2,
         population=1,
         elite_count=1,
-        tracks=("oval",),
+        tracks=("white",),
         sim_duration_s=0.4,
         workers=1,
         seed=12,

@@ -14,7 +14,7 @@ from autonomous_rc_car.training.trainer import EvolutionaryTrainer, TrainingConf
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="autonomous_rc_car.training",
-        description="Run headless evolutionary training in FpvSimulator without video/log clutter.",
+        description="Run headless evolutionary training on the simulated tracks without video/log clutter.",
     )
     parser.add_argument("--config", type=str, default=None, help="Optional base YAML override file")
     parser.add_argument(
@@ -34,8 +34,8 @@ def build_parser() -> argparse.ArgumentParser:
         "--tracks",
         type=str,
         nargs="+",
-        default=["oval", "s_curve", "hairpin", "tight_circuit"],
-        choices=["oval", "s_curve", "hairpin", "tight_circuit"],
+        default=["white", "white_reverse", "pink", "pink_reverse"],
+        choices=["white", "white_reverse", "pink", "pink_reverse"],
         help="Simulator track(s) to evaluate each candidate on (default: all tracks)",
     )
     parser.add_argument(

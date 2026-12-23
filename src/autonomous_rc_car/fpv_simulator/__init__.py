@@ -1,26 +1,19 @@
-"""Realistic FPV car & closed-loop track simulator (Gate 2b)."""
+"""Simulator of the real tracks, seen through the car's camera."""
 
 from autonomous_rc_car.core_pipeline.config import CarConfig, SimConfig
-from autonomous_rc_car.fpv_simulator.real_track import RealTrackSimulator
-from autonomous_rc_car.fpv_simulator.simulator import (
-    FpvSimulator,
-    RaceTelemetry,
-    VehicleState,
-)
-from autonomous_rc_car.fpv_simulator.tracks import TrackLayout, build_track
+from autonomous_rc_car.fpv_simulator.room_track import ROOM_TRACKS, RoomTrackSimulator
+from autonomous_rc_car.fpv_simulator.telemetry import RaceTelemetry, VehicleState
 
 
-def make_simulator(sim: SimConfig, car: CarConfig | None = None) -> FpvSimulator | RealTrackSimulator:
-    """The rebuilt real track for ``real_mat*`` and ``teacher*``, a generated track for every other name."""
-    return RealTrackSimulator(sim, car) if sim.track.startswith(("real_mat", "teacher")) else FpvSimulator(sim)
+def make_simulator(sim: SimConfig, car: CarConfig | None = None) -> RoomTrackSimulator:
+    """The simulator of ``sim.track``."""
+    return RoomTrackSimulator(sim, car)
 
 
 __all__ = [
-    "FpvSimulator",
+    "ROOM_TRACKS",
     "RaceTelemetry",
-    "RealTrackSimulator",
-    "TrackLayout",
+    "RoomTrackSimulator",
     "VehicleState",
-    "build_track",
     "make_simulator",
 ]

@@ -98,7 +98,7 @@ def create_app(
         return jsonify(
             {
                 "videos": videos,
-                "tracks": sorted(ALLOWED_SIM_TRACKS, key=lambda t: (not t.startswith(("real_mat", "teacher")), t)),
+                "tracks": sorted(ALLOWED_SIM_TRACKS, key=lambda t: (not t.startswith("white"), t)),
                 "config": mgr.config_store.get_tunable_dict(),
             }
         )
