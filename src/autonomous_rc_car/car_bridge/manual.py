@@ -232,7 +232,7 @@ def run_terminal_manual(
     camera: CarCameraSource | None = None
     if not no_camera:
         try:
-            camera = CarCameraSource(cfg.car, default_fps=cfg.run.default_fps)
+            camera = CarCameraSource(cfg.car)
         except Exception as exc:
             print(
                 f"Warning: camera unavailable ({exc}); continuing in control-only manual mode.",

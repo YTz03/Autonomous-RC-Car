@@ -32,3 +32,16 @@
 
 - **Decision**: limit Wheel and Speed to 0 to 100; a non-number becomes Wheel 50, Speed 0, state `SAFE_STOP`.
 - **Alternatives considered**: raising an error in the middle of a drive (less safe).
+
+## 7. Car videos at real speed (2026-12-24)
+
+- **Decision**: a fixed rate of 25 pictures per second (`car.camera_fps`). Each picture gets a place from its time, never two in one place, at most one place early; the recorder repeats the previous picture in empty places.
+- **Rationale**: worked out for the logged times of 29 real drives: no picture left out, about 8% repeats, every picture within 87 ms of its time, length within 105 ms. Tried with the real recorder on three drives of 12 to 33 s: both videos within 0.1 s of the drive, one log row per picture, no waiting in the driving loop.
+- **Replay**: over four pieces of 300 pictures, the distance per second the detector measures from the new video is within 4% of the real drive; the old videos were 22% to 43% too fast. Single speed readings jump more, because repeated pictures show no movement.
+- **Alternatives considered**:
+  - Only writing 25 instead of 30: missing pictures would still shorten the video.
+  - Placing pictures strictly by time: about 20% would be left out in most drives.
+  - 30 places per second: also works, but with 24% repeats, and it is not the camera's rate.
+  - Using the rate the stream reports: it cannot be trusted; recordings carried 30.
+  - Videos with a time for each picture: OpenCV's writer cannot make them.
+- **Known limit**: a picture's time is when the program took it from the camera source, not when the camera took it.

@@ -39,8 +39,7 @@ make_unique_run_dir(runs_dir, source_name, now=None, *, include_timestamp=True) 
 
 RunRecorder(run_dir, fps, size, config_snapshot, extra_meta_provider=None,
             topdown_provider=None, topdown_size=(640, 480))
-    .write_frame(frame, overlay_image, cmd)
-    .record_skipped_frame(frame)     # repeats the last command
+    .write_frame(frame, overlay_image, cmd)  # fills gaps in frame_index
     .close(summary, extra_meta=None) # waits for the writer; safe to call twice
 ```
 
@@ -56,6 +55,6 @@ Pipeline(source, sink, perception=None, control=None, overlay=None, recorder=Non
 
 - `frame_callback(vis, frame, perception, cmd)` is called per picture; its errors are ignored.
 - `realtime_fps` paces the loop (web runs of video or simulator); with a `keep_up` source it keeps the run with the clock.
-- Gaps in `frame_index` are filled in the recording with the previous picture (without overlay) and the previous command.
+- Gaps in `frame_index` are filled in the recording with the previous picture (without overlay) and the previous command. The recorder does this itself; the simulator and the real camera leave such gaps (FR-014).
 - At the end, always: `sink.stop()`, `source.close()`, `recorder.close(summary)`. An error is raised again afterwards.
 - The caller opens the source before creating the recorder, so a bad input leaves no folder.

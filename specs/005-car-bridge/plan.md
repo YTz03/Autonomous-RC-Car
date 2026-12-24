@@ -29,6 +29,8 @@ E-STOP and Stop in the web app already ended the session, and both go through `R
 
 **Risk**: code that calls `stop()` and then wants to drive on with the same sender would no longer work. No such code exists in `src/`.
 
+The camera also changes, for the video speed: see [001-core-pipeline](../001-core-pipeline/plan.md).
+
 ## Technical Context
 
 **Language/Version**: Python 3.11+ inside Docker (managed via `uv` + `pyproject.toml` + `uv.lock` in `/opt/venv`); a short `bash` wrapper for `./drive.sh` (zero host Python)

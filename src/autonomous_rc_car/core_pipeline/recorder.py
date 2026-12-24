@@ -67,7 +67,7 @@ class RunRecorder:
         self._topdown_size = (int(topdown_size[0]), int(topdown_size[1]))
         self._created_at = datetime.now(timezone.utc).isoformat()
         self._closed = False
-        self._last_cmd = DrivingCommand(wheel=50.0, speed=0.0, state="NEUTRAL")
+        self._last: tuple[Frame, DrivingCommand] | None = None  # last one written
 
         fourcc = cv2.VideoWriter_fourcc(*"mp4v")
         self._raw_path = self.run_dir / "raw.mp4"
@@ -141,8 +141,16 @@ class RunRecorder:
         if self._closed:
             return
         safe_cmd = clamp_command(cmd)
-        self._last_cmd = safe_cmd
+        if self._last is not None:  # repeats for passed pictures keep the videos at real speed
+            last, last_cmd = self._last
+            for index in range(last.frame_index + 1, frame.frame_index):
+                share = (index - last.frame_index) / (frame.frame_index - last.frame_index)
+                passed_s = last.timestamp_s + share * (frame.timestamp_s - last.timestamp_s)
+                self._enqueue(Frame(last.image, index, round(passed_s, 6)), last.image, last_cmd)
+        self._enqueue(frame, overlay_image, safe_cmd)
+        self._last = (frame, safe_cmd)
 
+    def _enqueue(self, frame: Frame, overlay_image: np.ndarray, cmd: DrivingCommand) -> None:
         if self._write_error is not None:
             raise RuntimeError("Run recording failed") from self._write_error
         td_img = None
@@ -151,14 +159,10 @@ class RunRecorder:
         row = [
             f"{frame.timestamp_s:.3f}",
             int(frame.frame_index),
-            f"{safe_cmd.wheel:.1f}",
-            f"{safe_cmd.speed:.1f}",
+            f"{cmd.wheel:.1f}",
+            f"{cmd.speed:.1f}",
         ]
         self._queue.put((frame.image, overlay_image, td_img, row))
-
-    def record_skipped_frame(self, frame: Frame) -> None:
-        """Record a skipped live-source frame to preserve 1:1 raw.mp4 and log.csv parity."""
-        self.write_frame(frame, frame.image, self._last_cmd)
 
     def close(
         self,

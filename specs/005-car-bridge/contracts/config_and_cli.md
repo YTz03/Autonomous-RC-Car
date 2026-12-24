@@ -11,6 +11,7 @@ car:
   send_hz: 20.0
   watchdog_timeout_s: 0.30
   stream_timeout_s: 1.50
+  camera_fps: 25.0  # picture rate of the car's camera, used for its videos
   stop_burst_count: 10
   stop_burst_interval_s: 0.05
   packet_base_hex: "ca 47 d5 00 00 00 00 00 66 80 80 80 00 00 80 99"
@@ -39,7 +40,7 @@ car:
 - `--stream-url <url>` (overrides `car.stream_url`, e.g., a local test video path)
 - `--check` (runs `check_car_connection(cfg.car)`: probes container TCP `554` + sends RTSP `DESCRIBE`, printing `OK` and returning `0` on `RTSP/1.0 200 OK`, or printing exact macOS Local Network / car Wi-Fi remediation and returning `1`)
 - `--check-streams` (measures the configured stream and the neighboring names `ch00_0`, `ch00_1`, `ch00_2`, `ch01_0`, `ch01_1`; prints size and new pictures per second)
-- When `cfg.run.source == "car"` (autonomous mode): `cli.py` opens `CarCameraSource(cfg.car, default_fps=cfg.run.default_fps)` and `RCCarActuator(cfg.car, dry_run=args.dry_run)`, runs `Pipeline` with `RoadDetector` + `DrivingController` + `LaneOverlayRenderer`, and guarantees `sink.stop()`, `sink.close()`, and `source.close()` on exit or `Ctrl+C`.
+- When `cfg.run.source == "car"` (autonomous mode): `cli.py` opens `CarCameraSource(cfg.car)` and `RCCarActuator(cfg.car, dry_run=args.dry_run)`, runs `Pipeline` with `RoadDetector` + `DrivingController` + `LaneOverlayRenderer`, and guarantees `sink.stop()`, `sink.close()`, and `source.close()` on exit or `Ctrl+C`.
 
 ## 3. Thin 1-Command Launcher (`./drive.sh`)
 - Short bash wrapper at repo root (zero host Python scripts or packages):

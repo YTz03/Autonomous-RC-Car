@@ -197,8 +197,8 @@ autonomous-rc-car/
 | 5. Control loop in simulation | 🟡 clean lap on 3 of 4 tracks (default seed) | `src/autonomous_rc_car/driving_controller/` |
 | 6. Overlay on real video | ✅ | `src/autonomous_rc_car/lane_perception/overlay.py` |
 | 7. Training mechanism & benchmark | ⬜ training planned (to be rebuilt from scratch); 🟡 benchmarks partly measured | [EDD](docs/EDD.md) |
-| 8. Testing strategy | ✅ (162 tests pass, 2 expected failures) | [STD](docs/STD.md) |
-| 9. Races recorded (raw, overlay, CSV) | ⬜ no real races yet; car videos are still saved at the wrong frame rate | `runs/`, [RESULTS](docs/RESULTS.md) |
+| 8. Testing strategy | ✅ (168 tests pass, 2 expected failures) | [STD](docs/STD.md) |
+| 9. Races recorded (raw, overlay, CSV) | ⬜ no real races yet | `runs/`, [RESULTS](docs/RESULTS.md) |
 | 10. Live demo in class | ⬜ | [EDD](docs/EDD.md) |
 | 11. Conclusions | 🟡 interim | [RESULTS](docs/RESULTS.md) |
 
@@ -206,7 +206,7 @@ Preliminary gates (needed to receive the car):
 - [x] **Gate 2a** – yellow center line + Wheel/Speed on a recorded FPV video, in real time (our tests)
 - [ ] **Gate 2b** – same controller driving in a simulator that resembles the real video (built; no lap yet on `pink`)
 
-**Roadmap:** save the car videos at their real frame rate, keep the road in tight U-turns, drive today's controller on the real car, rebuild the training, race and record.
+**Roadmap:** keep the road in tight U-turns, drive today's controller on the real car, rebuild the training, race and record.
 
 ## 7. Team
 

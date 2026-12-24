@@ -22,3 +22,11 @@ Expected: a summary line and a folder `runs/video/` (or `runs/video_01/`, ...) w
 - `--max-duration 5.0`: stops near 5 s of video time.
 - `--no-record`: no folder is created.
 - `--video data/videos/missing.mp4` or `--max-duration -1`: exits with an error message and no folder.
+
+## 4. Car video at real speed
+
+```bash
+./drive.sh --source car --dry-run --max-duration 30
+```
+
+With the Mac on the car's Wi-Fi; no commands are sent to the car. Expected: `raw.mp4` and `overlay.mp4` are as long as the time from the first to the last row of `log.csv` (at most 0.2 s off), and film of a running stopwatch shows real seconds.

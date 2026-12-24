@@ -181,7 +181,7 @@ def test_camera_source_uses_the_fast_receiver_and_closes_while_waiting(tmp_path,
     source = CarCameraSource(CarConfig(stream_url=camera.url, stream_timeout_s=0.5))
     assert isinstance(source._cap, RtspCapture)
     assert "OPENCV_FFMPEG_CAPTURE_OPTIONS" not in os.environ  # other videos must still open afterwards
-    assert source.size == (320, 180) and source.fps == 30.0
+    assert source.size == (320, 180) and source.fps == 25.0
     while source.read() is not None:  # until the camera falls silent
         pass
     start = time.monotonic()

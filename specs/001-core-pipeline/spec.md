@@ -3,7 +3,7 @@
 **Feature Branch**: `001-core-pipeline`
 **Created**: 2026-12-13
 **Updated**: 2026-12-24
-**Status**: Implemented; nothing open
+**Status**: Implemented. Still open: a check of the video speed with the real camera (FR-014).
 **Input**: User description: "001-core-pipeline: Shared Contracts, Configuration & Run Recorder — common interfaces for frame input and Wheel/Speed command output, external configuration with validation, video file reader, source-agnostic pipeline loop, and per-run recording of original video, overlay video, and <time, frame, wheel, speed> CSV at the original video frame rate."
 
 ## Clarifications
@@ -13,6 +13,10 @@
 - Q: Which clock does a time limit use? → A: The time of the source: the run stops when a picture's time reaches the limit.
 - Q: What is the default time limit? → A: None, unless one is given. (The simulator has its own limit, `sim.max_duration_s`.)
 - Q: How are run folders named? → A: Under a base folder (default `runs/`), named after the source, holding `raw.mp4`, `overlay.mp4`, `log.csv` and `meta.json`. Web runs add the date and time to the name. A number is added so that no run overwrites another.
+
+### Session 2026-12-24
+
+- Q: Should older recordings of the real car, which play too fast, be repaired too? → A: No, leave them as they are; only new recordings are fixed.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -43,6 +47,8 @@ As a student handing in a run, I want the original video, the overlay video, the
 2. **Given** a paced simulator run that passed over late pictures, **When** it is recorded, **Then** each passed picture is filled with a repeat of the last one and the last command, so the video plays at real speed and rows still match pictures.
 3. **Given** two runs started one after the other, **Then** they get different folders.
 4. **Given** saving a picture fails during a run, **Then** the run ends with an error instead of silently losing the recording.
+5. **Given** a run with the real car in which pictures arrive unevenly or are missed, **When** it is recorded, **Then** `raw.mp4` and `overlay.mp4` last as long as the drive really did, and each picture appears at the moment it was taken.
+6. **Given** a saved `raw.mp4` of the real car, **When** it is analyzed as a recorded video, **Then** the car seems to drive as fast as it really did.
 
 ### User Story 3 - Settings in a file, checked at the start (Priority: P2)
 
@@ -73,7 +79,9 @@ As the person next to the car, I want commands to stay in range and the car to b
 - Recording off: the run works the same and writes no files.
 - Writing video is slower than driving for a moment: pictures wait in a limited queue; if it is full, the loop waits.
 - An error in an extra per-picture callback (for example the web view) does not stop the drive.
-- The real camera skips pictures the program had no time for; they are never numbered or recorded.
+- The real camera delivers pictures unevenly, and pictures the program had no time for are missed: the last picture and command are repeated in their place, so the video keeps real time.
+- Two camera pictures arrive almost together: both are kept. They may be shown slightly before or after their real time (SC-006).
+- The camera names no picture rate, or a wrong one: the video still plays at real speed.
 
 ## Requirements *(mandatory)*
 
@@ -92,6 +100,7 @@ As the person next to the car, I want commands to stay in range and the car to b
 - **FR-011**: Runs have no time limit unless one is configured; recording can be switched off.
 - **FR-012**: Every ending of a run MUST send a neutral stop, close the source and finish the recording.
 - **FR-013**: One command-line entry point MUST run the program.
+- **FR-014**: Recordings of the real car, autonomous and manual, MUST play at real speed: at the camera's real picture rate, with repeats in place of missing pictures. Every picture the program worked on MUST be kept. Repeats MUST also have a row in `log.csv`, so FR-008 still holds.
 
 ### Key Entities
 
@@ -110,8 +119,11 @@ As the person next to the car, I want commands to stay in range and the car to b
 - **SC-003**: Every command sent and logged is within 0 to 100.
 - **SC-004**: Every run ended early (time limit, stop request, error) sends a neutral stop and leaves readable files.
 - **SC-005**: Invalid settings and unreadable videos leave no run folder.
+- **SC-006**: For car recordings of 10 s or more, with uneven and missing pictures, the length of both videos differs from the length of the drive by at most 0.2 s, and each camera picture first appears at most 0.1 s before or after its real time in the drive. No picture is left out.
 
 ## Assumptions
 
+- The car's camera delivers about 25 pictures per second. This was measured from recordings of 2026-12-23; the camera itself may report another number.
+- The times in the `log.csv` of older recordings are right, although their videos play too fast.
 - Offline video runs are unpaced unless `--realtime` is given.
 - Lane detection is `002-lane-perception`, driving is `003-driving-controller`, the simulator is `004-fpv-simulator`, the car is `005-car-bridge` and the web app is `006-web-app`.

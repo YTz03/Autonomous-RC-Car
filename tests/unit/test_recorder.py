@@ -38,8 +38,9 @@ def test_recorder_writes_videos_csv_skipped_frames_and_meta(tmp_path: Path) -> N
         frame = Frame(image=raw, frame_index=idx, timestamp_s=idx / fps)
         rec.write_frame(frame, ovl, DrivingCommand(wheel=55.25, speed=60.0, state="RUN"))
 
-    skipped = Frame(image=np.zeros((48, 64, 3), dtype=np.uint8), frame_index=3, timestamp_s=3 / fps)
-    rec.record_skipped_frame(skipped)
+    # pictures 3 and 4 never arrived
+    late = Frame(image=np.zeros((48, 64, 3), dtype=np.uint8), frame_index=5, timestamp_s=0.26)
+    rec.write_frame(late, late.image, DrivingCommand(wheel=20.0, speed=30.0, state="RUN"))
 
     summary = RunSummary(
         source="video",
@@ -57,9 +58,11 @@ def test_recorder_writes_videos_csv_skipped_frames_and_meta(tmp_path: Path) -> N
     with (run_dir / "log.csv").open("r", encoding="utf-8") as fh:
         rows = list(csv.reader(fh))
     assert rows[0] == ["time", "frame", "wheel", "speed"]
-    assert len(rows) == 5
+    assert len(rows) == 7
     assert rows[1] == ["0.000", "0", "55.2", "60.0"]
-    assert rows[4] == ["0.120", "3", "55.2", "60.0"]
+    assert rows[4] == ["0.140", "3", "55.2", "60.0"]
+    assert rows[5] == ["0.200", "4", "55.2", "60.0"]
+    assert rows[6] == ["0.260", "5", "20.0", "30.0"]
 
     meta = json.loads((run_dir / "meta.json").read_text(encoding="utf-8"))
     assert meta["frames"] == 4
@@ -69,7 +72,7 @@ def test_recorder_writes_videos_csv_skipped_frames_and_meta(tmp_path: Path) -> N
     for name in ("raw.mp4", "overlay.mp4"):
         cap = cv2.VideoCapture(str(run_dir / name))
         assert cap.isOpened()
-        assert int(cap.get(cv2.CAP_PROP_FRAME_COUNT)) == 4
+        assert int(cap.get(cv2.CAP_PROP_FRAME_COUNT)) == 6
         assert int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)) == 64
         assert int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT)) == 48
         cap.release()

@@ -233,7 +233,7 @@ Each run has a folder under `runs/`: `<date>_<time>_<source>` from the web app, 
 | `meta.json` | settings, source, frame count and rate, why the run stopped; laps (`lap_telemetry`) for real-car web runs |
 | `topdown.mp4` | simulator runs only: view from above |
 
-**Known fault:** the videos of the real car are saved at 30 pictures/s although fewer are processed, so they play too fast ([RESULTS §6](RESULTS.md#6-b-3-real-car-races)). Use the times in `log.csv`.
+Recordings made up to 2026-12-24 play too fast ([RESULTS §6](RESULTS.md#6-b-3-real-car-races)). For those, use the times in `log.csv`; newer ones play at real speed.
 
 The external video is added by hand. Pictures, overlay pictures and log rows have the same count.
 

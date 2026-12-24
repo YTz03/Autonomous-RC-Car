@@ -48,7 +48,7 @@ class SessionManager:
         runs_store: RunsStore | None = None,
         map_broadcaster: FrameBroadcaster | None = None,
         actuator_factory: Callable[[CarConfig, bool], CommandSink] | None = None,
-        camera_factory: Callable[[CarConfig, float], FrameSource] | None = None,
+        camera_factory: Callable[[CarConfig], FrameSource] | None = None,
         car_check_fn: Callable[[CarConfig], tuple[bool, str]] | None = None,
     ) -> None:
         self.config_store = config_store or ConfigStore()
@@ -59,9 +59,7 @@ class SessionManager:
         self._actuator_factory = actuator_factory or (
             lambda car_cfg, dry_run: RCCarActuator(car_cfg, dry_run=dry_run)
         )
-        self._camera_factory = camera_factory or (
-            lambda car_cfg, fps: CarCameraSource(car_cfg, default_fps=fps)
-        )
+        self._camera_factory = camera_factory or CarCameraSource
         self._car_check_fn = car_check_fn or check_car_connection
 
         self._lock = threading.RLock()
@@ -245,7 +243,7 @@ class SessionManager:
                     sink = sim_instance
                     effective_max_dur = max_dur if max_dur is not None else cfg.sim.max_duration_s
                 elif source_name == "car":
-                    source = self._camera_factory(cfg.car, cfg.run.default_fps)
+                    source = self._camera_factory(cfg.car)
                     sink = self._actuator_factory(cfg.car, dry_run)
                     effective_max_dur = cfg.run.max_duration_s
                 else:
@@ -410,7 +408,7 @@ class SessionManager:
             cam_err: str | None = None
             if not no_camera:
                 try:
-                    camera = self._camera_factory(cfg.car, cfg.run.default_fps)
+                    camera = self._camera_factory(cfg.car)
                 except Exception as exc:
                     cam_err = f"Camera unavailable ({exc}); running control-only manual mode."
 

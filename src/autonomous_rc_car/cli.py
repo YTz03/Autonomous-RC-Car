@@ -244,7 +244,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                     else cfg.sim.max_duration_s
                 )
             elif cfg.run.source == "car":
-                source = CarCameraSource(cfg.car, default_fps=cfg.run.default_fps)
+                source = CarCameraSource(cfg.car)
                 sink = RCCarActuator(cfg.car, dry_run=args.dry_run)
                 effective_max_dur = cfg.run.max_duration_s
             else:

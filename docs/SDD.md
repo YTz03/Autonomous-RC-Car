@@ -165,8 +165,8 @@ Neutral defaults (`PassThroughPerception`, `NeutralController`, `PassThroughOver
 * **`VideoFileSource(path, realtime, default_fps)`** reads the video in order at its own frame rate; `default_fps` is used when the file has none.
 * **`load_config()`** merges `config/default.yaml`, an optional override file and command line values, and checks everything before a run starts. Unknown sections or keys and out-of-range values raise `ConfigError`.
 * **`RunRecorder`** (FR-5) writes into one run folder:
-  * `raw.mp4` and `overlay.mp4` (`mp4v`) at the source frame rate (**known fault:** 30 for a real car whose stream names no rate, so its videos play too fast), and `topdown.mp4` for simulator runs;
-  * `log.csv` with `time,frame,wheel,speed`, one row per picture. A gap in picture numbers (a simulator picture passed over) is filled with repeated rows and pictures;
+  * `raw.mp4` and `overlay.mp4` (`mp4v`) at the source frame rate; for the real car `car.camera_fps` (25), and `topdown.mp4` for simulator runs;
+  * `log.csv` with `time,frame,wheel,speed`, one row per picture. A gap in picture numbers (a simulator picture passed over, or one the car's camera missed) is filled with repeated rows and pictures;
   * `meta.json` with the run summary, the full configuration and, if present, `race_telemetry` (simulator) or `lap_telemetry` (real car in the web app).
 
   A writer thread does the encoding. Its queue holds 60 pictures; only when it is full does the loop wait.
@@ -282,7 +282,7 @@ The file [config/default.yaml](../config/default.yaml) is the single place for s
 | `perception` | `lane_width_m` 0.30, `contrast_threshold` 25, `debug_overlay` false, `off_board_check` false, `adapt_tilt` true |
 | `control` | `max_speed` 70, `max_steer_rate_per_s` 220, `max_accel_rate_per_s` 120, `max_decel_rate_per_s` 250, `min_confidence` 0.30, `caution_confidence` 0.65 |
 | `sim` | `track` white, `width` 640, `height` 360, `fps` 25, `lane_width_m` 0.30, `realism` true, `camera_tilt_spread_deg` 1.5, `seed` 42, `max_duration_s` 60 |
-| `car` link | `stream_url` rtsp://172.16.11.1/live/ch00_1, `host` 172.16.11.1, `port` 23458, `send_hz` 20, `watchdog_timeout_s` 0.30, `stream_timeout_s` 1.50, `stop_burst_count` 10, `stop_burst_interval_s` 0.05, `packet_base_hex` |
+| `car` link | `stream_url` rtsp://172.16.11.1/live/ch00_1, `host` 172.16.11.1, `port` 23458, `send_hz` 20, `watchdog_timeout_s` 0.30, `stream_timeout_s` 1.50, `camera_fps` 25, `stop_burst_count` 10, `stop_burst_interval_s` 0.05, `packet_base_hex` |
 | `car` steering | `steer_invert` false, `steer_trim` -21, `steer_center` 128, `steer_half_range` 127, `steer_min_byte` 0, `steer_max_byte` 255 |
 | `car` throttle and manual | `throttle_stop` 128, `throttle_deadband` 138, `throttle_max` 180, `manual_speed_pct` 40, `manual_idle_timeout_s` 0.45 |
 

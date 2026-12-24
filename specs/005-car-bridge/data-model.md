@@ -13,6 +13,7 @@ Validated external hardware, protocol, calibration, and safety configuration und
 | `send_hz` | `float` | `20.0` | `20.0` | `0.0 < send_hz <= 100.0` |
 | `watchdog_timeout_s` | `float` | `0.30` | `0.30` | `0.0 < watchdog_timeout_s <= 5.0` |
 | `stream_timeout_s` | `float` | `1.50` | `1.50` | `0.0 < stream_timeout_s <= 10.0` |
+| `camera_fps` | `float` | `25.0` | `25.0` | `1.0 <= camera_fps <= 120.0`; picture rate of car videos |
 | `stop_burst_count` | `int` | `10` | `10` | `1 <= stop_burst_count <= 50` |
 | `stop_burst_interval_s` | `float` | `0.05` | `0.05` | `0.0 <= stop_burst_interval_s <= 0.5` |
 | `packet_base_hex` | `str` | `"ca 47 d5 00 00 00 00 00 66 80 80 80 00 00 80 99"` | `"ca 47 d5 00 00 00 00 00 66 80 80 80 00 00 80 99"` | Must parse to exactly `16` bytes |

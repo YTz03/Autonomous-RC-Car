@@ -4,14 +4,17 @@ from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
 import errno
+import random
 import socket
 import threading
 import time
+from types import SimpleNamespace
 
 import cv2
 import numpy as np
 import pytest
 
+from autonomous_rc_car.car_bridge import camera as camera_module
 from autonomous_rc_car.car_bridge.actuator import RCCarActuator
 from autonomous_rc_car.car_bridge.camera import (
     CarCameraSource,
@@ -272,7 +275,7 @@ def test_camera_source_latest_frame_and_stream_timeout() -> None:
         capture_factory=lambda _url: _FakeCapture(imgs, delay_s=0.003),
     )
     assert cam.name == "car"
-    assert cam.fps == 30.0
+    assert cam.fps == 25.0
     assert cam.size == (80, 60)
 
     time.sleep(0.05)
@@ -300,6 +303,73 @@ def test_camera_source_latest_frame_and_stream_timeout() -> None:
 
     with pytest.raises(RuntimeError, match="Failed to open"):
         CarCameraSource(CarConfig(), capture_factory=lambda _u: _ClosedCap([]))
+
+
+class _SteppedCapture:
+    """Delivers one picture each time the test asks for it."""
+
+    def __init__(self, reported_fps: float) -> None:
+        self.ready = threading.Semaphore(0)
+        self._reported_fps = reported_fps
+        self._opened = True
+
+    def isOpened(self) -> bool:
+        return self._opened
+
+    def get(self, prop: int) -> float:
+        return self._reported_fps if prop == cv2.CAP_PROP_FPS else 0.0
+
+    def read(self):
+        self.ready.acquire()
+        if not self._opened:
+            return False, None
+        return True, np.zeros((6, 8, 3), dtype=np.uint8)
+
+    def release(self) -> None:
+        self._opened = False
+        self.ready.release()
+
+
+def _uneven_arrival_times() -> list[float]:
+    """About 13 s of a 25/s stream: jitter, lost pictures, and late ones right before the next."""
+    rng = random.Random(3)
+    times = []
+    for k in range(325):
+        if k % 40 >= 40 - (1 + (k // 40) % 4):  # 1 to 4 lost: gaps of 80 to 200 ms
+            continue
+        late = 0.037 if k % 13 == 5 else rng.uniform(0.0, 0.012)
+        times.append(100.0 + k * 0.04 + late)
+    return times
+
+
+@pytest.mark.parametrize("reported_fps", [30.0, 0.0, 1000.0])
+def test_camera_source_places_pictures_by_their_arrival_time(
+    monkeypatch: pytest.MonkeyPatch, reported_fps: float
+) -> None:
+    clock = [99.0]
+    monkeypatch.setattr(camera_module, "time", SimpleNamespace(monotonic=lambda: clock[0]))
+    cap = _SteppedCapture(reported_fps)
+    cap.ready.release()  # the picture that opening the camera waits for
+    cam = CarCameraSource(CarConfig(), capture_factory=lambda _url: cap)
+    times = _uneven_arrival_times()
+    indices = []
+    try:
+        for i, arrival in enumerate(times):
+            clock[0] = arrival
+            if i:
+                cap.ready.release()
+            frame = cam.read()
+            assert frame is not None
+            indices.append(frame.frame_index)
+    finally:
+        cam.close()
+
+    assert cam.fps == 25.0
+    assert indices[0] == 0
+    assert all(b > a for a, b in zip(indices, indices[1:]))
+    for index, arrival in zip(indices, times):
+        assert abs(index / cam.fps - (arrival - times[0])) <= 0.1
+    assert abs((indices[-1] + 1) / cam.fps - (times[-1] - times[0])) <= 0.2
 
 
 def test_camera_tcp_probe_and_check_car_connection(monkeypatch: pytest.MonkeyPatch) -> None:

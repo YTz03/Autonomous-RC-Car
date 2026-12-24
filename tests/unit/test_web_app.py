@@ -244,7 +244,7 @@ def test_session_manager_startup_cleanup_and_manual_camera_join(tmp_path: Path) 
 
     cams: list[_FakeCamera] = []
 
-    def _cam_factory(_cfg: CarConfig, _fps: float) -> _FakeCamera:
+    def _cam_factory(_cfg: CarConfig) -> _FakeCamera:
         c = _FakeCamera()
         cams.append(c)
         return c
@@ -270,7 +270,7 @@ def test_session_manager_startup_cleanup_and_manual_camera_join(tmp_path: Path) 
     mgr2 = SessionManager(
         config_store=ConfigStore(default_path=cfg_file),
         runs_store=RunsStore(runs_dir=tmp_path / "runs"),
-        camera_factory=lambda _c, _f: cams2.append(_FakeCamera()) or cams2[-1],
+        camera_factory=lambda _c: cams2.append(_FakeCamera()) or cams2[-1],
         actuator_factory=lambda _c, _d: _MockSink(),
     )
     try:
@@ -306,7 +306,7 @@ def test_session_manager_old_run_ending_late_leaves_the_new_run_alone(tmp_path: 
     mgr = SessionManager(
         config_store=ConfigStore(default_path=Path("config/default.yaml")),
         runs_store=RunsStore(runs_dir=tmp_path),
-        camera_factory=lambda _car, _fps: next(cameras),
+        camera_factory=lambda _car: next(cameras),
         actuator_factory=lambda _car, _dry: sinks.append(_MockSink()) or sinks[-1],
     )
     try:
@@ -363,7 +363,7 @@ def test_session_manager_counts_the_real_cars_laps_from_its_camera(tmp_path: Pat
     mgr = SessionManager(
         config_store=ConfigStore(default_path=Path("config/default.yaml")),
         runs_store=RunsStore(runs_dir=tmp_path),
-        camera_factory=lambda _car, _fps: camera,
+        camera_factory=lambda _car: camera,
         actuator_factory=lambda _car, _dry: _MockSink(),
     )
     try:

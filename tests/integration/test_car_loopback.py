@@ -11,10 +11,12 @@ from pathlib import Path
 import cv2
 import pytest
 
+from autonomous_rc_car.car_bridge import camera as camera_module
 from autonomous_rc_car.car_bridge.actuator import RCCarActuator
 from autonomous_rc_car.car_bridge.camera import CarCameraSource
+from autonomous_rc_car.car_bridge.manual import run_terminal_manual
 from autonomous_rc_car.cli import main
-from autonomous_rc_car.core_pipeline.config import CarConfig, ControlConfig, PerceptionConfig
+from autonomous_rc_car.core_pipeline.config import CarConfig, ControlConfig, PerceptionConfig, load_config
 from autonomous_rc_car.core_pipeline.pipeline import Pipeline
 from autonomous_rc_car.core_pipeline.recorder import RunRecorder, make_unique_run_dir
 from autonomous_rc_car.driving_controller import DrivingController, real_car
@@ -134,6 +136,66 @@ def test_car_bridge_autonomous_loopback_and_dry_run(tmp_path: Path) -> None:
             rx.recvfrom(64)
     finally:
         rx.close()
+
+
+class _LiveCapture(_PacedVideoCapture):
+    """25 pictures per second with a 0.4 s pause after the first second, like a stalling stream."""
+
+    def __init__(self, path: str) -> None:
+        super().__init__(path, max_frames=55, interval_s=0.0)
+        self._due: float | None = None
+
+    def get(self, prop: int) -> float:
+        return 30.0 if prop == cv2.CAP_PROP_FPS else super().get(prop)  # what the car claims
+
+    def read(self):
+        if self._due is None:
+            self._due = time.monotonic()
+        self._due += 0.44 if self._count == 25 else 0.04
+        time.sleep(max(0.0, self._due - time.monotonic()))
+        return super().read()
+
+
+def _assert_video_lasts_as_long_as_the_drive(run_dir: Path) -> None:
+    with (run_dir / "log.csv").open("r", encoding="utf-8") as fh:
+        rows = list(csv.DictReader(fh))
+    drive_s = float(rows[-1]["time"]) - float(rows[0]["time"])
+    assert drive_s >= 1.8
+    for name in ("raw.mp4", "overlay.mp4"):
+        cap = cv2.VideoCapture(str(run_dir / name))
+        count, fps = int(cap.get(cv2.CAP_PROP_FRAME_COUNT)), float(cap.get(cv2.CAP_PROP_FPS))
+        cap.release()
+        assert count == len(rows)
+        assert abs(count / fps - drive_s) <= 0.2
+        assert fps == pytest.approx(25.0)
+
+
+def test_autonomous_recording_lasts_as_long_as_the_drive(tmp_path: Path) -> None:
+    car_cfg = CarConfig(stream_url="data/videos/4.mp4")
+    source = CarCameraSource(car_cfg, capture_factory=_LiveCapture)
+    sink = RCCarActuator(car_cfg, dry_run=True)
+    run_dir = make_unique_run_dir(tmp_path, source.name)
+    recorder = RunRecorder(run_dir=run_dir, fps=source.fps, size=source.size, config_snapshot={})
+    Pipeline(
+        source=source,
+        sink=sink,
+        perception=RoadDetector(PerceptionConfig()),
+        control=DrivingController(ControlConfig(), real_car(car_cfg)),
+        overlay=LaneOverlayRenderer(),
+        recorder=recorder,
+    ).run()
+    sink.close()
+    _assert_video_lasts_as_long_as_the_drive(run_dir)
+
+
+def test_manual_recording_lasts_as_long_as_the_drive(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(camera_module, "_default_capture_factory", _LiveCapture)
+    cfg = load_config(
+        cli_overrides={"runs_dir": str(tmp_path)}, car_overrides={"stream_url": "data/videos/4.mp4"}
+    )
+    assert run_terminal_manual(cfg, dry_run=True, max_duration_s=2.4) == 0
+    (run_dir,) = tmp_path.iterdir()
+    _assert_video_lasts_as_long_as_the_drive(run_dir)
 
 
 def test_cli_manual_stream_url_and_check() -> None:

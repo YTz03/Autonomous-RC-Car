@@ -30,7 +30,6 @@ class CarCameraSource:
     def __init__(
         self,
         cfg: CarConfig | None = None,
-        default_fps: float = 25.0,
         capture_factory: Callable[[str], Any] | None = None,
         tcp_probe: Callable[[str, float], None] | None = None,
     ) -> None: ...
@@ -47,6 +46,8 @@ class CarCameraSource:
     def read(self) -> Frame | None: ...     # Latest unseen frame, or None on close/timeout
     def close(self) -> None: ...            # Signals grabber, joins thread first, releases safely
 ```
+
+See [001-core-pipeline](../../001-core-pipeline/plan.md), FR-014: `fps` is `car.camera_fps`, not the rate the stream reports, and `frame_index` counts places in the video at that rate, so missing pictures leave gaps.
 
 For `rtsp://` URLs the default capture is `RtspCapture`; if it fails, OpenCV's FFmpeg reader is used.
 

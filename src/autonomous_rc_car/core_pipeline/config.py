@@ -23,6 +23,7 @@ ALLOWED_CAR_KEYS = frozenset(
         "send_hz",
         "watchdog_timeout_s",
         "stream_timeout_s",
+        "camera_fps",
         "stop_burst_count",
         "stop_burst_interval_s",
         "packet_base_hex",
@@ -190,6 +191,7 @@ class CarConfig:
     send_hz: float = 20.0
     watchdog_timeout_s: float = 0.30
     stream_timeout_s: float = 1.50
+    camera_fps: float = 25.0
     stop_burst_count: int = 10
     stop_burst_interval_s: float = 0.05
     packet_base_hex: str = "ca 47 d5 00 00 00 00 00 66 80 80 80 00 00 80 99"
@@ -213,6 +215,7 @@ class CarConfig:
             "send_hz": self.send_hz,
             "watchdog_timeout_s": self.watchdog_timeout_s,
             "stream_timeout_s": self.stream_timeout_s,
+            "camera_fps": self.camera_fps,
             "stop_burst_count": self.stop_burst_count,
             "stop_burst_interval_s": self.stop_burst_interval_s,
             "packet_base_hex": self.packet_base_hex,
@@ -510,6 +513,9 @@ def _parse_car_config(raw_section: Any) -> CarConfig:
         10.0,
         low_inclusive=False,
     )
+    camera_fps = _validate_float_range(
+        raw_section.get("camera_fps", 25.0), "car.camera_fps", 1.0, 120.0
+    )
     stop_burst_count = _validate_int_range(
         raw_section.get("stop_burst_count", 10), "car.stop_burst_count", 1, 50
     )
@@ -572,6 +578,7 @@ def _parse_car_config(raw_section: Any) -> CarConfig:
         send_hz=send_hz,
         watchdog_timeout_s=watchdog_timeout_s,
         stream_timeout_s=stream_timeout_s,
+        camera_fps=camera_fps,
         stop_burst_count=stop_burst_count,
         stop_burst_interval_s=stop_burst_interval_s,
         packet_base_hex=packet_base_hex,

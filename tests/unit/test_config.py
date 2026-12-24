@@ -25,6 +25,7 @@ def test_load_default_config() -> None:
     assert cfg.car.steer_trim == -21
     assert cfg.car.manual_idle_timeout_s == 0.45
     assert cfg.car.port == 23458
+    assert cfg.car.camera_fps == 25.0
 
 
 def test_override_deep_merge_and_extras_preserved(tmp_path: Path) -> None:
@@ -72,6 +73,13 @@ app:
     assert cfg.to_dict()["sim"]["fps"] == 30.0
     assert cfg.to_dict()["control"]["max_speed"] == 60.0
     assert cfg.to_dict()["perception"]["lane_width_m"] == 0.25
+
+
+def test_car_camera_fps_override_and_range(tmp_path: Path) -> None:
+    assert load_config(car_overrides={"camera_fps": 20}).car.to_dict()["camera_fps"] == 20.0
+    for bad in (0, 500):
+        with pytest.raises(ConfigError, match="camera_fps"):
+            load_config(car_overrides={"camera_fps": bad})
 
 
 def test_invalid_configs_fail_fast(tmp_path: Path) -> None:

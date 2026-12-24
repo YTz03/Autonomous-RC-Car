@@ -169,7 +169,7 @@ Priority: **M** = Must (needed to pass), **S** = Should (needed to compete well)
 |---|---|---|---|
 | FR-5.1 | Each recorded run saves the **original** video (`raw.mp4`), with nothing drawn on it. | M | Done |
 | FR-5.2 | Each recorded run saves the **overlay** video (`overlay.mp4`). | M | Done |
-| FR-5.3 | Each recorded run saves `log.csv` with columns `time,frame,wheel,speed`, **one row per video picture**, at the video frame rate. | M | Partly: right for recorded videos and the simulator. The real car's videos are saved at 30 pictures/s although fewer are processed, so they play too fast; the times in `log.csv` are right |
+| FR-5.3 | Each recorded run saves `log.csv` with columns `time,frame,wheel,speed`, **one row per video picture**, at the video frame rate. | M | Done; for the real car tested with a stand-in camera and the picture times of 29 real drives, not yet with the real camera |
 | FR-5.4 | Each run saves `meta.json` with the settings, source, date, summary and the software version (git commit). | S | Partly: the git commit is not saved |
 | FR-5.5 | Each run gets its own folder under `runs/` and never overwrites another. | S | Done |
 | FR-5.7 | Simulator runs also save `topdown.mp4`, a view from above. | S | Done |
@@ -279,7 +279,7 @@ The earlier training was removed and will be rebuilt from scratch.
 | AC-1 | **Gate 2a**: on a provided FPV video, the system shows in real time a yellow center line and Wheel/Speed values. | Live demo + `overlay.mp4` + `log.csv` | Works on `data/videos/4.mp4` |
 | AC-2 | **Gate 2b**: the same controller drives the simulated car for at least 1 lap without exit; simulator pictures resemble the real video. | Live demo + simulator run folder | Partly: `white`, `white_reverse`, `pink_reverse` with the default seed; not `pink` |
 | AC-3 | **Pass**: the real car completes 1 lap in < 60 s without leaving the lane, on its own. | Race recording (raw, overlay, CSV) + external video | Open |
-| AC-4 | All races are recorded with original video, overlay video and CSV. | `runs/` folders | Recorder built, but car videos have the wrong frame rate; no race recorded as evidence yet |
+| AC-4 | All races are recorded with original video, overlay video and CSV. | `runs/` folders | Recorder built; no race recorded as evidence yet |
 | AC-5 | A non-CS student can install and run the system from the README. | Usability test US-01 ([STD](STD.md)) | Open |
 | AC-6 | All deliverable documents exist in the repository. | `docs/` | Present; real-car results are missing in [RESULTS](RESULTS.md) |
 
@@ -296,7 +296,7 @@ The earlier training was removed and will be rebuilt from scratch.
 | Guideline 4 – no human in the loop | CON-2, FR-3.6, FR-7 | Done |
 | Guideline 5 – KISS & fun | CON-1, FR-8, NFR-8, NFR-9 | Partly: usability not tested |
 | Requirement 2 – simple smartphone web app | FR-8 | Done; phone check not recorded |
-| To-Do 9 – record original, overlay, CSV | FR-5 | Partly: wrong frame rate for the real car |
+| To-Do 9 – record original, overlay, CSV | FR-5 | Recorder done; no race recorded yet |
 | To-Do 7 – training & benchmark | FR-9, [EDD](EDD.md) | Planned |
 | To-Do 8 – testing strategy | [STD](STD.md) | Done |
 
@@ -311,5 +311,4 @@ The earlier training was removed and will be rebuilt from scratch.
 | OI-6 | Lane perception: measured turning too small, curvature 0 in some bends, a last lap can miss the count. | Team |
 | OI-7 | The replay target of the simulator (NFR-13) is not met, and needs a new real drive to prove it. | Team |
 | OI-8 | Rebuild training and benchmarking from scratch (FR-9). | Team |
-| OI-9 | Save the real car's videos at their real frame rate (FR-5.3). | Team |
 | OI-11 | Find out what the race track looks like: line color, road width, corners (CON-5, A-1). | Team → TA |

@@ -57,7 +57,7 @@ def test_the_app_builds_the_same_detection_and_control_for_the_simulator_and_the
     manager = session_module.SessionManager(
         config_store=ConfigStore(default_path=CONFIG),
         runs_store=RunsStore(runs_dir=tmp_path),
-        camera_factory=lambda _car, _fps: _StillCamera(),
+        camera_factory=lambda _car: _StillCamera(),
     )
     for source in ("sim", "car"):
         manager.start_autonomous({"source": source, "record": False, "dry_run": True})

@@ -116,7 +116,6 @@ class CarCameraSource:
     def __init__(
         self,
         cfg: CarConfig | None = None,
-        default_fps: float = 25.0,
         capture_factory: Callable[[str], Any] | None = None,
         tcp_probe: Callable[[str, float], None] | None = None,
     ) -> None:
@@ -139,8 +138,8 @@ class CarCameraSource:
             )
             raise RuntimeError(f"Failed to open car camera stream: {self.cfg.stream_url}{hint}")
 
-        raw_fps = float(self._cap.get(cv2.CAP_PROP_FPS) or 0.0)
-        self._fps = raw_fps if (math.isfinite(raw_fps) and 1.0 <= raw_fps <= 120.0) else float(default_fps)
+        # the rate the stream reports is not the rate its pictures arrive at
+        self._fps = float(self.cfg.camera_fps)
         self._start_t = time.monotonic()
 
         self._cond = threading.Condition()
@@ -150,7 +149,8 @@ class CarCameraSource:
         self._closed = False
         self._cap_released = False
         self._frames_dropped = 0
-        self._frame_index = 0
+        self._first_read_t: float | None = None
+        self._last_index = -1
         self._size: tuple[int, int] = (0, 0)
 
         self._thread = threading.Thread(
@@ -251,9 +251,13 @@ class CarCameraSource:
                 return None
             img = self._latest_img
             self._has_new = False
-            idx = self._frame_index
-            self._frame_index += 1
-            ts = max(0.0, time.monotonic() - self._start_t)
+            now = time.monotonic()
+            if self._first_read_t is None:
+                self._first_read_t = now
+            # the picture's place in the video, so that missing pictures leave a gap
+            due = math.ceil((now - self._first_read_t) * self._fps) - 1
+            idx = self._last_index = max(self._last_index + 1, due)
+            ts = max(0.0, now - self._start_t)
             return Frame(image=img, frame_index=idx, timestamp_s=ts)
 
     def close(self) -> None:

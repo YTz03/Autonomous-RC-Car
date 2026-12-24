@@ -92,7 +92,7 @@ Baselines and ablations: not implemented yet.
 |---|---|---|---|---|---|---|---|
 | — | — | — | — | — | — | not raced yet | — |
 
-**Known fault in the recordings of the real car:** `raw.mp4` and `overlay.mp4` play too fast. They are saved at 30 pictures/s, but only about 21 to 25 are processed. In 29 recordings of 2026-12-23 (each with more than 250 pictures) the drive lasted 1.2 to 1.4 times as long as its video. The times in `log.csv` are right. The assignment asks for the original frame rate, so this must be fixed before the races.
+**Recordings of the real car up to 2026-12-24 play too fast:** they were saved at 30 pictures/s, but only about 21 to 25 were processed. In 29 recordings of 2026-12-23 (each with more than 250 pictures) the drive lasted 1.2 to 1.4 times as long as its video. The times in `log.csv` are right. This is fixed for new recordings: with the picture times of the same 29 drives, no picture is left out and the video length is at most 0.11 s off. Not yet tried with the real camera.
 
 **Emergency stop:** a fault found on 2026-12-24 is fixed: one or two old driving commands could follow the stop (14 of 20 tries with a stand-in for the car). Now none follow (50 stops in the automated test). Not yet tried on the real car.
 
@@ -113,6 +113,6 @@ These are interim: they come from simulation and one recorded video.
 * **Important parameters:** how tight the car can turn and how right the steering trim is. A speed result on the real car is missing.
 
 ## 9. Lessons Learned & Future Work
-* Next: try E-STOP on the real car; save the real car's videos at their real frame rate; keep the road in tight U-turns; drive today's controller on the real car; compare a new real drive with the simulator.
+* Next: try E-STOP on the real car; keep the road in tight U-turns; drive today's controller on the real car; compare a new real drive with the simulator.
 * Rebuild the training from scratch ([EDD §6](EDD.md#6-training-mechanism)).
 * Measure the camera delay, visual similarity and a second car.

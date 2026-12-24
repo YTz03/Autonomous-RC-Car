@@ -23,3 +23,7 @@
 
 - [x] User scenarios cover the main flows
 - [x] Tested by unit and integration tests
+
+## Notes
+
+- Change of 2026-12-24 (FR-014, SC-006, car videos at real speed): checked against the content and completeness items above; no open markers. Built and tested without the real camera.

@@ -40,7 +40,7 @@ Paths are under `src/autonomous_rc_car/` unless stated otherwise.
 
 - [X] T014 `steer_half_range: 127` in `config/default.yaml`
 - [ ] T015 Drive the real car with the full steering range and check steering, `steer_trim` and manual feel
-- [ ] T016 Save the real car's videos at the rate at which pictures are really processed (now 30 per second when the camera names no rate, so they play 1.2 to 1.4 times too fast; `log.csv` is right)
+- [X] T016 Save the real car's videos at real speed: done through tasks T011 to T020 of [001-core-pipeline](../001-core-pipeline/tasks.md)
 
 ## Phase 7: A stop is final (US2, US3; change of 2026-12-24)
 

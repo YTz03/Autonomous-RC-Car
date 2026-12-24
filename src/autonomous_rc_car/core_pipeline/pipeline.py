@@ -70,7 +70,6 @@ class Pipeline:
     def run(self, stop_event: threading.Event | None = None) -> RunSummary:
         """Run the pipeline until EOF, duration limit, stop_event, or error."""
         frames = 0
-        last_frame: Frame | None = None  # last one recorded
         last_timestamp_s = 0.0
         stopped_reason = "eof"
         wall_start = time.monotonic()
@@ -100,13 +99,7 @@ class Pipeline:
                 vis = self.overlay.render(frame, perception_res, cmd)
 
                 if self.recorder is not None:
-                    if last_frame is not None:  # repeats for passed pictures keep the videos at real speed
-                        for index in range(last_frame.frame_index + 1, frame.frame_index):
-                            share = (index - last_frame.frame_index) / (frame.frame_index - last_frame.frame_index)
-                            passed_s = last_frame.timestamp_s + share * (frame.timestamp_s - last_frame.timestamp_s)
-                            self.recorder.record_skipped_frame(Frame(last_frame.image, index, round(passed_s, 6)))
                     self.recorder.write_frame(frame, vis, cmd)
-                    last_frame = frame
 
                 if self.frame_callback is not None:
                     try:

@@ -76,12 +76,12 @@ RC car, charged battery, the board, laptop, phone, camera on a tripod, tape meas
 
 ## 4. Test Cases
 
-164 tests are collected: 145 unit and 19 integration. A test with several parameter values counts once per value.
+170 tests are collected: 149 unit and 21 integration. A test with several parameter values counts once per value.
 
 ### 4.1 Unit tests (`tests/unit/`)
 | File | Tests | What it checks |
 |---|---|---|
-| `test_config.py` | 25 | default settings, override files, rejection of unknown keys and bad values |
+| `test_config.py` | 26 | default settings, override files, rejection of unknown keys and bad values |
 | `test_contracts.py` | 2 | commands limited to 0–100, non-numbers become a safe stop, neutral default stages |
 | `test_recorder.py` | 2 | unique run folders; videos, CSV rows (also for skipped pictures) and `meta.json` |
 | `test_overlay.py` | 1 | yellow center line, red edge lines, Wheel/Speed box, debug text, input not changed |
@@ -95,7 +95,7 @@ RC car, charged battery, the board, laptop, phone, camera on a tripod, tape meas
 | `test_room_track.py` | 21 | detector finds the road at the start of all four tracks; seed and tilt; no trim in the simulator; lap and exit rules; late pictures |
 | `test_replay.py` | 1 | simulated car against a measured real drive |
 | `test_sim_checks.py` | 2 | simulator works without recordings; simulator and car get the same perception and controller settings |
-| `test_car_bridge.py` | 7 | packet bytes and checksum, heartbeat, watchdog, stop burst, no driving command after a stop (50 stops at different moments), dry run, camera newest picture and timeout, connection check, manual driving |
+| `test_car_bridge.py` | 10 | packet bytes and checksum, heartbeat, watchdog, stop burst, no driving command after a stop (50 stops at different moments), dry run, camera newest picture and timeout, car videos keep real time with uneven and missing pictures, connection check, manual driving |
 | `test_rtsp.py` | 8 | the low-delay camera receiver against a stand-in camera (H264 and H265); stream measurement |
 | `test_web_app.py` | 8 | video stream, settings save and reset, run list and unsafe paths, mode lock, E-STOP, also when an old run ends late, manual auto-stop, lap count |
 
@@ -107,7 +107,7 @@ RC car, charged battery, the board, laptop, phone, camera on a tripod, tape meas
 | `test_cli.py` | 2 | time limit from an override file, `--no-record`, missing video or bad values leave no run folder |
 | `test_gate2b_sim.py` | 1 | two equal simulator runs give the same `log.csv`; unknown track rejected |
 | `test_full_lap.py` | 4 | the real car's detector and controller drive a whole simulated lap on each track (45 s limit, at most 1 exit) |
-| `test_car_loopback.py` | 2 | camera to UDP packets and recording on this computer; dry run sends nothing; `--manual`, `--stream-url`, `--check` |
+| `test_car_loopback.py` | 4 | camera to UDP packets and recording on this computer; car recordings as long as the drive, autonomous and manual; dry run sends nothing; `--manual`, `--stream-url`, `--check` |
 | `test_web_api.py` | 3 | web pages and API: start, streams, mode lock, E-STOP, manual input, settings, run downloads |
 
 ### 4.3 Expected failures
@@ -125,7 +125,7 @@ Tests in `test_rtsp.py` that need to encode video are skipped if ffmpeg cannot d
 |---|---|
 | Driving the real car | camera, steering range, throttle, stop on the floor |
 | Lap counting on a real lap | only made-up pictures are used |
-| Frame rate of the real car's videos | wrong today, see SRS FR-5.3 |
+| Video speed with the real camera | tested with a stand-in camera; a filmed stopwatch is still to do |
 | Phone use | the page is tested through the API, not in a phone browser |
 | Page behaviour in a browser (touch pads, keys, focus loss) | only the server side is tested |
 | Speed per picture (NFR-1) | measured by hand, see SRS |
@@ -239,7 +239,7 @@ Each fix adds a regression test.
 | Field | Value |
 |---|---|
 | Date of last full run | 2026-12-24 |
-| Result | 162 passed, 2 expected failures, 0 failed |
+| Result | 168 passed, 2 expected failures, 0 failed |
 | Coverage | not measured |
 | Field results (FT-01 to FT-08) | not done yet |
-| Known open problems | pink lap, replay target (§4.3), frame rate of car videos (§4.4); see [SRS](SRS.md) §8 |
+| Known open problems | pink lap, replay target (§4.3); see [SRS](SRS.md) §8 |

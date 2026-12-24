@@ -3,7 +3,7 @@
 **Feature Branch**: `005-car-bridge`
 **Created**: 2026-12-14
 **Updated**: 2026-12-24
-**Status**: Implemented. Still open: E-STOP (FR-016) and the full steering range on the real car. The recorded videos of the real car still play too fast (task T016).
+**Status**: Implemented. Still open: E-STOP (FR-016) and the full steering range on the real car. The speed of recorded car videos is specified in [001-core-pipeline](../001-core-pipeline/spec.md) (FR-014).
 **Input**: User description: "005-car-bridge: Connect the physical Wi-Fi FPV RC car to the existing autonomous pipeline via live RTSP video and 16-byte UDP control protocol (naomital/my-car-control), with immediate emergency stop, watchdog/stream-loss fail-safes, dry-run mode, external calibration, and interactive manual driving mode from Mac (reusable by the future web app)."
 
 Related: [001-core-pipeline](../001-core-pipeline/spec.md), [002-lane-perception](../002-lane-perception/spec.md), [003-driving-controller](../003-driving-controller/spec.md), [004-fpv-simulator](../004-fpv-simulator/spec.md), [006-web-app](../006-web-app/spec.md)

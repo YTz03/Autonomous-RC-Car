@@ -40,6 +40,7 @@ car:
   send_hz: 20.0
   watchdog_timeout_s: 0.30
   stream_timeout_s: 1.50
+  camera_fps: 25.0  # picture rate of the car's camera, used for its videos
   stop_burst_count: 10
   stop_burst_interval_s: 0.05
   packet_base_hex: "ca 47 d5 00 00 00 00 00 66 80 80 80 00 00 80 99"

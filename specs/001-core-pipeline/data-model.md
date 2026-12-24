@@ -6,7 +6,7 @@ Code: `src/autonomous_rc_car/core_pipeline/`.
 
 ## 1. Picture and command (`contracts.py`, frozen)
 
-**`Frame`**: `image` (BGR array), `frame_index` (from 0), `timestamp_s` (seconds since the run began).
+**`Frame`**: `image` (BGR array), `frame_index` (from 0; the place in the video, with gaps where pictures are missing), `timestamp_s` (seconds since the run began).
 
 **`LanePerceptionResult`**
 

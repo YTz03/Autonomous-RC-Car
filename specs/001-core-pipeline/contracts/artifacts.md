@@ -8,7 +8,7 @@
 
 | File | Contract |
 |---|---|
-| `raw.mp4` | `mp4v`, source pictures with nothing drawn, source size and rate |
+| `raw.mp4` | `mp4v`, source pictures with nothing drawn, source size and rate; for the real car `car.camera_fps` |
 | `overlay.mp4` | `mp4v`, drawn pictures, same size and rate |
 | `topdown.mp4` | simulator only: view from above, 640x480 |
 | `log.csv` | header `time,frame,wheel,speed`; `time` with 3 decimals, `wheel` and `speed` with 1; one row per video picture |
