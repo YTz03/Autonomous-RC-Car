@@ -15,6 +15,8 @@ docker compose exec app pytest tests/unit/test_car_bridge.py tests/unit/test_rts
 ```
 Expected: all pass. The tests that encode a test stream are skipped if `ffmpeg` cannot do it.
 
+These tests also prove that no driving command follows a stop (SC-009).
+
 ## 2. Physical Car Bring-Up (Mac Connected to RC Car Wi-Fi `172.16.11.1`)
 *(The car's USB port is charging-only. `config/default.yaml` has `steer_trim: -21` for the car now in use; a new car needs its own value. The full steering range, `steer_half_range: 127`, is not yet driven on the real car: start with the wheels off the ground.)*
 
@@ -39,10 +41,12 @@ Expected: connects directly to `rtsp://172.16.11.1/live/ch00_1`, detects the roa
 ```bash
 ./drive.sh --manual --no-camera
 ```
-Controls: `W` forward, `S` reverse, `A`/`D` steer (simultaneous with `W`/`S`), `C` center, `+/-` speed cap, `[`/`]` live trim left/right, `Space` instant E-STOP, `Q` quit (prints updated `steer_trim` for `config/default.yaml`).
+Controls: `W` forward, `S` reverse, `A`/`D` steer (simultaneous with `W`/`S`), `C` center, `+/-` speed cap, `[`/`]` live trim left/right, `Space` instant E-STOP that ends manual mode, `Q` quit (prints updated `steer_trim` for `config/default.yaml`).
 1. Check `A` turns left and `D` turns right (adjust `steer_invert` in `config/default.yaml` if reversed).
 2. With `Speed = 0%`, use `[` / `]` until front wheels point dead straight (`-21` on the car now in use).
 3. Put car on a flat floor and hold `W` for ~2 m to confirm straight tracking, then verify symmetric `A`/`D` turns.
+
+4. Still with the wheels off the ground, hold `W` and press `Space`: the wheels stop, manual mode ends, and they stay stopped.
 
 ### Step C — Manual Driving with Live Video Recording
 ```bash

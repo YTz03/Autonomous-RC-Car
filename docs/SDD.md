@@ -345,7 +345,7 @@ Errors: 409 wrong mode, 400 bad value, 502 car or camera failure on start, 404 m
 | Non-finite command value | `clamp_command` turns it into a stop |
 | No new command for `watchdog_timeout_s` while driving (FR-7.3) | Actuator sends a stop burst and stays stopped |
 | Stop, end of run, or error in the loop | `sink.stop()`: for the car, `stop_burst_count` neutral packets |
-| E-STOP (FR-7.2) | Stop burst at once, the session ends, mode `ESTOP`; a new start is allowed. **Known fault:** the picture being processed can still send one driving command after the burst (about 0.5 s later), directly followed by another stop burst |
+| E-STOP (FR-7.2) | Stop burst at once, the session ends, mode `ESTOP`; no driving command follows, because the sender of a stopped run ignores them. Driving again means a new start |
 | Camera gives no picture for `stream_timeout_s` | `read()` returns `None`, the run ends and the car is stopped. No automatic reconnect |
 | Camera cannot be opened | Run does not start; manual mode continues without a picture |
 | UDP send fails | The error is ignored; the heartbeat sends again |

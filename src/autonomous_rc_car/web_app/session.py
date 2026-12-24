@@ -373,17 +373,19 @@ class SessionManager:
                     finally:
                         source.close()
                     with self._lock:
-                        if self._mode != "ESTOP":
-                            self._mode = "IDLE"
-                        self._camera_active = False
-                        self._active_sink = None
-                        self._stop_event = None
-                        self._elapsed_s = max(0.0, time.monotonic() - self._start_wall)
-                        self._wheel = 50.0
-                        self._speed = 0.0
-                        self._command_state = "ESTOP" if self._mode == "ESTOP" else "IDLE"
-                        if err_msg:
-                            self._error = err_msg
+                        # a run that ends late must not touch a newer run
+                        if self._active_sink is sink:
+                            if self._mode != "ESTOP":
+                                self._mode = "IDLE"
+                            self._camera_active = False
+                            self._active_sink = None
+                            self._stop_event = None
+                            self._elapsed_s = max(0.0, time.monotonic() - self._start_wall)
+                            self._wheel = 50.0
+                            self._speed = 0.0
+                            self._command_state = "ESTOP" if self._mode == "ESTOP" else "IDLE"
+                            if err_msg:
+                                self._error = err_msg
                     self._emit_snapshot(force=True)
 
             self._worker = threading.Thread(target=_worker, name="web-autonomous", daemon=True)
@@ -605,17 +607,19 @@ class SessionManager:
             cam_thread.join(timeout=1.0)
 
         with self._lock:
-            self._mode = "IDLE"
-            self._source = None
-            self._camera_active = False
-            self._manual_session = None
-            self._active_sink = None
-            self._stop_event = None
-            self._worker = None
-            self._camera_thread = None
-            self._wheel = 50.0
-            self._speed = 0.0
-            self._command_state = "IDLE"
+            # a new run may have started while this one was being joined
+            if self._worker is None or self._worker is worker:
+                self._mode = "IDLE"
+                self._source = None
+                self._camera_active = False
+                self._manual_session = None
+                self._active_sink = None
+                self._stop_event = None
+                self._worker = None
+                self._camera_thread = None
+                self._wheel = 50.0
+                self._speed = 0.0
+                self._command_state = "IDLE"
         self._emit_snapshot(force=True)
         return self.snapshot()
 
@@ -652,13 +656,14 @@ class SessionManager:
             cam_thread.join(timeout=1.0)
 
         with self._lock:
-            self._source = None
-            self._camera_active = False
-            self._manual_session = None
-            self._active_sink = None
-            self._stop_event = None
-            self._worker = None
-            self._camera_thread = None
+            if self._worker is None or self._worker is worker:
+                self._source = None
+                self._camera_active = False
+                self._manual_session = None
+                self._active_sink = None
+                self._stop_event = None
+                self._worker = None
+                self._camera_thread = None
         self._emit_snapshot(force=True)
         return self.snapshot()
 

@@ -34,3 +34,4 @@
 
 - Hardware wire-protocol facts from `naomital/my-car-control` (`rtsp://172.16.11.1/live/ch00_1`, UDP `172.16.11.1:23458`, 16-byte XOR-checksum packet) are captured strictly as external hardware interface requirements.
 - Offline tests cover the success criteria. A drive with the full steering range on the real car is still open (see [tasks.md](../tasks.md)).
+- Change of 2026-12-24 (FR-016, SC-009, a stop is final): checked against every item above; no open markers. Built and tested without the real car.

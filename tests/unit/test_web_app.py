@@ -287,6 +287,49 @@ def test_session_manager_startup_cleanup_and_manual_camera_join(tmp_path: Path) 
         mgr2.close()
 
 
+class _FrozenCamera(_FakeCamera):
+    """A camera whose stream hangs until released."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.release = threading.Event()
+
+    def read(self) -> Frame | None:
+        self.release.wait(10.0)
+        return None
+
+
+def test_session_manager_old_run_ending_late_leaves_the_new_run_alone(tmp_path: Path) -> None:
+    frozen = _FrozenCamera()
+    cameras = iter([frozen, _FakeCamera()])
+    sinks: list[_MockSink] = []
+    mgr = SessionManager(
+        config_store=ConfigStore(default_path=Path("config/default.yaml")),
+        runs_store=RunsStore(runs_dir=tmp_path),
+        camera_factory=lambda _car, _fps: next(cameras),
+        actuator_factory=lambda _car, _dry: sinks.append(_MockSink()) or sinks[-1],
+    )
+    try:
+        mgr.start_autonomous({"source": "car", "record": False})
+        old_worker = mgr._worker
+        mgr.estop()  # gives up waiting for the frozen run
+        mgr.start_autonomous({"source": "car", "record": False})
+        new_worker = mgr._worker
+
+        frozen.release.set()
+        old_worker.join(timeout=3.0)
+        assert not old_worker.is_alive()
+        assert mgr.snapshot()["mode"] == "AUTONOMOUS"
+
+        assert sinks[1].stopped == 0
+        assert mgr.estop()["mode"] == "ESTOP"
+        assert sinks[1].stopped >= 1
+        assert not new_worker.is_alive()
+    finally:
+        frozen.release.set()
+        mgr.close()
+
+
 class _LapCamera:
     """A car camera on one lap: the start view, a long way elsewhere, then the start view again."""
 

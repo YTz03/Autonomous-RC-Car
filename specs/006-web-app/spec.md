@@ -3,7 +3,7 @@
 **Feature Branch**: `006-web-app`
 **Created**: 2026-12-20
 **Updated**: 2026-12-24
-**Status**: Implemented. Open: check on a real phone together with the real car is not recorded here; E-STOP time is only tested to 0.35 s.
+**Status**: Implemented. Open: check on a real phone together with the real car is not recorded here; E-STOP time is only tested to 0.35 s; that a stop is final (005, FR-016) is tested without the real car.
 **Input**: User description: "006-web-app: Smartphone and desktop browser control interface for the autonomous RC car — live video overlay feed, telemetry dashboard, source selector (video, sim, car), pre-run parameter tuning, one-tap Start/Stop, always-visible Big Red E-STOP, smooth press-and-release manual driving + live steering trim, and recorded runs browser/downloader."
 
 ## Clarifications
@@ -32,7 +32,7 @@ As a student, I want to pick a source, tap **Start Autonomous**, watch the car d
 
 1. **Given** the app is open, **When** the operator picks the simulator (with a track), a recording, or the real car (with dry run and connection check) and taps Start, **Then** it runs on its own and shows the picture with the detected road and `Wheel`/`Speed`, plus FPS, confidence, timer, laps and exits.
 2. **Given** a simulator run, **When** it goes on, **Then** a map from above with the car and its path is shown beside the camera view, and stays after the run.
-3. **Given** any run, **When** E-STOP is tapped, **Then** driving stops at once and the car gets the stop commands.
+3. **Given** any run, **When** E-STOP or Stop is tapped, **Then** driving stops at once, the car gets the stop commands, and no driving command follows until the operator starts again.
 4. **Given** any view, **When** it is on screen, **Then** a banner says simulator and track, replay of a recording, real car, or real car dry run.
 5. **Given** a run with the real car, **When** it passes the start again, **Then** the lap number goes up, counted from the camera picture.
 
@@ -109,7 +109,7 @@ As a student on race day, I want one command and then a phone or laptop on the s
 - **FR-004**: For the simulator the app MUST also show the live map from above.
 - **FR-005**: The app MUST always say which source is on screen.
 - **FR-006**: For the real car in autonomous mode the app MUST count laps from the camera picture and save the count with the run.
-- **FR-007**: A big red **E-STOP** MUST be visible at all times and stop any run at once.
+- **FR-007**: A big red **E-STOP** MUST be visible at all times and stop any run at once. After E-STOP or Stop, no driving command of that run may reach the car, and the operator MUST start autonomous or manual driving again to go on (see [005-car-bridge](../005-car-bridge/spec.md), FR-016).
 - **FR-008**: Manual mode MUST support press-and-release keys (`W`, `A`, `S`, `D`, `Space` for E-STOP) and two thumb pads, driving and steering together, reverse, stop on release, and automatic stop when input stops coming.
 - **FR-009**: Manual mode MUST offer a live speed cap and steering trim.
 - **FR-010**: Only one run may be active; modes MUST NOT be switched during a run.

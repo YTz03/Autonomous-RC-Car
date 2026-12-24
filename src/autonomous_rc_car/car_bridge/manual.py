@@ -81,7 +81,12 @@ class ManualDriveSession:
     def set_command(
         self, wheel: float, speed: float, *, reverse: bool = False
     ) -> DrivingCommand:
-        """Directly set manual Wheel % and Speed % (bounded by speed_cap_pct) and transmit."""
+        """Directly set manual Wheel % and Speed % (bounded by speed_cap_pct) and transmit.
+
+        Ignored after estop().
+        """
+        if self._state == "ESTOP":
+            return NEUTRAL_STOP
         now = self._clock()
         safe = clamp_command(
             DrivingCommand(
@@ -108,7 +113,7 @@ class ManualDriveSession:
         return cmd
 
     def estop(self) -> DrivingCommand:
-        """Immediately halt car via actuator.stop() and reset manual state."""
+        """Immediately halt car via actuator.stop() and end driving for this session."""
         self._wheel = 50.0
         self._speed = 0.0
         self._reverse = False
@@ -120,17 +125,19 @@ class ManualDriveSession:
         return NEUTRAL_STOP
 
     def handle_key(self, key: str) -> tuple[bool, DrivingCommand]:
-        """Process a single key command ('w','s','a','d','c','+','-','[',']',' ','q')."""
+        """Process a single key command ('w','s','a','d','c','+','-','[',']',' ','q').
+
+        Returns (should_quit, command). Space (E-STOP) and Q both quit.
+        """
         if not key:
             return False, self.tick()
         ch = key.lower()
         now = self._clock()
 
-        if ch in {"q", "\x03"}:
-            cmd = self.estop()
-            return True, cmd
-        if ch == " ":
-            return False, self.estop()
+        if ch in {"q", "\x03", " "}:
+            return True, self.estop()
+        if self._state == "ESTOP":
+            return False, NEUTRAL_STOP
         if ch in {"+", "="}:
             self._speed_cap_pct = min(100.0, self._speed_cap_pct + 5.0)
             if self._speed > 0.0:
@@ -258,7 +265,7 @@ def run_terminal_manual(
 
     print(
         f"Manual mode started (dry_run={dry_run}, camera={'on' if camera else 'off'}, "
-        f"cap={session.speed_cap_pct:.0f}%). Controls: W=fwd, S=rev, A/D=steer, C=center, +/-=cap, [/]=trim L/R, Space=E-STOP, Q=quit."
+        f"cap={session.speed_cap_pct:.0f}%). Controls: W=fwd, S=rev, A/D=steer, C=center, +/-=cap, [/]=trim L/R, Space=E-STOP and quit, Q=quit."
     )
 
     start_t = time.monotonic()
@@ -313,7 +320,7 @@ def run_terminal_manual(
         if old_term_attrs is not None:
             import termios
 
-            termios.tcsetattr(sys.stdin.fileno(), termios.TCSADRAIN, old_term_attrs)
+            termios.tcsetattr(sys.stdin.fileno(), termios.TCSAFLUSH, old_term_attrs)
         session.close()
         if session.steer_trim != cfg.car.steer_trim:
             print(

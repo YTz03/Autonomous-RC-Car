@@ -8,6 +8,27 @@
 
 The `car_bridge/` subpackage connects the pipeline to the Wi-Fi FPV car (`naomital/my-car-control`): video from `rtsp://172.16.11.1/live/ch00_1` and 16-byte XOR-checksummed UDP commands to `172.16.11.1:23458`, directly from Docker with no host scripts. It has a low-delay RTSP receiver with an OpenCV fallback, a latest-frame camera source, a sender with arming, heartbeat, watchdog, stop burst and dry-run, a manual mode shared with the web app, the `--check` and `--check-streams` commands and the `./drive.sh` launcher.
 
+## Change of 2026-12-24: a stop is final
+
+**Goal**: FR-016 and SC-009. After E-STOP, Stop or any other end of a run, the car gets only stop commands until driving is started again.
+
+**Cause before**: `stop()` sent its stop commands for about 0.45 s while holding a lock. A driving command from the picture still being worked on waited for that lock and was sent right after. In the trial this happened in 14 of 20 stops.
+
+**Design**
+
+| File | Change |
+|---|---|
+| `car_bridge/actuator.py` | `stop()` marks the sender as finished before it waits for the lock. `send()` checks the mark while holding the lock and drops the command. Nothing clears the mark: every start already creates a new sender. |
+| `car_bridge/manual.py` | `Space` returns "quit" like `Q`, so terminal manual mode ends. After `estop()` the session ignores keys and commands. Keys still waiting in the terminal are thrown away on exit. |
+| `core_pipeline/contracts.py` | The description of `CommandSink.stop()` says that it is final for the car. |
+| `web_app/session.py` | A run that ends late, for example with a frozen camera, only clears its own record, never that of a newer run. Before, E-STOP could miss the newer run. |
+
+E-STOP and Stop in the web app already ended the session, and both go through `RCCarActuator.stop()`. The watchdog does not call `stop()`, so a run can still go on after a short delay.
+
+**Tests**: 50 stops at different moments with a stand-in receiver for the car (0 driving commands after the first stop, first stop under 0.2 s); a new sender can drive again; the watchdog still recovers; `Space` quits and nothing drives after it; an old run that ends late leaves the new one alone.
+
+**Risk**: code that calls `stop()` and then wants to drive on with the same sender would no longer work. No such code exists in `src/`.
+
 ## Technical Context
 
 **Language/Version**: Python 3.11+ inside Docker (managed via `uv` + `pyproject.toml` + `uv.lock` in `/opt/venv`); a short `bash` wrapper for `./drive.sh` (zero host Python)
@@ -25,7 +46,7 @@ The `car_bridge/` subpackage connects the pipeline to the Wi-Fi FPV car (`naomit
 - **I. Container-Only:** PASS. All Python runs in Docker; the host only needs `drive.sh`.
 - **II. Source-Agnostic Core:** PASS. The camera and sender implement the pipeline contracts; perception and controller are the same as for the simulator.
 - **III. Real-Time & Contracts:** PASS. `Wheel = 50%` is straight, autonomous speed is forward only, recordings stay 1:1.
-- **IV. Safety & Fail-Safe:** PASS. Arming, watchdog, stream-loss stop, stop burst, dry-run silence.
+- **IV. Safety & Fail-Safe:** PASS. Arming, watchdog, stream-loss stop, final stop with stop burst, dry-run silence.
 - **V. KISS:** PASS. Settings in one `car:` section; the own RTSP receiver is justified below.
 - **VII. Verification:** Offline tests pass. The full steering range is not yet proven on the real car.
 

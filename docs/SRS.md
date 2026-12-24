@@ -193,7 +193,7 @@ Recording can be switched off (`run.record`, `--no-record`).
 | ID | Requirement | Pri | Status |
 |---|---|---|---|
 | FR-7.1 | Send Wheel/Speed commands to the car at 20 Hz or more. | M | Done |
-| FR-7.2 | Provide an emergency stop that sets Speed = 0 within one control cycle. | M | Partly: the stop is sent at once, but in an autonomous run one or two old driving commands can follow about 0.5 s later, directly followed by a stop again (OI-10); the automated test only checks under 0.35 s |
+| FR-7.2 | Provide an emergency stop that sets Speed = 0 within one control cycle. | M | Done without the real car: the stop is sent at once (under 0.2 s in a test with a stand-in for the car) and ends the run; no driving command follows until driving is started again. Not yet tried on the real car (FT-01) |
 | FR-7.3 | Stop the car if no new command arrives within `car.watchdog_timeout_s` (0.3 s) or the video stream is silent for `car.stream_timeout_s` (1.5 s). | M | Done |
 | FR-7.4 | The mapping from Wheel/Speed % to the car's bytes (trim, dead-band, limits) is configurable. | M | Done |
 | FR-7.5 | Manual driving from the terminal and the web app, stopping when the keys are released or input stops. | S | Done |
@@ -248,7 +248,7 @@ The earlier training was removed and will be rebuilt from scratch.
 * **Web page** (FR-8), port 8000: a video view (with the map for the simulator), telemetry, E-STOP, and four tabs: Autonomous, Manual, Tuning, Runs.
     * Manual mode keys: `W` forward, `S` reverse, `A`/`D` steer, `Space` E-STOP; on phones, touch pads.
 * **Command line**: `python -m autonomous_rc_car` with `--source video|sim|car`, `--video`, `--track`, `--seed`, `--no-realism`, `--no-prompt`, `--config`, `--max-duration`, `--realtime`, `--no-record`, `--runs-dir`, `--debug-overlay`, `--web`, `--host`, `--port`, and for the car `--dry-run`, `--manual`, `--no-camera`, `--stream-url`, `--check`, `--check-streams`. `./drive.sh` runs it inside the container.
-* **Terminal manual mode** (`--manual`): `W`, `S`, `A`, `D`, `C` center, `+`/`-` speed cap, `[`/`]` trim, `Space` E-STOP, `Q` quit.
+* **Terminal manual mode** (`--manual`): `W`, `S`, `A`, `D`, `C` center, `+`/`-` speed cap, `[`/`]` trim, `Space` E-STOP (also ends manual mode), `Q` quit.
 
 ### 5.2 Hardware interfaces
 * Camera: RTSP over the car's Wi-Fi, `rtsp://172.16.11.1/live/ch00_1` (TCP port 554).
@@ -312,5 +312,4 @@ The earlier training was removed and will be rebuilt from scratch.
 | OI-7 | The replay target of the simulator (NFR-13) is not met, and needs a new real drive to prove it. | Team |
 | OI-8 | Rebuild training and benchmarking from scratch (FR-9). | Team |
 | OI-9 | Save the real car's videos at their real frame rate (FR-5.3). | Team |
-| OI-10 | After E-STOP or Stop in an autonomous run, the picture still being processed can send a driving command once more (FR-7.2). Fix before the next drive. | Team |
 | OI-11 | Find out what the race track looks like: line color, road width, corners (CON-5, A-1). | Team → TA |

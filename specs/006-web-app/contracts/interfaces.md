@@ -51,6 +51,8 @@ update_config(updates) / save_config() / reset_config()
 stop() / estop() / close()
 ```
 
+`stop()` and `estop()` are final for the running session: no driving command follows until `start_autonomous` or `start_manual` ([005-car-bridge](../../005-car-bridge/spec.md) FR-016).
+
 ## 6. Server
 
 ```python

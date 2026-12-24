@@ -76,7 +76,7 @@ RC car, charged battery, the board, laptop, phone, camera on a tripod, tape meas
 
 ## 4. Test Cases
 
-162 tests are collected: 143 unit and 19 integration. A test with several parameter values counts once per value.
+164 tests are collected: 145 unit and 19 integration. A test with several parameter values counts once per value.
 
 ### 4.1 Unit tests (`tests/unit/`)
 | File | Tests | What it checks |
@@ -95,9 +95,9 @@ RC car, charged battery, the board, laptop, phone, camera on a tripod, tape meas
 | `test_room_track.py` | 21 | detector finds the road at the start of all four tracks; seed and tilt; no trim in the simulator; lap and exit rules; late pictures |
 | `test_replay.py` | 1 | simulated car against a measured real drive |
 | `test_sim_checks.py` | 2 | simulator works without recordings; simulator and car get the same perception and controller settings |
-| `test_car_bridge.py` | 6 | packet bytes and checksum, heartbeat, watchdog, stop burst, dry run, camera newest picture and timeout, connection check, manual driving |
+| `test_car_bridge.py` | 7 | packet bytes and checksum, heartbeat, watchdog, stop burst, no driving command after a stop (50 stops at different moments), dry run, camera newest picture and timeout, connection check, manual driving |
 | `test_rtsp.py` | 8 | the low-delay camera receiver against a stand-in camera (H264 and H265); stream measurement |
-| `test_web_app.py` | 7 | video stream, settings save and reset, run list and unsafe paths, mode lock, E-STOP, manual auto-stop, lap count |
+| `test_web_app.py` | 8 | video stream, settings save and reset, run list and unsafe paths, mode lock, E-STOP, also when an old run ends late, manual auto-stop, lap count |
 
 ### 4.2 Integration tests (`tests/integration/`)
 | File | Tests | What it checks |
@@ -125,7 +125,6 @@ Tests in `test_rtsp.py` that need to encode video are skipped if ffmpeg cannot d
 |---|---|
 | Driving the real car | camera, steering range, throttle, stop on the floor |
 | Lap counting on a real lap | only made-up pictures are used |
-| Commands sent after E-STOP while a picture is being processed | measured by hand on 2026-12-24 with a stand-in for the car: in 11 of 12 tries one or two driving commands followed about 0.5 s after the stop |
 | Frame rate of the real car's videos | wrong today, see SRS FR-5.3 |
 | Phone use | the page is tested through the API, not in a phone browser |
 | Page behaviour in a browser (touch pads, keys, focus loss) | only the server side is tested |
@@ -240,7 +239,7 @@ Each fix adds a regression test.
 | Field | Value |
 |---|---|
 | Date of last full run | 2026-12-24 |
-| Result | 160 passed, 2 expected failures, 0 failed |
+| Result | 162 passed, 2 expected failures, 0 failed |
 | Coverage | not measured |
 | Field results (FT-01 to FT-08) | not done yet |
-| Known open problems | pink lap, replay target (§4.3), driving command after E-STOP, frame rate of car videos (§4.4); see [SRS](SRS.md) §8 |
+| Known open problems | pink lap, replay target (§4.3), frame rate of car videos (§4.4); see [SRS](SRS.md) §8 |

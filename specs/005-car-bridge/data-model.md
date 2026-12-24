@@ -43,9 +43,9 @@ Validated external hardware, protocol, calibration, and safety configuration und
 - `IDLE`: neutral stop active (`NEUTRAL_STOP`), heartbeat running if `dry_run=False`.
 - `ACTIVE`: receiving `send(cmd)` updates within `watchdog_timeout_s`; sends latest packet at `send_hz`.
 - `WATCHDOG_STOP`: triggered automatically if `now - last_send > watchdog_timeout_s` while `speed > 0` → snaps to `NEUTRAL_STOP` + emits `stop_burst_count` stop packets.
-- `ESTOP` (`stop()`): snaps to `NEUTRAL_STOP` + synchronously emits `stop_burst_count` stop packets.
+- `STOPPED` (`stop()`): snaps to `NEUTRAL_STOP` + synchronously emits `stop_burst_count` stop packets. Final: `send()` is ignored and the heartbeat sends only neutral stops; the only way on is `CLOSED` (FR-016).
 - `CLOSED` (`close()`): sends the stop burst, stops heartbeat thread, closes UDP socket.
 
 ### `ManualDriveSession` States
 - `IDLE` (`Wheel = 50%`, `Speed = 0%`) ↔ `MANUAL` (forward/steering) / `MANUAL_REVERSE` (`S` or `set_command(..., reverse=True)`) → `IDLE` automatically after `manual_idle_timeout_s` (`0.45 s`) without input, or immediately on `set_command(50.0, 0.0)` (browser `keyup`).
-- `ESTOP` (on `Space` or `estop()`): snaps immediately to `NEUTRAL_STOP` + `actuator.stop()`; remains stopped until next explicit drive input.
+- `ESTOP` (on `Space` or `estop()`): snaps immediately to `NEUTRAL_STOP` + `actuator.stop()`; final: keys and commands are ignored, and terminal manual mode ends (FR-016).

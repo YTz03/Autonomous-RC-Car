@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 import errno
 import socket
 import threading
@@ -134,7 +135,8 @@ def test_actuator_udp_heartbeat_watchdog_stop_burst_and_dry_run() -> None:
         # Explicit stop() sends full stop_burst_count neutral packets
         _drain_udp(rx, timeout_s=0.005)
         act.send(DrivingCommand(wheel=75.0, speed=40.0, state="DRIVING"))
-        _drain_udp(rx, timeout_s=0.005)
+        # a watchdog stop is not final: the run goes on driving
+        assert any(p[10] != 128 for p in _drain_udp(rx, timeout_s=0.005))
         act.stop()
         burst = _drain_udp(rx, timeout_s=0.02)
         neutral_burst = [p for p in burst if p[9] == 128 and p[10] == 128]
@@ -147,6 +149,84 @@ def test_actuator_udp_heartbeat_watchdog_stop_burst_and_dry_run() -> None:
         assert any(p[9] == 118 and p[10] == 128 for p in cal_pkts)
 
         act.close()
+        act.close()
+    finally:
+        rx.close()
+
+
+def _stop_while_driving(offset_s: float) -> tuple[float, int]:
+    """Stop in mid-picture; return (delay of the first stop packet, driving packets after it)."""
+    rx = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    rx.bind(("127.0.0.1", 0))
+    rx.settimeout(0.1)
+    got: list[tuple[float, int]] = []  # (arrival time, throttle byte)
+    closed = threading.Event()
+
+    def _receive() -> None:
+        while True:
+            try:
+                data = rx.recv(64)
+            except TimeoutError:
+                if closed.is_set():
+                    return
+                continue
+            got.append((time.monotonic(), data[10]))
+
+    receiver = threading.Thread(target=_receive)
+    receiver.start()
+    cfg = CarConfig(
+        host="127.0.0.1",
+        port=rx.getsockname()[1],
+        watchdog_timeout_s=2.0,
+        stop_burst_count=5,
+        stop_burst_interval_s=0.02,
+    )
+    act = RCCarActuator(cfg)
+    in_picture = threading.Event()
+    done = threading.Event()
+
+    def _camera_loop() -> None:
+        drive = DrivingCommand(wheel=50.0, speed=50.0, state="DRIVING")
+        act.send(drive)
+        while not done.is_set():
+            in_picture.set()
+            time.sleep(0.016)
+            act.send(drive)
+
+    camera = threading.Thread(target=_camera_loop)
+    camera.start()
+    try:
+        assert in_picture.wait(1.0)
+        time.sleep(offset_s)
+        t_stop = time.monotonic()
+        act.stop()
+        time.sleep(0.05)  # the loop goes on sending
+    finally:
+        done.set()
+        camera.join()
+        act.close()
+        closed.set()
+        receiver.join()
+        rx.close()
+    # by packet order: the only neutrals after the first driving packet are stop packets
+    start = next(i for i, (_, throttle) in enumerate(got) if throttle != 128)
+    first = next(i for i in range(start, len(got)) if got[i][1] == 128)
+    return got[first][0] - t_stop, sum(throttle != 128 for _, throttle in got[first:])
+
+
+def test_actuator_stop_is_final_while_the_camera_loop_keeps_sending() -> None:
+    with ThreadPoolExecutor(max_workers=10) as pool:
+        results = list(pool.map(_stop_while_driving, [(i % 16) / 1000.0 for i in range(50)]))
+    assert sum(driving for _, driving in results) == 0
+    assert max(delay for delay, _ in results) < 0.2
+
+    # a new actuator (a new run) drives again
+    rx = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    rx.bind(("127.0.0.1", 0))
+    try:
+        act = RCCarActuator(CarConfig(host="127.0.0.1", port=rx.getsockname()[1]))
+        act.send(DrivingCommand(wheel=50.0, speed=50.0, state="DRIVING"))
+        assert any(p[10] != 128 for p in _drain_udp(rx, timeout_s=0.02))
         act.close()
     finally:
         rx.close()
@@ -385,8 +465,17 @@ def test_manual_drive_session_pulse_autostop_and_estop() -> None:
     cmd = sess.set_command(50.0, 0.0)
     assert cmd.wheel == 50.0 and cmd.speed == 0.0 and cmd.state == "IDLE"
 
-    _, cmd = sess.handle_key(" ")
+    quit_flag, cmd = sess.handle_key(" ")
+    assert quit_flag is True
     assert cmd.wheel == 50.0 and cmd.speed == 0.0 and sink.stopped == 1
+
+    # Nothing drives after E-STOP
+    sent = len(sink.cmds)
+    quit_flag, cmd = sess.handle_key("w")
+    assert not quit_flag and cmd.speed == 0.0
+    assert sess.set_command(50.0, 30.0).speed == 0.0
+    assert len(sink.cmds) == sent
+    assert sess.tick().state == "ESTOP" and sink.cmds[-1].speed == 0.0
 
     quit_flag, _ = sess.handle_key("q")
     assert quit_flag is True and sink.stopped == 2

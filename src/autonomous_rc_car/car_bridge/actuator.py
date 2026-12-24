@@ -28,6 +28,7 @@ class RCCarActuator:
         self._watchdog_trips = 0
         self._last_packet: bytes | None = None
         self._closed = False
+        self._stopped = False
         self._stop_event = threading.Event()
         self._sock: socket.socket | None = None
         self._thread: threading.Thread | None = None
@@ -100,10 +101,10 @@ class RCCarActuator:
                     self._transmit_locked(self._cmd)
 
     def send(self, cmd: DrivingCommand) -> None:
-        """Update target DrivingCommand, kick watchdog, and transmit immediately if live."""
+        """Update target DrivingCommand, kick watchdog, and transmit if live. Ignored after stop()."""
         safe = clamp_command(cmd)
         with self._lock:
-            if self._closed:
+            if self._closed or self._stopped:
                 return
             self._cmd = safe
             self._last_send_t = time.monotonic()
@@ -120,7 +121,9 @@ class RCCarActuator:
             return self._cfg
 
     def stop(self) -> None:
-        """Immediately snap to NEUTRAL_STOP and emit repeated stop_burst_count packets."""
+        """Snap to NEUTRAL_STOP and emit stop_burst_count packets. Final: later send() calls are ignored."""
+        # set before taking the lock: a send() may be waiting for it during the burst
+        self._stopped = True
         with self._lock:
             self._cmd = NEUTRAL_STOP
             self._last_send_t = time.monotonic()

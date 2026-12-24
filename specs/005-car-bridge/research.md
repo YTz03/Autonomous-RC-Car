@@ -29,7 +29,7 @@
 ## 4. Actuator Safety & MCU Startup Arming (`actuator.py`)
 - **Decision**: Use stdlib `socket.socket(socket.AF_INET, socket.SOCK_DGRAM)` driven by a background daemon heartbeat thread running every `1.0 / send_hz` seconds (default `20 Hz` = `50 ms`).
   - **Startup arming**: When `dry_run=False`, `RCCarActuator.__init__()` transmits `5` `NEUTRAL_STOP` packets spaced by `min(0.05, stop_burst_interval_s)` before starting the heartbeat thread so the car's MCU/ESC arms reliably before autonomous throttle begins.
-  - **Watchdog & stop burst**: Track `_last_send_t` on every `send(cmd)` call. If `now - _last_send_t > watchdog_timeout_s` while commanded speed > 0, the heartbeat thread trips the watchdog, resets target command to `NEUTRAL_STOP`, increments `watchdog_trips`, and emits `stop_burst_count` (`10`) neutral packets spaced by `stop_burst_interval_s` (`0.05 s`). `stop()` synchronously transmits the full `stop_burst_count` neutral burst.
+  - **Watchdog & stop burst**: Track `_last_send_t` on every `send(cmd)` call. If `now - _last_send_t > watchdog_timeout_s` while commanded speed > 0, the heartbeat thread trips the watchdog, resets target command to `NEUTRAL_STOP`, increments `watchdog_trips`, and emits `stop_burst_count` (`10`) neutral packets spaced by `stop_burst_interval_s` (`0.05 s`). `stop()` synchronously transmits the full `stop_burst_count` neutral burst; it is final (section 8).
   - **Live trim & dry-run**: `update_calibration(steer_trim=...)` updates steering trim live and transmits immediately; `dry_run=True` enforces complete UDP radio silence (`0` sockets opened, `0` arming/control packets sent).
 - **Rationale**: Physical bring-up showed the RC car's MCU/ESC ignores immediate throttle bursts unless armed with neutral packets first, and repeated stop bursts prevent Wi-Fi UDP packet loss from leaving throttle active.
 - **Alternatives considered**: Sending UDP only inside `send()` without arming or a background thread (rejected — unreliable startup and cannot recover from pipeline stalls).
@@ -51,3 +51,14 @@
 
 - **Decision**: Videos and the CSV are written by a background thread with a queue of 60 entries.
 - **Rationale**: Encoding must not slow steering down.
+
+## 8. A Stop Is Final (2026-12-24)
+
+- **Decision**: `RCCarActuator.stop()` marks the sender as finished, before waiting for its lock. From then on `send()` drops every command. Driving again needs a new sender, which every start already creates. In terminal manual mode, `Space` ends the mode.
+- **Rationale**: One place protects every way a run can end, in both modes. Tried on a throwaway copy with a stand-in for the car: before the change 14 of 20 stops were followed by a driving command; with the mark 0 of 60. The first stop command took at most 54 ms in both.
+- **Alternatives considered**:
+  - Checking the stop request in the driving loop just before sending: a command can still slip in between the check and the sending, and manual mode does not use that loop.
+  - Sending the stop commands without the lock: commands could still follow, and stop and drive would mix.
+  - Allowing driving again once the keys are released: the owner decided that E-STOP always ends the run.
+- **Known limit**: The last row of `log.csv` may show the command that was calculated but dropped.
+- **Known limit**: With a key repeat of 30 ms, held keys pile up in the terminal and `Space` took effect 2.2 s late in a trial; with the usual 90 ms there was no delay. Left as it is.
