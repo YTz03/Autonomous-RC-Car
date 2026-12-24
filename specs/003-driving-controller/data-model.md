@@ -1,52 +1,61 @@
-# Data Model: `003-driving-controller`
+# Data Model: Driving Controller
 
-**Feature**: [spec.md](./spec.md) | **Date**: 2026-12-13
+**Feature**: [spec.md](./spec.md) | **Updated**: 2026-12-24
 
-## 1. Configuration Entity: `ControlConfig`
+Code: `driving_controller/`, `core_pipeline/config.py`, `core_pipeline/contracts.py`.
 
-Added to `PipelineConfig` (under `control:` in `config/default.yaml`) and validated upfront in `src/autonomous_rc_car/config.py`.
+## 1. `ControlConfig` (`control:` in `config/default.yaml`)
 
-| Field | Type | Default | Constraint / Validation Rule |
-|---|---|---|---|
-| `k_offset` | `float` | `2.2` | finite float `>= 0.0` |
-| `k_heading` | `float` | `0.70` | finite float `>= 0.0` |
-| `k_curvature` | `float` | `0.18` | finite float `>= 0.0` |
-| `max_steer_rad` | `float` | `0.65` | finite float `> 0.0` |
-| `min_speed` | `float` | `25.0` | finite float in `[0.0, 100.0]` |
-| `max_speed` | `float` | `70.0` | finite float in `[0.0, 100.0]` |
-| `k_speed_curvature` | `float` | `0.90` | finite float `>= 0.0` |
-| `k_speed_offset` | `float` | `2.50` | finite float `>= 0.0` |
-| `k_speed_steer` | `float` | `0.60` | finite float `>= 0.0` |
-| `steer_smoothing` | `float` | `0.45` | finite float in `(0.0, 1.0]` |
-| `max_steer_rate_per_s` | `float` | `220.0` | finite float `> 0.0` |
-| `max_accel_rate_per_s` | `float` | `120.0` | finite float `> 0.0` |
-| `max_decel_rate_per_s` | `float` | `250.0` | finite float `> 0.0` |
-| `min_confidence` | `float` | `0.30` | finite float in `[0.0, 1.0)` |
-| `caution_confidence` | `float` | `0.65` | finite float in `(0.0, 1.0]` |
+| Field | Default | Rule |
+|---|---|---|
+| `max_speed` | `70.0` | Speed % ceiling, `[0, 100]` |
+| `max_steer_rate_per_s` | `220.0` | Wheel % per second, `> 0` |
+| `max_accel_rate_per_s` | `120.0` | Speed % per second, `> 0` |
+| `max_decel_rate_per_s` | `250.0` | Speed % per second, `> 0` |
+| `min_confidence` | `0.30` | stop below this, `[0, 1)` |
+| `caution_confidence` | `0.65` | crawl below this, `(0, 1]` |
 
-Cross-field invariants:
-- `min_speed <= max_speed`
-- `min_confidence < caution_confidence`
+`min_confidence` must be smaller than `caution_confidence`. Other keys are rejected.
 
-## 2. Output Entity: `DrivingCommand` *(reused unchanged from `001-core-pipeline`)*
+## 2. Input: `LanePerceptionResult`
 
-- `wheel: float` (`[0.0, 100.0]`, `0.0` = full left, `50.0` = straight, `100.0` = full right)
-- `speed: float` (`[0.0, 100.0]`, forward throttle only, no reverse)
-- `state: str` (`"DRIVING"`, `"CAUTION"`, or `"FAILSAFE_STOP"`)
+| Field | Used for |
+|---|---|
+| `valid`, `confidence` | stop or crawl |
+| `path_m` | road centre ahead, (right, forward) metres from the camera; at least 4 points |
+| `road_width_m` | solid line to solid line; `0.30` if missing |
+| `speed_mps`, `turn_rate_rad_s` | optional; learning the car (turn rate positive to the left) |
+| `next_corner` | side of a corner not yet on the path (-1 left, 1 right, 0 unknown) |
+| `offset_m`, `heading_rad`, `curvature` | only checked to be finite |
 
-## 3. Internal Controller State (`ControllerState`)
+## 3. Output: `DrivingCommand`
+
+- `wheel` 0 to 100 (0 full left, 50 straight, 100 full right), `speed` 0 to 100, never reverse.
+- `state`: `DRIVING`, `CAUTION` or `FAILSAFE_STOP`.
+
+## 4. `VehicleModel` (frozen)
+
+Built by `real_car(CarConfig)`. Lengths are in the metres of the road path; curvature is 1 / turning radius, positive to the left.
+
+- Steering curve: `wheel_points`, `curvature_points`, from `car.steer_center`, `steer_trim`, `steer_half_range`, `steer_min_byte`, `steer_max_byte`, `steer_invert`.
+- Size and timing: `axle_m`, `wheelbase_m`, `half_width_m`, `delay_s` (0.20), `steer_lag_s` (0.18), `speed_lag_s` (0.22).
+- Speed: `speed_at_full`, `speed_power`, `turn_slowdown`, `slow_curvature`, `corner_mps`, `straight_mps`, `crawl_mps`, `min_throttle` (7 %).
+- Planning: `step_m` (half a camera height).
+- Learned: `left_stop`, `right_stop` (tightest turns, unlimited at first), `drift` (curvature with straight wheels, 0 at first).
+
+## 5. `Plan` (frozen)
+
+- `curvature`: per step.
+- `margin`: distance of the outermost wheel to its line per step; below 0 is over it.
+- `step_m`, and `corner` (side of the next corner on the path: -1, 1 or 0).
+
+## 6. Controller state
 
 ```text
-FAILSAFE_STOP ◄──(valid=False / conf < min_confidence / non-finite)── ANY STATE
-      │                                                                   ▲
-      └──(valid & conf >= min_confidence)──► CAUTION (conf < caution) ────┤
-                                               │ ▲                        │
-                                               ▼ │                        │
-                                             DRIVING (conf >= caution) ───┘
+ANY ──(road invalid, path < 4 points, not finite, confidence < min_confidence)──> FAILSAFE_STOP
+FAILSAFE_STOP ──(usable road)──> CAUTION (confidence < caution_confidence) or DRIVING
 ```
 
-Internal memory (all cleared on `DrivingController.reset()`):
-- `_state: str` (`"FAILSAFE_STOP"` initially or `"DRIVING"` / `"CAUTION"`)
-- `_prev_wheel: float` (`50.0`)
-- `_prev_speed: float` (`0.0`)
-- `_last_timestamp_s: float | None` (`None`)
+- Controller: last Wheel (50), last Speed (0), last picture time.
+- `LineDriver`: recently sent commands, the turn the car is in, the speed estimate and speed factor, the learned `VehicleModel`, the last plan.
+- A safe stop resets the last command but keeps what was learned. `reset()` clears everything.

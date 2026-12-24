@@ -1,23 +1,26 @@
-# Quickstart Validation: `006-web-app`
+# Quickstart: `006-web-app`
 
-All code and tests run inside the `autonomous-rc-car` Docker container (`/workspace`), with port `8000:8000` published in `docker-compose.yml`.
+Run from the repository root.
 
-## 1. Offline Automated Verification (No Physical Car Needed)
+## 1. Tests (no car needed)
+
 ```bash
-docker compose exec app /opt/venv/bin/pytest -v
+docker compose up -d
+docker compose exec app pytest tests/unit/test_web_app.py tests/integration/test_web_api.py
 ```
-Expected: all `001`–`006` + `training` tests pass with zero regressions.
 
-## 2. Launch the Web App (1 Command)
+## 2. Start the app
+
 ```bash
 ./drive.sh --web
 ```
-*(Or directly: `docker compose exec app /opt/venv/bin/python -m autonomous_rc_car --web`)*
-- **Laptop browser:** open `http://localhost:8000`
-- **Smartphone browser (same Wi-Fi):** open `http://<your-mac-ip>:8000`
 
-## 3. UI Walkthrough
-1. **Autonomous Mode:** Pick `sim` (e.g. `oval` or `tight_circuit`), `video`, or `car` (`--check` / `Dry-Run`), tap **Start Autonomous** → watch live yellow-line overlay + telemetry (`FPS`, `Wheel %`, `Speed %`, `Confidence`, `Timer`, `Laps`). Notice mode switching is locked while running.
-2. **Big Red E-STOP:** Tap **E-STOP** at any time → halts immediately (`< 0.2 s`).
-3. **Smooth Manual Mode:** Tap **Stop** / **E-STOP** if needed, enter **Manual Mode**, hold **W/S/A/D** on laptop (or use the split two-thumb **Left/Right** + **Forward/Reverse** pads on smartphone) → steering + throttle work simultaneously and stop instantly on release (no coasting lag!). Adjust **Steering Trim**, then optionally click **Save to Config** to persist to `config/default.yaml`.
-4. **Runs Browser:** Open the **Runs** panel → view completed runs and download `raw.mp4`, `overlay.mp4`, `log.csv`, and `meta.json`.
+Laptop: `http://localhost:8000`. Phone on the same Wi-Fi: `http://<your-mac-ip>:8000`.
+
+## 3. Walk through
+
+1. **Autonomous**: keep the simulator, pick a track, tap **Start Autonomous**. Check the banner, camera view, map and numbers. Other sources: a recording (nothing is steered) or the real car (**Check Car**, **Dry-Run**).
+2. **E-STOP**: tap it (or press `Space`) during the run.
+3. **Manual**: **Enter Manual Mode**, hold `W`/`A`/`S`/`D` or the pads; adjust trim and speed cap; **Save to Config** to keep them.
+4. **Tuning**: change Max Speed, **Apply (Session)**, **Save to Config** or **Reset**.
+5. **Runs**: **Refresh Runs**, download `overlay.mp4`, `raw.mp4`, `topdown.mp4`, `log.csv`, `meta.json`.

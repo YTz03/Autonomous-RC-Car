@@ -1,5 +1,5 @@
 # Technical Review of Related Simulators
-**Project:** The Amazing Race · **Assignment To-Do:** #3 (review) and #4 (choose/construct the optimal simulation)
+**Project:** The Amazing Race · **Version:** 2.0 · **Updated:** 2026-12-24 · **Assignment To-Do:** #3 (review) and #4 (choose/construct the optimal simulation)
 **Related:** [SDD §5.5](SDD.md#55-sim--simulator-fr-6) · [ALGORITHMS §4](ALGORITHMS.md#4-simulator) · [EDD §5](EDD.md#5-simulator-fidelity-e-5-sim-to-real-validation)
 
 ---
@@ -64,16 +64,16 @@ Simple simulator with two tracks for behavioral cloning; socket API.
 * **+** Same scale idea, camera-based.
 * **−** Cloud/account-bound; RL-specific workflow; not a local, open, modifiable sim.
 
-### 2.10 Custom "flat-world" FPV simulator (ours)
-Python + OpenCV + NumPy. Because the track is a **flat mat**, the camera view of the ground is exactly a **homography of a top-down photo of the mat** ([ALGORITHMS §4.2](ALGORITHMS.md#42-fpv-rendering-by-ground-homography)). Car motion = kinematic bicycle with measured steering map, speed map, actuator lag and latency. Camera effects (distortion, blur, noise, JPEG) mimic the cheap FPV camera.
-* **+** Looks like *our* mat (it *is* our mat's photo); new track = new photo; ~500 lines of Python; no GPU; runs headless much faster than real time; parameters directly calibrated from measurements (EDD E-1…E-5).
-* **−** No 3D objects above the ground (walls/furniture are a static background); no tire physics beyond a simple slip limit; no shadows of the car.
+### 2.10 Custom room-track FPV simulator (ours)
+Python + OpenCV + NumPy, in `src/autonomous_rc_car/fpv_simulator/`. It draws our white and pink boards from a top view of each floor, with the walls and furniture of the room as upright textured rectangles, through a model of the car's own lens and mounting. The car takes the **same steering and throttle bytes** as the real one, with steering and speed laws fitted on a recording, and a delay. Noise, motion blur, camera shake and JPEG damage mimic the cheap camera and video link.
+* **+** Shows *our* boards and rooms; the real detector and controller drive it unchanged; no GPU and no extra dependency; laps and line exits are counted by a fixed rule; each seed gives a slightly different car.
+* **−** A new track needs new photos, a floor map, three traced lines and surfaces, prepared by hand; no tyre physics; furniture is flat; no shadow of the car.
 
 ## 3. Comparison (1 = poor, 5 = excellent)
 
 | Simulator | C1 Visual | C2 Dynamics | C3 Custom track | C4 KISS | C5 Python API | C6 Headless speed | C7 Maint. | **Weighted** |
 |---|---|---|---|---|---|---|---|---|
-| **Custom flat-world (ours)** | **5** | 3 | **5** | **5** | **5** | **5** | 4 | **4.65** |
+| **Custom room-track (ours)** | **5** | 3 | 3 | 4 | **5** | 3 | 4 | **3.95** |
 | Webots | 3 | 5 | 3 | 3 | 4 | 3 | 5 | 3.50 |
 | F1TENTH Gym | 1 | 4 | 3 | 5 | 5 | 5 | 4 | 3.50* |
 | Duckietown gym | 3 | 2 | 3 | 4 | 5 | 4 | 3 | 3.35 |
@@ -86,19 +86,28 @@ Python + OpenCV + NumPy. Because the track is a **flat mat**, the camera view of
 
 \* F1TENTH Gym has no camera, so it fails the mandatory FPV requirement despite its score.
 
-Weighted score = Σ weight × score (weights from §1).
+Weighted score = Σ weight × score (weights from §1). The scores are our judgement, not measurements.
+
+The first estimate for our simulator was 4.65. Three scores were lowered after building it:
+* **C3** 5 → 3: a new track is more than one new photo.
+* **C4** 5 → 4: it is about 700 lines of Python plus hand-made track folders.
+* **C6** 5 → 3: it runs headless, but not much faster than real time. On 2026-12-24 (owner's Mac, Docker) it drew about 110 pictures/s; with detection and controller (about 16 ms) that is only somewhat above the camera's 25 pictures/s.
+
+**C1** stays 5 as a judgement; the visual similarity is not measured yet.
 
 ## 4. Decision
-**Primary:** build the **custom flat-world FPV simulator** — it is the only option that renders *our actual track* from the car's viewpoint with almost no effort, satisfies KISS, and enables fast automatic tuning.
+**Primary:** our **own simulator** of the two real boards in their rooms. It is the only option that shows *our actual tracks* from the car's viewpoint and takes the real car's commands, with no GPU. It is built and in use.
 
-**Secondary (optional validation):** run the same controller in the **Donkey Car Simulator** on one built-in track to show the pipeline generalizes to a third-party simulator with different visuals.
+**Secondary (optional validation):** running the same controller in the **Donkey Car Simulator** to show it works on different visuals. Not done.
 
-**Fidelity is proven, not assumed:** calibration experiments E-1…E-4 and validation E-5 ([EDD](EDD.md)) quantify the visual (mask IoU) and behavioural (oscillation, lap time) similarity to the real car.
+**Fidelity must be shown, not assumed:** experiments E-1…E-5 ([EDD](EDD.md)). So far, replaying the commands of a real drive puts the simulated car within 5 cm after 3 s in 74 % of 70 pieces (target 80 %); the car was fitted on that same drive. The visual mask IoU is not measured yet.
 
 ## 5. Known limitations of the chosen simulator & mitigations
 | Limitation | Mitigation |
 |---|---|
-| No 3D obstacles / furniture parallax | Background photo; ROI ignores everything above the horizon anyway |
-| Simple dynamics (no tire model) | Measured steering/speed maps, actuator lags, lateral-acceleration slip limit, domain randomization |
-| Lighting of a single photo | Brightness/contrast/color randomization; photograph the mat under class lighting |
-| Mat wrinkles / reflections not modeled | Random glare blobs (optional effect); robust perception |
+| Furniture and walls are flat upright pictures | they are mostly background; the detector looks at the floor |
+| Simple car model (no tyre physics) | steering and speed laws fitted on a recording; each seed draws a different car from measured ranges |
+| Fitted on recordings of one car and one day | compare with a new real drive (not done) |
+| Lighting comes from the photos | small brightness changes and noise; check the detector under class lighting |
+| Only two boards | four tracks by driving both ways; a new board must be added by hand |
+| Autonomous driving only | reverse and manual driving of the simulator are not supported |

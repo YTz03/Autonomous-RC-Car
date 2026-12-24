@@ -1,76 +1,61 @@
-# Interface Contracts: `001-core-pipeline`
+# Interface Contracts: Core Pipeline
 
-All public contracts live in `src/autonomous_rc_car/contracts.py` so future features (`002`–`007`) plug into `Pipeline` without modifying core loop code.
+Code: `src/autonomous_rc_car/core_pipeline/`.
 
-## 1. `FrameSource` (Input Contract)
+## 1. Source and command receiver (`contracts.py`)
+
 ```python
 class FrameSource(Protocol):
-    @property
-    def name(self) -> str: ...        # e.g. "video", "sim", "car"
-    @property
-    def fps(self) -> float: ...       # nominal FPS (> 0, or <= 0 triggers fallback)
-    @property
-    def size(self) -> tuple[int, int]: ...  # (width, height) in pixels
+    name: str                      # "video", "sim", "car"   (properties)
+    fps: float
+    size: tuple[int, int]          # (width, height)
+    def read(self) -> Frame | None: ...
+    def close(self) -> None: ...
 
-    def read(self) -> Frame | None: ...     # next Frame, or None on end-of-stream
-    def close(self) -> None: ...            # idempotent resource cleanup
-```
-- **Provided in `001`**: `VideoFileSource(path: str | Path, realtime: bool = False, default_fps: float = 30.0)`
-  - Validates file existence, readability, and `frame_count > 0` (or at least 1 decodable frame) on open/init; raises `ValueError` / `FileNotFoundError` before any run folder is created.
-  - Exposes `fps_fallback_used: bool` (`True` when raw video FPS `<= 0` triggered `default_fps`).
-  - Emits `Frame(image, frame_index=k, timestamp_s=k / effective_fps)` for `k = 0, 1, ...`.
-
-## 2. `CommandSink` (Output Contract)
-```python
 class CommandSink(Protocol):
     def send(self, cmd: DrivingCommand) -> None: ...
-    def stop(self) -> None: ...       # MUST emit/apply neutral stop (wheel=50.0, speed=0.0)
-    def close(self) -> None: ...      # idempotent cleanup
+    def stop(self) -> None: ...    # neutral stop
+    def close(self) -> None: ...
 ```
-- **Provided in `001`**: `NullCommandSink` — records `last_command` and `history` (useful in tests and offline video mode).
 
-## 3. Pluggable Stage Contracts
+- `VideoFileSource(path, realtime=False, default_fps=30.0)` (`sources.py`): raises on a missing or unreadable file, offers `fps_fallback_used`, times are `frame_index / fps`.
+- `NullCommandSink`: keeps `last_command`, `history`, `stopped`, `closed`.
+- A source may offer `keep_up(clock_s)` (the simulator does): pictures already too late are then skipped, leaving gaps in `frame_index`.
+
+## 2. Stages
+
 ```python
-class PerceptionStage(Protocol):
-    def process(self, frame: Frame) -> LanePerceptionResult: ...
-
-class ControlStage(Protocol):
-    def update(self, perception: LanePerceptionResult, timestamp_s: float) -> DrivingCommand: ...
-
-class OverlayStage(Protocol):
-    def render(self, frame: Frame, perception: LanePerceptionResult, cmd: DrivingCommand) -> np.ndarray: ...
+PerceptionStage.process(frame) -> LanePerceptionResult
+ControlStage.update(perception, timestamp_s) -> DrivingCommand
+OverlayStage.render(frame, perception, cmd) -> np.ndarray
 ```
-- **Default standalone stages provided in `001`**:
-  - `PassThroughPerception`: returns `LanePerceptionResult(valid=False, confidence=0.0)`.
-  - `NeutralController`: returns `DrivingCommand(wheel=50.0, speed=0.0, state="NEUTRAL")`.
-  - `PassThroughOverlay`: returns a copy of `frame.image` unmodified.
 
-## 4. `RunRecorder` Contract
+Defaults: `PassThroughPerception` (invalid result), `NeutralController` (50, 0, `NEUTRAL`), `PassThroughOverlay` (copy of the picture).
+
+## 3. `RunRecorder` (`recorder.py`)
+
 ```python
-class RunRecorder:
-    def __init__(self, run_dir: Path, fps: float, size: tuple[int, int], config_snapshot: dict[str, Any]): ...
-    def write_frame(self, frame: Frame, overlay_image: np.ndarray, cmd: DrivingCommand) -> None: ...
-    def record_skipped_frame(self, frame: Frame) -> None: ...  # repeats last cmd for FR-010 parity
-    def close(self, summary: RunSummary) -> None: ...          # idempotent flush & meta.json write
+make_unique_run_dir(runs_dir, source_name, now=None, *, include_timestamp=True) -> Path
+
+RunRecorder(run_dir, fps, size, config_snapshot, extra_meta_provider=None,
+            topdown_provider=None, topdown_size=(640, 480))
+    .write_frame(frame, overlay_image, cmd)
+    .record_skipped_frame(frame)     # repeats the last command
+    .close(summary, extra_meta=None) # waits for the writer; safe to call twice
 ```
 
-## 5. `Pipeline` Orchestrator
+Pictures are encoded in a second thread fed by a queue of 60. If writing fails, the next `write_frame` raises `RuntimeError`.
+
+## 4. `Pipeline` (`pipeline.py`)
+
 ```python
-class Pipeline:
-    def __init__(
-        self,
-        source: FrameSource,
-        sink: CommandSink,
-        perception: PerceptionStage | None = None,
-        control: ControlStage | None = None,
-        overlay: OverlayStage | None = None,
-        recorder: RunRecorder | None = None,
-        max_duration_s: float | None = None,
-        default_fps: float = 30.0,
-    ): ...
-
-    def run(self, stop_event: threading.Event | None = None) -> RunSummary: ...
+Pipeline(source, sink, perception=None, control=None, overlay=None, recorder=None,
+         max_duration_s=None, default_fps=30.0, frame_callback=None, realtime_fps=None)
+    .run(stop_event=None) -> RunSummary
 ```
-- Resolves `effective_fps = source.fps if source.fps > 0 else default_fps` and `fps_fallback_used = bool(getattr(source, "fps_fallback_used", False) or source.fps <= 0)`.
-- **Startup order**: CLI/callers MUST validate config and open `FrameSource` **before** instantiating `RunRecorder` so unreadable/empty videos never create empty run directories.
-- Guarantees `sink.stop()` (with `wheel=50.0, speed=0.0`), `source.close()`, and `recorder.close(summary)` in a `finally` block regardless of normal EOF, `max_duration_s` limit, `stop_event`, or stage exception.
+
+- `frame_callback(vis, frame, perception, cmd)` is called per picture; its errors are ignored.
+- `realtime_fps` paces the loop (web runs of video or simulator); with a `keep_up` source it keeps the run with the clock.
+- Gaps in `frame_index` are filled in the recording with the previous picture (without overlay) and the previous command.
+- At the end, always: `sink.stop()`, `source.close()`, `recorder.close(summary)`. An error is raised again afterwards.
+- The caller opens the source before creating the recorder, so a bad input leaves no folder.

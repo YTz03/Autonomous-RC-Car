@@ -3,13 +3,6 @@
 > Ex4 · Ariel University · End-to-end autonomous driving framework for a mini RC car
 > **Goal:** drive as many laps as possible in **1 minute** using only the car's FPV video — no human in the loop — without leaving the lane.
 
-<!-- Replace with real demo GIFs once recorded -->
-| Real FPV + overlay | Simulator | Phone app |
-|---|---|---|
-| *(docs/media/overlay_demo.gif)* | *(docs/media/sim_demo.gif)* | *(docs/media/app.png)* |
-
----
-
 ## 1. Problem Definition
 
 A mini RC car carries a small FPV (first-person-view) camera. Its video is streamed to a computer.
@@ -34,13 +27,13 @@ camera frame ──► detect lane ──► compute center line ──► compu
 | # | Component | Description |
 |---|---|---|
 | 1 | **Video analysis (perception)** | Detect lane boundaries in FPV video, compute the lane center line, mark it in **yellow**. |
-| 2 | **Controller** | Convert lane geometry into Wheel % and Speed % commands, with fail-safe. |
+| 2 | **Controller** | Plan the line and speed through the road ahead, give Wheel % and Speed % commands, with fail-safe. |
 | 3 | **Overlay & recorder** | Draw center line + `Wheel: XX% Speed: YY%` on video; save original video, overlay video and a CSV `<time, frame, wheel, speed>` at the original frame rate. |
-| 4 | **Simulator** | FPV car simulator that looks and behaves as close as possible to the real car/track (built from a photo of the real track mat). |
-| 5 | **Car interface** | Send commands to the physical RC car; emergency stop & watchdog. |
-| 6 | **Web app (KISS)** | Smartphone-friendly web page: choose source, Start/Stop, E-STOP, live overlay, tuning sliders. |
-| 7 | **Training & benchmark** | Automatic parameter tuning in simulation (to be rebuilt from scratch later) + benchmarks on simulation and real videos. |
-| 8 | **Testing** | Unit, integration, system, performance and field tests. |
+| 4 | **Simulator** | FPV car simulator of our two real boards in their rooms, built from photos, taking the same commands as the real car. |
+| 5 | **Car interface** | Camera stream and commands of the physical RC car; manual driving, emergency stop & watchdog. |
+| 6 | **Web app (KISS)** | Smartphone-friendly web page: choose source, Start/Stop, E-STOP, live view, manual driving, settings, recorded runs. |
+| 7 | **Training & benchmark** | Benchmarks on the simulator and real video. Automatic training is planned, to be rebuilt from scratch. |
+| 8 | **Testing** | Automated unit and integration tests; system, performance and field tests. |
 
 ### Out of scope
 * Reverse driving, obstacle avoidance, multi-car interaction/overtaking.
@@ -73,7 +66,7 @@ docker compose up -d --build
 docker compose exec app python -m autonomous_rc_car --source sim
 ```
 
-- **Interactive prompt**: lets you choose a single track (`white`, `white_reverse`, `pink`, `pink_reverse`: the two real boards, each in both directions) or **All available tracks**. Use `--config <file>` to simulate a different controller configuration (default: `config/default.yaml`).
+- **Interactive prompt**: lets you choose a single track (`white`, `white_reverse`, `pink`, `pink_reverse`: the two real boards, each in both directions) or all of them. Use `--config <file>` to simulate a different controller configuration (default: `config/default.yaml`).
 - The simulated camera picture goes through the same lane detection and controller as the real car.
 - **Non-interactive example**:
   ```bash
@@ -81,10 +74,12 @@ docker compose exec app python -m autonomous_rc_car --source sim
   ```
 - Each simulated track run creates `runs/sim_<track>/` containing:
   - `raw.mp4` — first-person view (FPV) without HUD
-  - `overlay.mp4` — FPV with yellow lane center line + Wheel/Speed HUD
-  - `topdown.mp4` — top-down bird's-eye view with start/finish line, scaled rectangular car footprint, live timer, lap counter, and exit counter
+  - `overlay.mp4` — FPV with yellow lane center line + Wheel/Speed box
+  - `topdown.mp4` — view from above with the car, its path, timer, lap and exit counters
   - `log.csv` — one row per frame: `time,frame,wheel,speed`
   - `meta.json` — configuration snapshot and `race_telemetry` summary
+- A second run of the same track gets a number (`runs/sim_white_01/`). Useful options: `--seed`, `--no-realism`, `--max-duration`, `--no-record`.
+- Command-line runs are not paced to the clock. To watch a drive live, use the web app.
 
 ### B. Drive the Real RC Car
 
@@ -98,17 +93,27 @@ Dry-run (vision + controller + recording with 0 UDP packets sent):
 docker compose exec app python -m autonomous_rc_car --source car --dry-run
 ```
 
-Manual terminal driving mode (bench / steering-trim testing):
+Manual terminal driving mode (bench / steering-trim testing; `--no-camera` drives without video):
 ```powershell
 docker compose exec app python -m autonomous_rc_car --source car --manual
 ```
 
-Autonomous driving:
+Autonomous driving (`Ctrl+C` stops):
 ```powershell
 docker compose exec app python -m autonomous_rc_car --source car
 ```
 
-### C. Analyze a Recorded Video & Run Tests
+`config/default.yaml` sets `car.steer_trim: -21` for the car we use now; another car needs its own value. On macOS, Docker needs the Local Network permission to reach the car. On macOS and Linux `./drive.sh` starts the container and passes the options on, for example `./drive.sh --check`.
+
+### C. Web App
+
+```bash
+docker compose exec app python -m autonomous_rc_car --web
+```
+
+Open `http://localhost:8000` on the computer, or `http://<computer-ip>:8000` from a phone on the same Wi-Fi.
+
+### D. Analyze a Recorded Video & Run Tests
 
 Analyze a recorded FPV video:
 ```powershell
@@ -120,7 +125,7 @@ Run the test suite:
 docker compose exec app pytest
 ```
 
-### D. Stop Docker & Reclaim Resources
+### E. Stop Docker & Reclaim Resources
 
 Stop the container:
 ```powershell
@@ -148,6 +153,8 @@ autonomous-rc-car/
 ├── Dockerfile
 ├── docker-compose.yml
 ├── .gitignore
+├── .dockerignore
+├── drive.sh                  ← start the container and run the program
 ├── pyproject.toml
 ├── uv.lock
 ├── config/default.yaml       ← all tunable parameters
@@ -161,9 +168,9 @@ autonomous-rc-car/
 │   ├── fpv_simulator/        ← FPV simulator of the two real boards in their rooms
 │   ├── car_bridge/           ← car camera, command sender, manual driving
 │   └── web_app/              ← web server + phone UI
-├── data/videos/              ← provided FPV videos
+├── data/videos/4.mp4         ← recorded FPV video
 ├── tests/                    ← pytest test-suite
-└── runs/                     ← generated race recordings
+└── runs/                     ← generated run recordings (not in git)
 ```
 
 ## 5. Documentation
@@ -173,8 +180,8 @@ autonomous-rc-car/
 | [docs/README.md](docs/README.md) | Documentation index |
 | [docs/SRS.md](docs/SRS.md) | **Software Requirements Specification** – what the system must do |
 | [docs/SDD.md](docs/SDD.md) | **Software Design Document** – architecture, modules, interfaces |
-| [docs/ALGORITHMS.md](docs/ALGORITHMS.md) | Lane detection, control, simulator and tuning algorithms (with math) |
-| [docs/EDD.md](docs/EDD.md) | **Experiment Design Document** – training mechanism, benchmarks, race protocol |
+| [docs/ALGORITHMS.md](docs/ALGORITHMS.md) | Lane detection, control and simulator algorithms (with math) |
+| [docs/EDD.md](docs/EDD.md) | **Experiment Design Document** – measurements, benchmarks, race protocol, planned training |
 | [docs/STD.md](docs/STD.md) | **Software Test Document** – test strategy, test cases, traceability |
 | [docs/SIM_REVIEW.md](docs/SIM_REVIEW.md) | Technical review of related simulators |
 | [docs/RESULTS.md](docs/RESULTS.md) | Race results & conclusions |
@@ -186,18 +193,20 @@ autonomous-rc-car/
 | 1. Repository, problem & scope | ✅ | this README |
 | 2. SRS | ✅ | [SRS](docs/SRS.md) |
 | 3. Technical review of simulations | ✅ | [SIM_REVIEW](docs/SIM_REVIEW.md) |
-| 4. Optimal simulation | ⬜ | `src/autonomous_rc_car/fpv_simulator/`, [SDD §6](docs/SDD.md) |
-| 5. Control loop in simulation | ⬜ | `src/autonomous_rc_car/driving_controller/` |
-| 6. Overlay on real video | ⬜ | `src/autonomous_rc_car/lane_perception/overlay.py` |
-| 7. Training mechanism & benchmark | ⬜ (to be rebuilt from scratch later) | [EDD](docs/EDD.md) |
-| 8. Testing strategy | ✅ (design) | [STD](docs/STD.md) |
-| 9. Races recorded (raw, overlay, CSV) | ⬜ | `runs/`, [RESULTS](docs/RESULTS.md) |
-| 10. Live demo in class | ⬜ | [RESULTS](docs/RESULTS.md) |
-| 11. Conclusions | ⬜ | [RESULTS](docs/RESULTS.md) |
+| 4. Optimal simulation | ✅ built; replay target not yet met | `src/autonomous_rc_car/fpv_simulator/`, [SIM_REVIEW](docs/SIM_REVIEW.md) |
+| 5. Control loop in simulation | 🟡 clean lap on 3 of 4 tracks (default seed) | `src/autonomous_rc_car/driving_controller/` |
+| 6. Overlay on real video | ✅ | `src/autonomous_rc_car/lane_perception/overlay.py` |
+| 7. Training mechanism & benchmark | ⬜ training planned (to be rebuilt from scratch); 🟡 benchmarks partly measured | [EDD](docs/EDD.md) |
+| 8. Testing strategy | ✅ (160 tests pass, 2 expected failures) | [STD](docs/STD.md) |
+| 9. Races recorded (raw, overlay, CSV) | ⬜ no real races yet; car videos are still saved at the wrong frame rate | `runs/`, [RESULTS](docs/RESULTS.md) |
+| 10. Live demo in class | ⬜ | [EDD](docs/EDD.md) |
+| 11. Conclusions | 🟡 interim | [RESULTS](docs/RESULTS.md) |
 
 Preliminary gates (needed to receive the car):
-- [ ] **Gate 2a** – real-time yellow center line + Wheel/Speed on a provided FPV video
-- [ ] **Gate 2b** – same controller driving in a simulator that resembles the real video
+- [x] **Gate 2a** – yellow center line + Wheel/Speed on a recorded FPV video, in real time (our tests)
+- [ ] **Gate 2b** – same controller driving in a simulator that resembles the real video (built; no lap yet on `pink`)
+
+**Roadmap:** save the car videos at their real frame rate, keep the road in tight U-turns, drive today's controller on the real car, rebuild the training, race and record.
 
 ## 7. Team
 

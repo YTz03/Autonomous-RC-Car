@@ -1,34 +1,28 @@
-# Specification Quality Checklist: Realistic FPV Car & Track Simulator (Gate 2b)
+# Specification Quality Checklist: FPV Car and Track Simulator (Gate 2b)
 
-**Purpose**: Validate specification completeness and quality before proceeding to clarification and planning
+**Purpose**: Check the specification is complete and matches the program
 **Created**: 2026-12-13
-**Feature**: [spec.md](./spec.md)
+**Updated**: 2026-12-24
+**Feature**: [spec.md](../spec.md)
 
 ## Content Quality
 
-- [x] No implementation details (languages, frameworks, APIs)
-- [x] Focused on user value and business needs
-- [x] Written for non-technical stakeholders
+- [x] Says what and why; technical detail is in the plan, data model and contracts
+- [x] Plain English
 - [x] All mandatory sections completed
 
 ## Requirement Completeness
 
 - [x] No [NEEDS CLARIFICATION] markers remain
-- [x] Requirements are testable and unambiguous
-- [x] Success criteria are measurable
-- [x] Success criteria are technology-agnostic (no implementation details)
-- [x] All acceptance scenarios are defined
-- [x] Edge cases are identified
-- [x] Scope is clearly bounded
-- [x] Dependencies and assumptions identified
+- [x] Requirements are testable
+- [x] Success criteria are measurable and say whether they are met
+- [x] Acceptance scenarios, edge cases and assumptions are written
 
 ## Feature Readiness
 
-- [x] All functional requirements have clear acceptance criteria
-- [x] User scenarios cover primary flows
-- [x] Feature meets measurable outcomes defined in Success Criteria
-- [x] No implementation details leak into specification
+- [x] User scenarios cover the main flows
+- [ ] All success criteria met (open: SC-002 whole 60 s, SC-006 replay, SC-007 pink lap)
 
 ## Notes
 
-- All 16/16 checks pass. Track appearance defaults, custom mat image support, and camera realism defaults will be confirmed via interactive Q&A in `/speckit-clarify`.
+- Behaviour on a new real drive is unproven.

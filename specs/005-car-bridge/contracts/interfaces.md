@@ -1,6 +1,6 @@
 # Interface Contracts: `005-car-bridge`
 
-All Python package modules live under `src/autonomous_rc_car/car_bridge/`.
+**Updated**: 2026-12-24. All modules live under `src/autonomous_rc_car/car_bridge/`.
 
 ## 1. Protocol & Calibration (`src/autonomous_rc_car/car_bridge/protocol.py`)
 ```python
@@ -48,11 +48,31 @@ class CarCameraSource:
     def close(self) -> None: ...            # Signals grabber, joins thread first, releases safely
 ```
 
-## 3. UDP Actuator & Safety (`src/autonomous_rc_car/car_bridge/actuator.py`)
+For `rtsp://` URLs the default capture is `RtspCapture`; if it fails, OpenCV's FFmpeg reader is used.
+
+## 3. Low-Delay RTSP Receiver (`src/autonomous_rc_car/car_bridge/rtsp.py`)
+```python
+class RtspStream:
+    def __init__(self, url: str, timeout_s: float = 2.0) -> None: ...
+    def next_picture(self) -> tuple[int, bytes]: ...   # camera timestamp (90 kHz), picture data
+    def close(self) -> None: ...
+
+class RtspCapture:                                      # the parts of cv2.VideoCapture that are used
+    def __init__(self, url: str, timeout_s: float = 2.0) -> None: ...
+    def isOpened(self) -> bool: ...
+    def get(self, prop: int) -> float: ...
+    def read(self): ...
+    def release(self) -> None: ...
+    def measure(self, seconds: float) -> tuple[float, Counter]: ...
+
+def describe_streams(url: str, seconds: float = 4.0) -> list[str]: ...   # used by --check-streams
+```
+
+## 4. UDP Actuator & Safety (`src/autonomous_rc_car/car_bridge/actuator.py`)
 Implements `CommandSink` from `autonomous_rc_car.core_pipeline.contracts` (with 5-packet neutral arming burst on `__init__` when `dry_run=False`):
 ```python
 class RCCarActuator:
-    def __init__(self, cfg: CarConfig, dry_run: bool = False) -> None: ...
+    def __init__(self, cfg: CarConfig | None = None, dry_run: bool = False) -> None: ...
 
     @property
     def dry_run(self) -> bool: ...
@@ -69,7 +89,7 @@ class RCCarActuator:
     def close(self) -> None: ...             # stop() + join heartbeat + close socket
 ```
 
-## 4. Manual Mode & Reusable Session (`src/autonomous_rc_car/car_bridge/manual.py`)
+## 5. Manual Mode & Reusable Session (`src/autonomous_rc_car/car_bridge/manual.py`)
 ```python
 class ManualDriveSession:
     def __init__(

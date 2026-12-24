@@ -1,63 +1,44 @@
 # Data Model: `004-fpv-simulator`
 
-**Feature**: [spec.md](./spec.md) | **Date**: 2026-12-13
+**Spec**: [spec.md](./spec.md) | **Updated**: 2026-12-24
 
-## 1. Configuration Entity: `SimConfig`
+## 1. `SimConfig` (`sim:` in `config/default.yaml`)
 
-Added to `PipelineConfig` (under `sim:` in `config/default.yaml`) and validated upfront in `src/autonomous_rc_car/config.py`.
-
-| Field | Type | Default | Constraint / Validation Rule |
+| Field | Default | Rule | Meaning |
 |---|---|---|---|
-| `track` | `str` | `"oval"` | `"oval" \| "s_curve" \| "hairpin"` |
-| `style` | `str` | `"dark_on_light"` | `"dark_on_light" \| "light_on_dark"` |
-| `custom_mat_path` | `str \| None` | `None` | `None` or existing readable file path |
-| `custom_mat_width_m` | `float` | `4.0` | finite float `> 0.5` |
-| `width` | `int` | `640` | integer `>= 160` |
-| `height` | `int` | `360` | integer `>= 120` |
-| `fps` | `float` | `25.0` | finite float `> 0.0` |
-| `lane_width_m` | `float` | `0.30` | finite float `> 0.05` |
-| `wheelbase_m` | `float` | `0.16` | finite float `> 0.02` |
-| `max_speed_mps` | `float` | `0.85` | finite float `> 0.05` |
-| `max_steer_rad` | `float` | `0.65` | finite float in `(0.05, 1.3]` |
-| `steer_lag_s` | `float` | `0.06` | finite float `>= 0.0` |
-| `speed_lag_s` | `float` | `0.12` | finite float `>= 0.0` |
-| `latency_s` | `float` | `0.04` | finite float `>= 0.0` |
-| `cam_height_m` | `float` | `0.095` | finite float `> 0.01` |
-| `cam_pitch_deg` | `float` | `3.0` | finite float in `[0.0, 45.0]` |
-| `cam_hfov_deg` | `float` | `78.0` | finite float in `(20.0, 140.0)` |
-| `realism` | `bool` | `True` | `bool` |
-| `seed` | `int` | `42` | integer `>= 0` |
-| `max_duration_s` | `float` | `60.0` | finite float `> 0.0` |
+| `track` | `white` | `white`, `white_reverse`, `pink`, `pink_reverse` | board and direction |
+| `width` | 640 | integer >= 160 | picture width |
+| `height` | 360 | integer >= 120 | picture height |
+| `fps` | 25.0 | > 0 | accepted, but the simulator always runs at the camera's 24.8 |
+| `lane_width_m` | 0.30 | (0.05, 2.0] | scale of the reported metres |
+| `realism` | true | boolean | differences in car and camera, noise |
+| `camera_tilt_spread_deg` | 1.5 | 0.0 to 10.0 | largest camera tilt a seed may draw |
+| `seed` | 42 | integer >= 0 | picks the car, start and noise |
+| `max_duration_s` | 60.0 | > 0 | time limit of a run |
 
-## 2. Track Entity: `TrackLayout`
+Unknown keys are rejected.
 
-- `name: str`
-- `centerline_xy: np.ndarray` (`(N, 2)` float64 closed centerline in meters)
-- `arc_s: np.ndarray` (`(N,)` cumulative arc length in meters)
-- `total_length_m: float`
-- `lane_width_m: float`
-- `map_canvas: np.ndarray` (`(H_map, W_map, 3)` BGR `uint8` top-down track + floor mat)
-- `px_per_m: float`
-- `origin_xy_m: tuple[float, float]` (world `(x, y)` of top-left canvas pixel)
-- `start_pose: tuple[float, float, float]` (`(x, y, yaw_rad)`)
+## 2. Track assets (`fpv_simulator/assets/white/` and `pink/`)
 
-## 3. Physics Entity: `VehicleState`
+- `scene.json`: `start`, `way` (recorded direction), `floor` (`image`, `extent_cm`, `px_per_cm`), `surfaces` (`name`, `ends`, `height`, `solid`, `image`), `gain`
+- `centre.csv`, `outer.csv`, `inner.csv`: the road's lines, x and z in cm
+- `.jpg` files: floor and surface pictures
 
-- `x: float`, `y: float`, `yaw: float`
-- `speed_mps: float` (`>= 0.0`)
-- `steer_rad: float` (`+` = left, `-` = right)
-- `cmd_queue: deque[DrivingCommand]` (buffered commands implementing `latency_s`)
+The road is 10 cm from solid line to solid line; the car is 2.5 cm wide.
 
-## 4. Telemetry Entity: `RaceTelemetry`
+## 3. `VehicleState`
 
-- `track: str`
-- `laps_completed: int`
-- `lap_times_s: tuple[float, ...]`
-- `lane_exits: int`
-- `off_track_frames: int`
-- `mean_abs_offset_m: float`
-- `max_abs_offset_m: float`
-- `distance_m: float`
-- `elapsed_s: float`
-- `passed_min_goal: bool` (`laps_completed >= 1 and lap_times_s[0] < 60.0 and lane_exits == 0`)
-- `to_dict() -> dict[str, Any]`
+`x`, `y` (camera position, m), `yaw` (rad), `speed_mps`, `steer_rad`, `cmd_queue` (commands not yet acting).
+
+## 4. `RaceTelemetry` (saved as `race_telemetry` in `meta.json`)
+
+| Field | Meaning |
+|---|---|
+| `track` | track name |
+| `laps_completed`, `lap_times_s` | finished laps and their times |
+| `successful_laps` | under 60 s with no exit |
+| `lane_exits` | times a whole wheel went past a solid line |
+| `off_track_frames` | pictures during which that was so |
+| `mean_abs_offset_m`, `max_abs_offset_m` | distance of the car's middle from the road's centre |
+| `distance_m`, `elapsed_s` | distance driven, simulated time |
+| `passed_min_goal` | at least one successful lap |

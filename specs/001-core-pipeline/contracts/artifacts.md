@@ -1,18 +1,25 @@
-# Artifact, Configuration & CLI Contracts: `001-core-pipeline`
+# Artifact, Configuration & CLI Contracts: Core Pipeline
 
-## 1. Per-Run Output Directory (`runs/<YYYYMMDD_HHMMSS>_<source>/`)
-If a directory with the same timestamp and source already exists, append `_01`, `_02`, ... so no run ever overwrites another.
+## 1. Run folder
 
-| File | Format | Exact Contract |
-|---|---|---|
-| `raw.mp4` | MP4 (`mp4v`) | Unmodified source frames at exact source `(W, H)` and `source_fps`. |
-| `overlay.mp4` | MP4 (`mp4v`) | Rendered overlay frames at exact source `(W, H)` and `source_fps`. |
-| `log.csv` | UTF-8 CSV | Header `time,frame,wheel,speed`; 1 row per frame in `raw.mp4`; `time` formatted `:.3f`, `frame` integer `0..N-1`, `wheel` and `speed` formatted `:.1f` in `[0.0, 100.0]`. |
-| `meta.json` | UTF-8 JSON | `source`, `frames`, `duration_s`, `mean_fps`, `source_fps`, `fps_fallback_used`, `stopped_reason`, `created_at`, `config` snapshot. |
+- CLI: `runs/<source>/`, for the simulator `runs/sim_<track>/`; with `--config`, the file name is added (`_<name>`).
+- Web app: `runs/<YYYYMMDD_HHMMSS>_<source>/` (`..._sim_<track>` for the simulator).
+- If the folder exists, `_01`, `_02`, ... is appended.
 
-**Parity invariant**: `frame_count(raw.mp4) == frame_count(overlay.mp4) == data_rows(log.csv)`.
+| File | Contract |
+|---|---|
+| `raw.mp4` | `mp4v`, source pictures with nothing drawn, source size and rate |
+| `overlay.mp4` | `mp4v`, drawn pictures, same size and rate |
+| `topdown.mp4` | simulator only: view from above, 640x480 |
+| `log.csv` | header `time,frame,wheel,speed`; `time` with 3 decimals, `wheel` and `speed` with 1; one row per video picture |
+| `meta.json` | `source`, `frames`, `duration_s`, `mean_fps`, `source_fps`, `fps_fallback_used`, `stopped_reason`, `run_dir`, `created_at`, `config`; simulator runs add `race_telemetry`, web runs on the car add `lap_telemetry` |
 
-## 2. Configuration File (`config/default.yaml`)
+`frames` counts processed pictures. In a run with skipped pictures the videos and `log.csv` are longer by the filled places.
+
+## 2. Configuration file
+
+`config/default.yaml` has the sections `run`, `perception`, `control`, `sim`, `car`; `app` is also allowed and not checked. Unknown sections or keys are errors.
+
 ```yaml
 run:
   source: "video"
@@ -23,18 +30,23 @@ run:
   runs_dir: "runs"
   default_fps: 30.0
 ```
-- Unknown keys inside `run:` are rejected with a clear error naming the invalid key.
-- Optional override YAML file (`--config path/to/override.yaml`) deep-merges over `config/default.yaml`.
 
-## 3. CLI Contract (`python -m autonomous_rc_car`)
-```text
-python -m autonomous_rc_car [OPTIONS]
-  --config PATH          Optional YAML override file
-  --video PATH           Override run.video_path
-  --max-duration FLOAT   Maximum source-time duration in seconds (> 0)
-  --realtime             Pace playback to native source FPS
-  --no-record            Disable saving run artifacts
-  --runs-dir PATH        Override base runs output directory
-```
-- Exit code `0` on clean run completion (`eof`, `duration_limit`, or graceful stop).
-- Non-zero exit code with a single clear human-readable message on invalid configuration, missing/unreadable video, or processing error.
+`--config PATH` merges a second file over it.
+
+## 3. CLI (`python -m autonomous_rc_car`)
+
+| Option | Meaning |
+|---|---|
+| `--config PATH` | override file |
+| `--source video\|sim\|car` | where pictures come from |
+| `--video PATH` | `run.video_path` |
+| `--max-duration S` | `run.max_duration_s` |
+| `--realtime` | pace a video at its frame rate |
+| `--no-record` | save nothing |
+| `--runs-dir PATH` | base folder |
+| `--debug-overlay` | diagnostics on the overlay |
+| `--track`, `--no-prompt`, `--seed`, `--no-realism` | simulator, see `004-fpv-simulator` |
+| `--dry-run`, `--manual`, `--no-camera`, `--stream-url`, `--check`, `--check-streams` | car, see `005-car-bridge` |
+| `--web`, `--host`, `--port` | web app, see `006-web-app` |
+
+Exit code `0` after a finished run (also Ctrl-C); non-zero with one error message for bad settings, unreadable input or a failed run.

@@ -1,24 +1,37 @@
-# Quickstart Validation: `003-driving-controller`
+# Quickstart Validation: Driving Controller
 
-All commands run inside the `autonomous-rc-car` Docker container (`/workspace`).
+All commands run on the Mac from the repository folder; they execute in the `autonomous-rc-car` container.
 
-## 1. Run Automated Unit & Integration Tests
+## 1. Tests
+
 ```bash
-docker compose exec app pytest -v
+docker compose exec app pytest tests/unit/test_controller.py tests/unit/test_line_driving.py
+docker compose exec app pytest tests/integration/test_gate2a_video.py tests/integration/test_full_lap.py
 ```
-Expected: all `001-core-pipeline`, `002-lane-perception`, and `003-driving-controller` unit + integration tests (including the closed-loop bicycle sanity test) pass with zero regressions.
 
-## 2. Run Complete Gate 2a Pipeline on Provided FPV Videos
+Expected: all pass; the `pink` lap is marked as a known failure.
+
+## 2. Gate 2a on the recorded video
+
 ```bash
-# Default Gate 2a overlay (yellow center line + Wheel: XX% / Speed: YY% corner box)
 docker compose exec app python -m autonomous_rc_car --video data/videos/4.mp4
-docker compose exec app python -m autonomous_rc_car --video data/videos/8.mp4
-
-# Diagnostic overlay (adds lane edges, ROI, confidence, and controller state)
 docker compose exec app python -m autonomous_rc_car --video data/videos/4.mp4 --debug-overlay
 ```
-Expected:
-- `overlay.mp4` displays both the curved bright yellow center line and a clean corner box showing `Wheel: XX%` and `Speed: YY%` with 100% 1:1 parity across `raw.mp4`, `overlay.mp4`, `log.csv`, and `meta.json`.
-- On driving segments (`4.mp4` frames `0..674`, `8.mp4` all `1455` frames), `wheel` and `speed` remain in `[0, 100]`, steering is smooth without violent chatter, and speed visibly decreases on sharp curves vs. straights.
-- Processing throughput `>= 30 FPS` inside the container.
-- Visual inspection covers straight, sharp-turn, and end-of-video (`FAILSAFE_STOP` / low-confidence) frames.
+
+Expected: `overlay.mp4` in the new run folder shows the yellow centre line and the `Wheel`/`Speed` box; `log.csv` has one row per picture. With `--debug-overlay` a line with state, confidence, offset and curvature is added.
+
+## 3. Simulator
+
+```bash
+docker compose exec app python -m autonomous_rc_car --source sim --track white --no-prompt
+```
+
+Tracks: `white`, `white_reverse`, `pink`, `pink_reverse`. See `004-fpv-simulator`.
+
+## 4. First drive on the real car (open)
+
+1. Set `car.steer_trim` so that the car drives straight in Manual at Wheel 50 %.
+2. Put the car on a straight and start Autonomous. The first seconds teach it the car's speed.
+3. A car with a weak side drives its first turns to that side too wide, then plans for it. This is learned again in every run.
+
+See `005-car-bridge` for connecting to the car and the safety stop.

@@ -1,79 +1,118 @@
 # Results & Conclusions
 **Project:** The Amazing Race · **Assignment To-Do:** #9 (races), #10 (demo), #11 (conclusions)
-**Status:** 📝 Template — fill in as experiments and races are completed. Definitions of all metrics: [EDD](EDD.md).
+**Version:** 2.0 · **Updated:** 2026-12-24
+**Status:** simulator and recorded-video results; no real-car races yet. Metrics are defined in [EDD](EDD.md).
+
+Unless said otherwise, results are from 2026-12-24 with today's code and default settings. "Simulated" means a simulated regular car, not the real one. Test suite: **160 passed, 2 expected failures** (the replay target and the lap on `pink`).
 
 ---
 
 ## 1. Summary
 | Item | Result |
 |---|---|
-| Gate 2a (overlay on real video) | ⬜ passed on ___ |
-| Gate 2b (simulator) | ⬜ passed on ___ |
-| Pass criterion (1 lap < 60 s, no exit) | ⬜ |
-| Best race: laps in 60 s | ___ |
-| Best lap time | ___ s |
-| Success rate (races without exit) | ___ / ___ |
+| Gate 2a (overlay on real video) | works on `data/videos/4.mp4` in our tests; official pass not recorded |
+| Gate 2b (simulator) | built; clean lap on 3 of 4 tracks with the default seed; official pass not recorded |
+| Pass criterion (1 lap < 60 s, no exit) | met in simulation on 3 of 4 tracks; **not tried on the real car** |
+| Best race: laps in 60 s | no real races yet |
+| Best lap time (real car) | not measured yet |
+| Success rate (real races without exit) | not measured yet |
 
 ## 2. Car & Camera Characterization (EDD §4)
+Measured from recordings of the car, before 2026-12-24 runs.
+
 | Experiment | Result |
 |---|---|
-| E-1 Steering map, trim | max steer ___°, trim ___ % |
-| E-2 Speed map, dead-band | max ___ m/s, dead-band ___ % |
-| E-3 Latency (camera / command / processing / total) | ___ / ___ / ___ / ___ ms |
-| E-4 Camera (HFOV, height, pitch, reproj. error) | ___°, ___ m, ___°, ___ px |
+| E-1 Steering, trim | good side about 10 cm radius at 107 steering steps; weak side about 21 cm; car in use needs trim `-21` |
+| E-2 Speed, dead-band | 20 % throttle about 11 cm/s (0.56 to 1.5 times that between runs); dead-band not measured yet |
+| E-3 Latency | about 0.2 s command to motion; processing median about 16 ms; camera delay alone not measured yet |
+| E-4 Camera | model fitted on recordings; reprojection error not measured |
 
 ## 3. Simulator Fidelity (EDD §5)
 | Metric | Target | Result |
 |---|---|---|
-| Mean marking-mask IoU | ≥ 0.6 | |
-| Horizon difference | ≤ 5 % | |
-| Oscillation amplitude difference | ≤ 25 % | |
-| Lap-time difference | ≤ 15 % | |
+| Mean marking-mask IoU | ≥ 0.6 | not measured yet |
+| Horizon difference | ≤ 5 % | not measured yet |
+| Replay of recording 092756: share of 3 s pieces within 5 cm | ≥ 80 % | **74 %** of 70 pieces; median error 3.0 cm |
+| Lap-time difference, sim against real car | ≤ 15 % | not measured yet |
 
-![Sim vs real](media/sim2real.png)
+The simulated car was fitted on the recording that is replayed.
 
-## 4. B-1 Perception Benchmark (real videos, test split)
-| Video | Frames | Detection rate | Mean err (px) | Norm. err (%) | Jitter | FPS |
-|---|---|---|---|---|---|---|
-| | | | | | | |
-| **All** | | | | | | |
+**Real time (web app in Docker on the owner's Mac, recording on):** a 51 s simulator drive ran at 24.9 pictures/s on average; no picture had been skipped when checked at 35 s. A whole 60 s was not timed.
 
-## 5. B-2 Closed-loop Simulator Benchmark (10 seeds per track)
-| Controller | Track | Laps/60 s (mean ± std) | Best lap (s) | Exits | Mean \|e_y\| (cm) | Smoothness | 0-exit seeds |
-|---|---|---|---|---|---|---|---|
-| BL-1 | T1 | | | | | | |
-| BL-2 | T1 | | | | | | |
-| OURS | T1 | | | | | | |
-| OURS | T4 (held-out) | | | | | | |
+## 4. B-1 Perception Benchmark (real video)
+`data/videos/4.mp4` (848×478, 25.04 fps). There is no train/test split and no hand labels.
 
-Ablations:
-| Variant | Laps/60 s | Exits |
-|---|---|---|
-| OURS | | |
-| − latency compensation | | |
-| − speed policy | | |
-| − domain randomization | | |
+| Pictures | Detection rate (confidence ≥ 0.5) | Median line change between pictures (px) | Center error (px) |
+|---|---|---|---|
+| first 675 (the drive) | 99.4 % | 4.7 | not measured yet |
+| all 818 | 99.3 % | 3.0 | not measured yet |
+
+The line position is taken at 85 % of the picture height; it was there in 96 % (first 675) and 95 % (all) of the pictures.
+
+**Time per picture** (owner's Mac, Docker, 400 pictures of `4.mp4`): detector about 12 ms, controller about 4 ms; together median about 16 ms, slowest 31 ms. One camera picture lasts 40 ms.
+
+## 5. B-2 Closed-loop Simulator Benchmark
+**Default seed 42**, limit 45 s, the real detector and controller:
+
+| Track | Lap time (s) | Exits | Result |
+|---|---|---|---|
+| `white` | 33.5 | 0 | clean lap |
+| `white_reverse` | 30.0 | 0 | clean lap |
+| `pink` | — | — | no lap: the road is lost in the first tight U-turn |
+| `pink_reverse` | 32.2 | 0 | clean lap |
+
+**Other seeds**, limit 40 s:
+
+| Track | Seed | Lap time (s) | Exits |
+|---|---|---|---|
+| `white` | 1 | no lap | 2 |
+| `white` | 2 | 33.9 | 1 |
+| `white_reverse` | 1 | 25.7 | 0 |
+| `pink` | 1 | no lap | 3 |
+| `pink` | 2 | 32.3 | 1 |
+| `pink_reverse` | 1 | no lap | 0 |
+
+Of these six runs, three finished a lap and one did so without an exit. 10 seeds per track, mean distance from the center and steering smoothness: not measured yet.
+
+**Steering trim** (simulated regular car that *does* receive `car.steer_trim`, 9 drives each):
+
+| Trim | Laps finished (of 9) | Exits (total) | Average lap in the 6 pairs where both finished (s) |
+|---|---|---|---|
+| -21 | 7 | 6 | 34.4 |
+| 0 | 8 | 4 | 30.1 |
+
+So a car that does not need the trim drives worse with it. The normal simulator gives the simulated car no trim.
+
+Baselines and ablations: not implemented yet.
 
 ## 6. B-3 Real-car Races
-| Run ID | Date | Config | Laps | Exits | Best lap (s) | Notes | Files |
-|---|---|---|---|---|---|---|---|
-| | | | | | | | `runs/<id>/` (raw, overlay, csv) |
+**None with today's controller.**
 
-Aggregate: laps ___ ± ___, success rate ___ %.
+| Run ID | Date | Settings | Laps | Exits | Best lap (s) | Notes | Files |
+|---|---|---|---|---|---|---|---|
+| — | — | — | — | — | — | not raced yet | — |
+
+**Known fault in the recordings of the real car:** `raw.mp4` and `overlay.mp4` play too fast. They are saved at 30 pictures/s, but only about 21 to 25 are processed. In 29 recordings of 2026-12-23 (each with more than 250 pictures) the drive lasted 1.2 to 1.4 times as long as its video. The times in `log.csv` are right. The assignment asks for the original frame rate, so this must be fixed before the races.
+
+**Known fault of the emergency stop:** the stop is sent at once, but in an autonomous run one or two old driving commands followed about 0.5 s later in 11 of 12 tries, directly followed by a stop again (2026-12-24, stand-in for the car). Fix this before the next drive.
 
 ## 7. Class Demo
 | Item | Value |
 |---|---|
-| Date | |
-| Result | laps ___, exits ___ |
-| Recordings | external video link, overlay video, CSV |
+| Date | not held yet |
+| Result | — |
+| Recordings | — |
 
 ## 8. Conclusions
-*Short description of the framework results (To-Do 11):*
-* What worked:
-* What did not work / limitations:
-* Sim-to-real gap observations:
-* Most important parameters for performance:
+These are interim: they come from simulation and one recorded video.
+
+* **What works:** the whole chain (camera picture, road detection, planned line and speed, recording, web app) runs well within the camera's frame time. The yellow line is found on almost every picture of the recorded video. With the default seed the simulated car drives a clean lap on three of the four tracks.
+* **What does not work yet:** the main weakness is **losing the road in tight U-turns**. It stops the lap on `pink`, and with other seeds some cars also fail on other boards. So the car is not yet reliable.
+* **Tied to our roads:** the detector looks for dark lines on a light floor and has the road widths and corner sizes of our two kinds of track built in. With the colors of `4.mp4` reversed it still reported a road in 77 % of the first 675 pictures; whether it was in the right place was not checked. A track with light lines or other sizes is not proven.
+* **Sim-to-real gap:** the replay reaches 74 % against a target of 80 %, on the drive the car was fitted on. Nothing is proven for a new drive.
+* **Important parameters:** how tight the car can turn and how right the steering trim is. A speed result on the real car is missing.
 
 ## 9. Lessons Learned & Future Work
-* 
+* Next: make E-STOP final; save the real car's videos at their real frame rate; keep the road in tight U-turns; drive today's controller on the real car; compare a new real drive with the simulator.
+* Rebuild the training from scratch ([EDD §6](EDD.md#6-training-mechanism)).
+* Measure the camera delay, visual similarity and a second car.

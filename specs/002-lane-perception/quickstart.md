@@ -1,26 +1,28 @@
 # Quickstart Validation: `002-lane-perception`
 
-All commands run inside the `autonomous-rc-car` Docker container (`/workspace`).
+**Updated**: 2026-12-24 | [spec.md](./spec.md)
 
-## 1. Run Automated Unit & Integration Tests
+Run from the repository root; commands execute in the `autonomous-rc-car` container.
+
+## 1. Automated tests
+
 ```bash
-docker compose exec app pytest -v
+docker compose exec app pytest tests/unit/test_road_detector.py tests/unit/test_road_tilt.py \
+  tests/unit/test_road_steadying.py tests/unit/test_off_board.py tests/unit/test_lap_counter.py \
+  tests/unit/test_overlay.py tests/integration/test_gate2a_video.py
 ```
-Expected: all `001-core-pipeline` and `002-lane-perception` unit + integration tests pass with zero regressions.
 
-## 2. Run Yellow Center-Line Perception on Provided FPV Videos
+Expected: all pass.
+
+## 2. Run on the recorded video
+
 ```bash
-# Clean yellow center-line overlay on 4.mp4
 docker compose exec app python -m autonomous_rc_car --video data/videos/4.mp4
-
-# Clean yellow center-line overlay on 8.mp4
-docker compose exec app python -m autonomous_rc_car --video data/videos/8.mp4
-
-# Diagnostic overlay (boundaries + ROI + confidence HUD)
 docker compose exec app python -m autonomous_rc_car --video data/videos/4.mp4 --debug-overlay
 ```
-Expected:
-- Valid detection rate `>= 90%` on on-track driving frames (`4.mp4` frames `0..674`, `8.mp4` all `1455` frames), `0` mid-run polarity flips, anti-jitter smoothness (`median_d1 <= 8.0 px`, `mean_d2 <= 10.0 px`), and genuine curvature (`max |curvature| >= 0.5`).
-- Processing throughput `>= 30 FPS` inside the container.
-- `overlay.mp4` shows a smooth, continuous curved yellow center line (`BGR (0, 255, 255)`) clamped to the visible road span (no off-road hooks) with 1:1 parity across `raw.mp4`, `overlay.mp4`, `log.csv`, and `meta.json`.
-- Visual inspection covers metric-selected worst-case frames (largest jumps, sharpest turns, off-center curves) in addition to nominal frames.
+
+Expected: `overlay.mp4` in the new run folder shows the yellow center line, red edges and `RECORDING`; the second run adds the diagnostic text line.
+
+## 3. Lap counting
+
+Laps are counted only in web app runs on the real car ([006-web-app](../006-web-app/spec.md), [005-car-bridge](../005-car-bridge/spec.md)). The count is shown in the app and saved in `meta.json`.

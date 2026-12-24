@@ -1,38 +1,41 @@
-# Implementation Plan: Real-Time Autonomous Driving Controller & Gate 2a Controls Overlay
+# Implementation Plan: Driving Controller
 
-**Branch**: `003-driving-controller` | **Date**: 2026-12-13 | **Spec**: [spec.md](./spec.md)
-**Input**: Feature specification from `/workspace/specs/003-driving-controller/spec.md`
+**Branch**: `003-driving-controller` | **Date**: 2026-12-13 | **Updated**: 2026-12-24 | **Spec**: [spec.md](./spec.md)
+**Input**: Feature specification from `specs/003-driving-controller/spec.md`
 
 ## Summary
 
-Implement `DrivingController` (`src/autonomous_rc_car/controller.py`) plugging directly into `001-core-pipeline`'s `ControlStage` contract, extend `LaneOverlayRenderer` (`src/autonomous_rc_car/overlay.py`) with a clean Gate 2a `Wheel: XX%` / `Speed: YY%` corner box, add validated `ControlConfig` (`src/autonomous_rc_car/config.py` + `config/default.yaml`), and wire `DrivingController` as the default controller in `cli.py`. Using a Stanley + curvature-feedforward steering law, hyperbolic curve/offset speed modulation, confidence-gated caution/fail-safe stopping, and `dt`-aware anti-chatter smoothing + rate limiting, the system delivers complete **Gate 2a** output at `>= 30 FPS` on CPU and is verified in closed loop against a kinematic bicycle model as well as on `data/videos/4.mp4` and `data/videos/8.mp4`.
+For every camera picture the controller predicts where the car will be when its next command acts, rolls about 1400 steering plans forward from there, and takes the plan whose wheels stay furthest inside the lines. The speed follows from that plan. A small model of the car is corrected while driving.
+
+```text
+road ahead ─┐
+speed, turn ┼─> learn the car ─> predict the pose ─> choose the line ─> choose the speed ─> Wheel %, Speed %
+last commands ┘   (vehicle)         (vehicle)       (line_planner)     (speed_planner)
+```
+
+Moving outside before a corner, turning in early and running out wide are not rules in the code. They come out of comparing the plans. One small extra cost asks for the outside on a straight before a corner, because the corner may be seen late.
 
 ## Technical Context
 
-**Language/Version**: Python 3.11+ (managed via `uv` + `pyproject.toml` + `uv.lock` in `/opt/venv`)
-**Primary Dependencies**: Python standard library (`math`), `numpy` (for tests/vector checks), `opencv-python` (for `LaneOverlayRenderer` corner card text), `PyYAML` (via `001` config loader)
-**Storage**: YAML configuration (`config/default.yaml` `control:` section) + `001` run recordings (`overlay.mp4`, `raw.mp4`, `log.csv`, `meta.json`)
-**Testing**: `pytest` + `pytest-cov` inside `autonomous-rc-car` Docker container
-**Target Platform**: `autonomous-rc-car` Linux Docker container (CPU only, headless, no X11/`cv2.imshow()`)
-**Project Type**: Modular Python package extension under `src/autonomous_rc_car/`
-**Performance Goals**: `>= 30 FPS` end-to-end perception + driving control + Gate 2a overlay + recording on `848x478` videos (`SC-005`)
-**Constraints**: Source-agnostic `ControlStage` (`0%` left, `50%` straight, `100%` right, no reverse), deterministic `FAILSAFE_STOP` on invalid/non-finite/low-confidence inputs, backwards-compatible with all `001` and `002` tests
-**Scale/Scope**: 1 new core module (`controller.py`), 4 targeted updates (`config.py`, `overlay.py`, `cli.py`, `__init__.py`), `config/default.yaml`, 2 new test files (`test_controller.py`, `test_gate2a_video.py`), and compatibility updates to `test_config.py` and `test_overlay.py`
+**Language/Version**: Python 3.11
+**Primary Dependencies**: NumPy, OpenCV (road map in the planner and overlay text)
+**Storage**: `config/default.yaml` (`control:` and `car:` sections); nothing learned is saved
+**Testing**: `pytest` in the `autonomous-rc-car` container; closed-loop laps in `tests/unit/test_line_driving.py` and `tests/integration/test_full_lap.py`
+**Target Platform**: Linux Docker container, CPU only, headless
+**Project Type**: Package inside `src/autonomous_rc_car/`
+**Performance Goals**: below 40 ms per picture; measured about 4 ms on the owner's Mac in Docker
+**Constraints**: source-agnostic, no track in the code, no reverse, safe stop on a bad road
+**Scale/Scope**: one controller, three helper modules
 
 ## Constitution Check
 
-*GATE: Must pass before Phase 0 research. Re-check after Phase 1 design.*
-
-- **I. Container-Only & Reproducible Environment:** PASS — Uses zero new external dependencies outside `uv.lock`; runs 100% headless inside `autonomous-rc-car` Docker.
-- **II. Source-Agnostic Autonomous Core:** PASS — `DrivingController` implements `ControlStage` using only `LanePerceptionResult` and `timestamp_s`; zero source or track-layout branching.
-- **III. Real-Time Autonomy & Assignment Contracts:** PASS — `wheel ∈ [0, 100]` (`50%` = straight), `speed ∈ [0, 100]` (no reverse), renders yellow center line + `Wheel: XX%` / `Speed: YY%` onto `overlay.mp4`, and logs 1:1 `<time, frame, wheel, speed>` to `log.csv` at `>= 30 FPS`.
-- **IV. Safety & Fail-Safe Operation:** PASS — Immediate `FAILSAFE_STOP` (`speed=0.0`, `wheel=50.0`) on `valid=False`, `confidence < min_confidence`, or non-finite inputs, plus `CAUTION` slowdown on reduced confidence.
-- **V. KISS & Student Accessibility:** PASS — Simple physics-based Stanley + curvature law with all 15 tunable parameters externalized in `config/default.yaml` (`control:`).
-- **VI. Realistic Simulation & Generalizable Tuning:** PASS — Source-agnostic controller transfers directly to `004-fpv-simulator` (Gate 2b) and `006-car-bridge`, verified in closed loop with a kinematic bicycle test.
-- **VII. Verification Before Advancement (test-verified per feature):** PASS — Unit tests (polarity, speed slowdown, fail-safe, `NaN`/`dt` edge cases, anti-chatter, closed-loop bicycle convergence), config validation tests, overlay tests, and `4.mp4`/`8.mp4` Gate 2a integration tests executed inside Docker.
-- **Fixed Constraints (`src/autonomous_rc_car/`):** PASS — All modules live under `src/autonomous_rc_car/`.
-
-*Post-Phase 1 re-check:* All gates remain PASS; `PipelineConfig.control` defaults cleanly when `control:` is absent, preserving backwards compatibility.
+- **I. Container-only**: PASS, no extra dependency.
+- **II. Source-agnostic**: PASS. The controller sees only `LanePerceptionResult` and the picture time. The car model comes from the configuration.
+- **III. Assignment contracts**: PASS. Wheel and Speed percentages, no reverse.
+- **IV. Safety**: PASS. `FAILSAFE_STOP` on a bad road or bad numbers, crawl speed when unsure.
+- **V. KISS**: PASS. Modules with one job each. The driver's settings are in `config/default.yaml`; the constants of the planner and the car model stand at the top of their modules.
+- **VI. Generalizable tuning**: PASS. Tuned with several kinds of car in both directions, checked with cars not used for tuning.
+- **VII. Verified**: PASS for tests and simulation; the drive on the real car is open (`tasks.md`).
 
 ## Project Structure
 
@@ -40,40 +43,44 @@ Implement `DrivingController` (`src/autonomous_rc_car/controller.py`) plugging d
 
 ```text
 specs/003-driving-controller/
-├── plan.md              # This file (/speckit-plan command output)
-├── research.md          # Phase 0 output (/speckit-plan command)
-├── data-model.md        # Phase 1 output (/speckit-plan command)
-├── quickstart.md        # Phase 1 output (/speckit-plan command)
-├── contracts/           # Phase 1 output (/speckit-plan command)
-│   ├── interfaces.md    # DrivingController & Gate 2a LaneOverlayRenderer contracts
-│   └── config_and_cli.md # control: YAML schema & CLI default wiring
-└── tasks.md             # Phase 2 output (/speckit-tasks command - NOT created by /speckit-plan)
+├── spec.md, plan.md, research.md, data-model.md, quickstart.md, tasks.md
+├── contracts/interfaces.md, contracts/config_and_cli.md
+└── checklists/requirements.md
 ```
 
 ### Source Code (repository root)
 
 ```text
-config/
-└── default.yaml                           # Add control: section
-
+config/default.yaml                     # control: and car: settings
 src/autonomous_rc_car/
-├── __init__.py                            # Export DrivingController, ControlConfig
-├── config.py                              # Add ControlConfig dataclass + validation
-├── controller.py                          # NEW: Stanley + curvature DrivingController (ControlStage)
-├── overlay.py                             # Add clean Gate 2a Wheel/Speed corner box (+ state in debug)
-└── cli.py                                 # Wire DrivingController(cfg.control) as default controller
-
+├── driving_controller/
+│   ├── __init__.py                     # exports DrivingController, real_car
+│   ├── controller.py                   # safe stop, rate limits, uses the three below
+│   ├── vehicle.py                      # car model, learning of weak sides and drift, prediction
+│   ├── line_planner.py                 # choice of the line
+│   └── speed_planner.py                # speed along the line and throttle for it
+├── core_pipeline/{contracts,config}.py # perception result, command, ControlConfig
+├── lane_perception/overlay.py          # Wheel/Speed corner box
+├── cli.py                              # DrivingController for video, sim and car
+└── web_app/session.py                  # the same for web runs
 tests/
-├── unit/
-│   ├── test_config.py                     # Update extras test (use sim:) + ControlConfig fail-fast tests
-│   ├── test_controller.py                 # NEW: Steering/speed, fail-safe, dt, anti-chatter, bicycle closed-loop
-│   └── test_overlay.py                    # Verify Gate 2a Wheel/Speed corner box & debug HUD placement
-└── integration/
-    └── test_gate2a_video.py               # NEW: End-to-end Gate 2a on 4.mp4 & 8.mp4 (overlay + log.csv + FPS)
+├── unit/test_controller.py             # safe stop, caution, odd input, reset
+├── unit/test_line_driving.py           # car model, learning, line, speed, closed-loop laps
+├── integration/test_gate2a_video.py    # 4.mp4: overlay, log.csv, smoothness, speed
+└── integration/test_full_lap.py        # simulator lap with real lane detection
 ```
 
-**Structure Decision**: Add one focused module (`controller.py`) under `src/autonomous_rc_car/` and extend `config.py`, `overlay.py`, and `cli.py`, preserving the flat KISS layout from `001` and `002`.
+**Structure Decision**: one folder `driving_controller/`; `controller.py` is the only part the rest of the program calls, together with `real_car`.
+
+## How one update works
+
+1. Stop at once if the road or a number is unusable.
+2. Take the time step since the last picture (1/30 s if unknown, at most 0.25 s).
+3. Update the steering the car is really in, the speed estimate and the learned car model.
+4. Predict the pose and turn when the new command starts to act.
+5. Plan the line along the path, then aim the wheel at where the plan is going after the steering lag.
+6. Take the safe speed of the plan (crawl speed in `CAUTION`), turn it into throttle, and apply the rate limits and `max_speed`.
 
 ## Complexity Tracking
 
-> No Constitution Check violations; nothing to justify.
+> No Constitution Check violations.

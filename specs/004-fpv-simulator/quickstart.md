@@ -1,25 +1,30 @@
-# Quickstart Validation: `004-fpv-simulator` (Gate 2b)
+# Quickstart: `004-fpv-simulator`
 
-All commands run inside the `autonomous-rc-car` Docker container (`/workspace`).
+Run from the repository root; tests and commands run in the `autonomous-rc-car` container.
 
-## 1. Run Automated Unit & Integration Tests
+## 1. Tests
+
 ```bash
-docker compose exec app pytest -v
+docker compose up -d
+docker compose exec app pytest tests/unit/test_room_track.py tests/unit/test_replay.py tests/unit/test_sim_checks.py tests/integration/test_gate2b_sim.py tests/integration/test_full_lap.py -rxs
 ```
-Expected: all `001`, `002`, `003`, and `004` unit + integration tests pass with zero regressions.
 
-## 2. Run Closed-Loop Gate 2b Simulation via CLI
+Expected: all pass, except two expected failures (xfail): the replay target (80 %) and the lap on `pink`. Add `-s` to see lap times and the replay share.
+
+## 2. Watch a drive
+
 ```bash
-# Default Gate 2b run (white mat oval, mild camera realism ON, 60s max)
-docker compose exec app python -m autonomous_rc_car --source sim
-
-# Alternate built-in tracks & dark-mat style
-docker compose exec app python -m autonomous_rc_car --source sim --track s_curve
-docker compose exec app python -m autonomous_rc_car --source sim --track hairpin
-docker compose exec app python -m autonomous_rc_car --source sim --sim-style light_on_dark --no-record
+./drive.sh --web
 ```
-Expected:
-- Completes `>= 1` full lap in `< 60 s` with `0` lane exits on the default track, and completes laps across `oval`, `s_curve`, and `hairpin`.
-- `overlay.mp4` shows realistic simulated FPV frames with the bright yellow center line and `Wheel: XX%` / `Speed: YY%` box at 100% 1:1 parity with `raw.mp4`, `log.csv`, and `meta.json` (including `race_telemetry`).
-- Headless throughput `>= 30 FPS` on CPU inside Docker.
-- Visual inspection of extracted `overlay.mp4` frames confirms realistic road perspective, horizon, yellow center line, and `Wheel`/`Speed` card.
+
+Open `http://localhost:8000`, keep the source on the simulator, pick a track and tap **Start Autonomous**. The camera view and the map appear side by side. See [006-web-app](../006-web-app/quickstart.md).
+
+## 3. Command line
+
+```bash
+./drive.sh --source sim --track white
+./drive.sh --source sim --track all
+./drive.sh --source sim --track pink_reverse --seed 7 --no-realism --no-record
+```
+
+Each run prints a `race_telemetry:` line. Recorded runs go to `runs/sim_<track>/` with `raw.mp4`, `overlay.mp4`, `topdown.mp4`, `log.csv` and `meta.json`. Command-line runs are not paced to the clock.

@@ -1,58 +1,40 @@
 # Interface Contracts: `004-fpv-simulator`
 
-## 1. `TrackLayout` & `build_track`
-Lives in `src/autonomous_rc_car/tracks.py`:
+All under `src/autonomous_rc_car/fpv_simulator/`.
+
+## 1. Building a simulator
+
 ```python
-@dataclass(frozen=True)
-class TrackLayout:
-    name: str
-    centerline_xy: np.ndarray
-    arc_s: np.ndarray
-    total_length_m: float
-    lane_width_m: float
-    map_canvas: np.ndarray
-    px_per_m: float
-    origin_xy_m: tuple[float, float]
-    start_pose: tuple[float, float, float]
-
-    def project_pose(self, x: float, y: float) -> tuple[float, float, float]:
-        """Return (s_arc_m, signed_offset_m, tangent_yaw_rad) for world (x, y)."""
-
-def build_track(
-    name: str,
-    lane_width_m: float = 0.30,
-    style: str = "dark_on_light",
-    custom_mat_path: str | None = None,
-    custom_mat_width_m: float = 4.0,
-) -> TrackLayout: ...
+def make_simulator(sim: SimConfig, car: CarConfig | None = None, *, draw_ahead: bool = False) -> RoomTrackSimulator
+ROOM_TRACKS  # track name -> (asset folder, +1 or -1 direction)
 ```
 
-## 2. `FpvSimulator` (implements both `FrameSource` and `CommandSink`)
-Lives in `src/autonomous_rc_car/sim.py`:
+## 2. `RoomTrackSimulator` (`FrameSource` and `CommandSink`)
+
 ```python
-class FpvSimulator:
-    def __init__(self, cfg: SimConfig | None = None) -> None: ...
+name -> "sim"      fps -> 24.8      size -> (width, height)
+skipped: int                       # pictures passed over to keep real time
 
-    @property
-    def name(self) -> str: ...  # "sim"
-    @property
-    def fps(self) -> float: ...
-    @property
-    def size(self) -> tuple[int, int]: ...
-
-    def read(self) -> Frame | None: ...
-    def send(self, cmd: DrivingCommand) -> None: ...
-    def stop(self) -> None: ...
-    def close(self) -> None: ...
-
-    def reset(
-        self,
-        seed: int | None = None,
-        start_offset_m: float = 0.0,
-        start_heading_rad: float = 0.0,
-    ) -> None: ...
-    def telemetry(self) -> RaceTelemetry: ...
-    def state(self) -> VehicleState: ...
+read() -> Frame | None             # None after close() or max_duration_s
+send(cmd: DrivingCommand) -> None  # take the command and drive to the next picture
+keep_up(clock_s: float) -> None    # clock time since the start; late pictures are not drawn
+stop() -> None                     # car stands, waiting commands are dropped
+close() -> None
+reset(seed=None, start_offset_m=0.0, start_heading_rad=0.0, start_ahead_m=0.0) -> None
+state() -> VehicleState
+telemetry() -> RaceTelemetry
+render_topdown(size=(640, 480)) -> np.ndarray
 ```
-- **Deterministic**: identical `SimConfig` and `seed` produce identical frames, commands, and `RaceTelemetry`.
-- **Pipeline-compatible**: `read()` renders the current pose (`None` once `elapsed_s >= max_duration_s` or closed); `send(cmd)` steps physics and telemetry by `1 / fps`.
+
+Same settings, seed and commands give the same pictures and telemetry when `keep_up` is not used.
+
+## 3. `RoomScene`
+
+```python
+RoomScene(track: str, width: int, height: int)   # track is the asset folder: "white" or "pink"
+render(x, z, heading, pitch=0.0, roll=0.0, motion=(0.0, 0.0), samples=3) -> np.ndarray
+```
+
+## 4. Telemetry
+
+`VehicleState` and `RaceTelemetry` (`to_dict()`) are in `telemetry.py`; see [data-model.md](../data-model.md).

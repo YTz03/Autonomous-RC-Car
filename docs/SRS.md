@@ -1,36 +1,44 @@
 # Software Requirements Specification (SRS)
 **Project:** The Amazing Race — Real-time Autonomous Control of an FPV RC Car
-**Version:** 1.0 · **Status:** Draft for review · **Standard:** adapted from IEEE 830 / ISO/IEC/IEEE 29148
-
-| Version | Date | Author | Change |
-|---|---|---|---|
-| 1.0 | 2026-12-13 | Team | Initial version |
+**Version:** 2.0 · **Updated:** 2026-12-24 · **Standard:** adapted from IEEE 830 / ISO/IEC/IEEE 29148
 
 ---
 
 ## 1. Introduction
 
 ### 1.1 Purpose
-This document specifies the requirements of a software framework that autonomously drives a mini RC car around a printed track using only the video of the car's on-board FPV camera. It is the reference for design ([SDD](SDD.md)), testing ([STD](STD.md)) and evaluation ([EDD](EDD.md)).
+This document states what the system must do and how far it does it today. It is the reference for design ([SDD](SDD.md)), testing ([STD](STD.md)) and evaluation ([EDD](EDD.md)). The detailed specification of each part is in `specs/001` to `specs/006`.
 
 ### 1.2 Intended audience
 Development team, course staff (lecturer/TAs), and future students who reuse the repository.
 
 ### 1.3 Product scope
-The product ("the System") receives FPV frames from one of three sources — a **recorded video**, a **simulator**, or the **live RC-car camera** — detects the lane, computes the lane center line, and outputs **Wheel %** and **Speed %** commands in real time. It overlays the results on the video, records all runs, offers a smartphone web interface, and includes a simulator plus tools for tuning, benchmarking and testing.
+The system reads FPV pictures from one of three sources (a **recorded video**, a **simulator**, or the **live RC-car camera**), finds the road, and computes **Wheel %** and **Speed %** commands in real time. It draws the result on the video, records runs, offers a web app for phone and desktop, and can drive the car by hand.
 
 **Primary objective:** maximize the number of laps completed in 60 s without leaving the lane.
 **Minimum objective (pass):** one full lap in < 60 s without leaving the lane.
 
+Neither objective has been shown on the real car yet.
+
 ### 1.4 Definitions
 See the glossary in [docs/README.md](README.md#glossary). Key conventions:
-* **Wheel %** ∈ [0, 100]: 0 = full left, 50 = straight, 100 = full right.
-* **Speed %** ∈ [0, 100]: 0 = stop, 100 = maximum forward speed. No reverse.
-* **Lane:** the drivable region the car must stay in. Default: the full road between the two solid outer boundary lines; configurable to a single lane (between a boundary and the dashed center marking) — *to be confirmed with course staff* (see A-5).
+* **Wheel %** in [0, 100]: 0 = full left, 50 = straight, 100 = full right.
+* **Speed %** in [0, 100]: 0 = stop, 100 = maximum forward speed. No reverse when the car drives itself.
+* **Lane:** the road between the two solid lines (to be confirmed with course staff, see A-5).
+* **Lane exit (simulator):** a whole wheel is past a solid line.
+
+**Status values** used below:
+
+| Status | Meaning |
+|---|---|
+| Done | Built and working |
+| Partly | Built, but something in the requirement is missing, weak or not proven |
+| Open | Not met or not measured yet |
+| Planned | Not built; to be built later |
 
 ### 1.5 References
 1. Ex4 assignment: "The Amazing Race: Real-time Autonomous Control of RC cars", Ariel University.
-2. Provided FPV videos (course folder) and the course "starting point" code for RC-car control.
+2. Provided FPV video and the course "starting point" code for RC-car control (`naomital/my-car-control`).
 3. IEEE Std 830-1998, ISO/IEC/IEEE 29148:2018.
 
 ---
@@ -43,64 +51,67 @@ flowchart LR
     subgraph Sources
       V["Recorded FPV video"]
       S["Simulator"]
-      C["RC car FPV camera"]
+      C["RC car FPV camera (RTSP)"]
     end
-    V --> P["Perception<br/>(lane detection)"]
+    V --> P["Lane perception"]
     S --> P
     C --> P
-    P --> K["Controller<br/>(Wheel %, Speed %)"]
-    K --> A{"Actuator"}
-    A -->|video mode| N["None (display only)"]
-    A -->|sim mode| S
-    A -->|car mode| R["RC car"]
-    P --> O["Overlay + Recorder"]
+    P --> K["Driving controller<br/>(Wheel %, Speed %)"]
+    K --> A{"Command receiver"}
+    A -->|video| N["None (display only)"]
+    A -->|sim| S
+    A -->|car, UDP| R["RC car"]
+    P --> O["Overlay + recorder"]
     K --> O
-    U["Phone web app"] <--> K
+    U["Web app (phone or desktop)"] <--> K
     O --> U
+    U -->|manual mode| R
 ```
 
 ### 2.2 Product functions (summary)
-1. Acquire frames from video / simulator / car camera.
-2. Detect lane boundaries and compute the lane center line.
-3. Compute steering (Wheel %) and throttle (Speed %) commands.
-4. Draw overlay (yellow center line, Wheel/Speed text) and display it live.
-5. Record original video, overlay video and per-frame CSV.
-6. Simulate an FPV RC car on a replica of the real track.
-7. Send commands to the physical car safely (E-STOP, watchdog).
-8. Provide a smartphone web UI.
-9. Tune parameters automatically and benchmark performance.
+1. Read pictures from a video, the simulator or the car camera.
+2. Find the road and its center line.
+3. Plan a line and compute steering (Wheel %) and throttle (Speed %).
+4. Draw the overlay (yellow center line, red edge lines, Wheel/Speed box).
+5. Record the original video, the overlay video, a command CSV and run information.
+6. Simulate the car's camera and motion on the two real boards.
+7. Send commands to the car safely (stop, watchdog, dry run).
+8. Provide a web app, including manual driving.
+
+Automatic tuning and benchmarking (FR-9) were removed and will be rebuilt from scratch.
 
 ### 2.3 User classes
 | User | Description | Main needs |
 |---|---|---|
-| **Student operator** (non-CS) | Runs races / demos | One-command install & run, phone UI, big Start/E-STOP buttons |
-| **Developer** (team) | Modifies algorithms | Modular code, config file, debug views, tests |
-| **Course staff** (TA/lecturer) | Evaluates | Recorded evidence (videos, CSV), live demo, documentation |
+| **Student operator** (non-CS) | Runs races and demos | One command to start, phone UI, big Start and E-STOP buttons |
+| **Developer** (team) | Modifies algorithms | Separate components, config file, debug text, tests |
+| **Course staff** (TA/lecturer) | Evaluates | Recorded evidence (videos, CSV), live demo, documents |
 
 ### 2.4 Operating environment
-* Laptop: Windows 10/11, macOS 12+, or Ubuntu 22.04+; Python ≥ 3.10; no GPU required.
-* Smartphone with a modern browser on the same Wi-Fi network as the laptop.
-* Mini RC car with FPV camera supplied by the course; printed track mat (see assignment images).
+* A laptop with Docker (Docker Desktop on Windows or macOS). The program runs in the project's container with Python 3.11; no GPU is needed.
+* On macOS, Docker needs the *Local Network* permission to reach the car.
+* A phone with a modern browser on the same Wi-Fi network as the laptop.
+* The course's mini RC car with its Wi-Fi FPV camera, and a printed or home-made track.
 
 ### 2.5 Design & implementation constraints
-| ID | Constraint |
-|---|---|
-| CON-1 | **KISS**: usable by a typical (non-CS) student; minimal dependencies (Python, OpenCV, NumPy, Flask, PyYAML). |
-| CON-2 | **No human in the loop** during a race: after pressing Start, all control is computed autonomously. |
-| CON-3 | Real-time operation on a standard laptop CPU. |
-| CON-4 | The car communication protocol is defined by the course "starting point" code and may not be modified. |
-| CON-5 | The final track may differ from the practice track: no hard-coded track geometry in the driving logic. |
-| CON-6 | No reverse commands. |
+| ID | Constraint | Today |
+|---|---|---|
+| CON-1 | **KISS**: usable by a typical (non-CS) student; few dependencies (Python, OpenCV, NumPy, SciPy, Flask, PyYAML). | Kept |
+| CON-2 | **No human in the loop** during a race: after Start, all control is computed by the program. | Kept: the web app refuses manual input and setting changes during an autonomous run |
+| CON-3 | Real-time operation on a standard laptop CPU. | Kept (see NFR-1) |
+| CON-4 | The car protocol is defined by the course "starting point" code and may not be modified. | Kept |
+| CON-5 | The final track may differ from the practice track: no hard-coded track geometry in the driving logic. | Partly: the controller holds no track, but lane perception has the road widths and corner sizes of the home-made mat and the course track built in |
+| CON-6 | No reverse commands in autonomous driving. | Kept. Manual mode can reverse |
 
 ### 2.6 Assumptions & dependencies
 | ID | Assumption |
 |---|---|
-| A-1 | The track is flat and has visible boundary markings (white lines, red/white curbs, dashed center line) on a dark surface. |
-| A-2 | The FPV video can be received by the laptop with latency ≤ 150 ms. |
-| A-3 | The car accepts steering and throttle commands at ≥ 20 Hz. |
+| A-1 | The track is flat, with dark lines (solid edge, dashed center, solid edge) on a lighter floor. To be confirmed for the race track: the first plan expected light lines on a dark mat. |
+| A-2 | The FPV video reaches the laptop with latency of 150 ms or less (not measured). |
+| A-3 | The car accepts steering and throttle commands at 20 Hz. |
 | A-4 | Indoor lighting is roughly constant during a race. |
-| A-5 | "Stay in the lane" means the car's wheels stay inside the drivable region defined in §1.4 (to be confirmed with staff). |
-| A-6 | A top-down photo of the track mat can be taken to build the simulator. |
+| A-5 | "Stay in the lane" means the wheels stay within the two solid lines (to be confirmed with staff). |
+| A-6 | Photos of the real boards and their room are available to build the simulator. |
 
 ---
 
@@ -109,142 +120,153 @@ flowchart LR
 Priority: **M** = Must (needed to pass), **S** = Should (needed to compete well), **C** = Could (nice to have).
 
 ### FR-1 Frame acquisition
-| ID | Requirement | Pri |
-|---|---|---|
-| FR-1.1 | The System shall read recorded FPV videos (MP4/AVI/MOV) frame by frame at their native frame rate. | M |
-| FR-1.2 | The System shall receive rendered FPV frames from the simulator. | M |
-| FR-1.3 | The System shall receive the live video stream of the RC car camera. | M |
-| FR-1.4 | All sources shall implement one common interface delivering `(image, frame_index, timestamp)`. | M |
-| FR-1.5 | For live sources, the System shall always process the most recent frame (drop stale frames) to minimize latency. | S |
+| ID | Requirement | Pri | Status |
+|---|---|---|---|
+| FR-1.1 | Read recorded FPV videos (MP4/AVI/MOV) picture by picture, with times at their native frame rate; real-time pacing on request. | M | Done |
+| FR-1.2 | Receive rendered FPV pictures from the simulator. | M | Done |
+| FR-1.3 | Receive the live RTSP video of the RC car camera. | M | Done |
+| FR-1.4 | All sources share one interface that delivers `(image, frame_index, timestamp_s)`. | M | Done |
+| FR-1.5 | For live sources, always process the newest picture and drop old ones. | S | Done |
 
 ### FR-2 Lane perception
-| ID | Requirement | Pri |
-|---|---|---|
-| FR-2.1 | The System shall detect the lane boundaries in each frame. | M |
-| FR-2.2 | The System shall compute the lane center line as a curve in image and vehicle coordinates. | M |
-| FR-2.3 | The System shall output, per frame: lateral offset, heading error, curvature, a look-ahead target point, and a confidence value ∈ [0, 1]. | M |
-| FR-2.4 | If only one boundary is visible, the System shall estimate the center line using a lane-width prior. | M |
-| FR-2.5 | If no boundary is visible, the System shall report `valid = false` / confidence 0 and keep the last estimate for at most `hold_frames` frames. | M |
-| FR-2.6 | Detection thresholds and geometry (ROI, color ranges, IPM points, lane width) shall be configurable without code changes. | M |
-| FR-2.7 | The System should support the different marking types of the track: solid white lines, red/white curbs, dashed center line. | S |
-| FR-2.8 | The System could offer a debug view (binary mask, bird's-eye view, detected boundaries). | C |
+| ID | Requirement | Pri | Status |
+|---|---|---|---|
+| FR-2.1 | Detect the lane boundaries in each picture. | M | Partly: works on the provided video; the road can be lost in tight U-turns |
+| FR-2.2 | Compute the lane center line as a curve in image coordinates and in meters on the floor. | M | Done |
+| FR-2.3 | Output per picture: valid flag, confidence in [0, 1], offset, heading, curvature, the road ahead in meters and the road width. | M | Partly: measured turning is too small and curvature can be 0 in bends |
+| FR-2.4 | If only one boundary is visible, still estimate the center line using the known road width. | M | Partly: can be lost when little more than the outer line is in view; no test for this case alone |
+| FR-2.5 | If the lines are out of view, keep the road for a limited distance and time, then report `valid = false` with confidence 0. | M | Done |
+| FR-2.6 | Detection settings can be changed without code changes. | M | Partly: road width, contrast, debug text, board check and tilt search are settings; the camera floor model and track shapes are in the code |
+| FR-2.7 | Handle the marking types of the track: solid edge lines and a dashed center line. | S | Partly: dark lines on a light floor only; white lines on dark ground and red/white curbs are not handled |
+| FR-2.8 | Offer a debug view. | C | Partly: `--debug-overlay` adds a text line (state, confidence, offset, curvature); no mask or top view |
+| FR-2.9 | Count the real car's laps from the camera picture (start line or finish strip, otherwise the start view). | S | Partly: counted in the web app only; tested on made-up pictures, and a last lap can be missed |
 
 ### FR-3 Control
-| ID | Requirement | Pri |
-|---|---|---|
-| FR-3.1 | The System shall compute a Wheel command ∈ [0, 100] % (50 = straight). | M |
-| FR-3.2 | The System shall compute a Speed command ∈ [0, 100] % with no reverse. | M |
-| FR-3.3 | The Speed command shall decrease with path curvature, steering magnitude and low perception confidence. | S |
-| FR-3.4 | If the lane is lost for longer than `lost_timeout` (default 0.5 s), Speed shall be set to 0. | M |
-| FR-3.5 | Commands shall be rate-limited / smoothed to avoid oscillation. | S |
-| FR-3.6 | The same controller code and parameters shall be used for video, simulator and real car (only the configuration may differ). | M |
-| FR-3.7 | The controller should compensate for the measured end-to-end latency. | S |
-| FR-3.8 | Maximum speed and steering gains shall be adjustable at runtime. | S |
+| ID | Requirement | Pri | Status |
+|---|---|---|---|
+| FR-3.1 | Compute a Wheel command in [0, 100] % (50 = straight). | M | Done |
+| FR-3.2 | Compute a Speed command in [0, 100] % with no reverse. | M | Done |
+| FR-3.3 | Speed decreases with the tightness of the planned line, little room beside the wheels and low confidence, and the car slows down before a corner. | S | Done |
+| FR-3.4 | Stop at once (straight wheels, Speed 0) when the road is invalid, the path is missing, a value is not a number or confidence is below `control.min_confidence`; crawl below `control.caution_confidence`. | M | Done |
+| FR-3.5 | Limit how fast steering and throttle change. | S | Done |
+| FR-3.6 | The same controller code and settings are used for video, simulator and real car. | M | Done |
+| FR-3.7 | Compensate for the delay from picture to steering. | S | Done: it plans from where the car will be |
+| FR-3.8 | The maximum speed can be changed without code changes. | S | Partly: set in the web app or the config file before a run, not during an autonomous run |
+| FR-3.9 | Choose a line over the road ahead that keeps all four wheels between the solid lines. | M | Partly: met on simulated test tracks and three of the four simulator tracks; not on `pink`; not shown on the real car |
+| FR-3.10 | Start every run from a regular car and learn weak sides, drift and speed while driving. | S | Partly: tested in simulation; no second real car has been tried |
 
 ### FR-4 Overlay & display
-| ID | Requirement | Pri |
-|---|---|---|
-| FR-4.1 | The System shall draw the computed lane center line on the frame in **yellow**. | M |
-| FR-4.2 | The System shall print the current commands on the frame in the format `Wheel: XX%` / `Speed: YY%`. | M |
-| FR-4.3 | The overlay shall be displayed live (desktop window and/or web stream). | M |
-| FR-4.4 | The overlay should show status information: FPS, confidence, controller state, lap count and race timer. | S |
+| ID | Requirement | Pri | Status |
+|---|---|---|---|
+| FR-4.1 | Draw the computed lane center line in **yellow** (and the edge lines in red) on a copy of the picture. | M | Done |
+| FR-4.2 | Print the current commands on the picture as `Wheel: XX%` / `Speed: YY%`. | M | Done |
+| FR-4.3 | Show the overlay live. | M | Done: in the web app (there is no desktop window) |
+| FR-4.4 | Show status information: FPS, confidence, controller state, lap count and race timer. | S | Partly: shown beside the video in the web app; only the debug text draws state and confidence on the video |
+| FR-4.5 | Every view names its source: `SIMULATOR`, `REAL CAR` or `RECORDING`. | S | Done |
 
 ### FR-5 Recording
-| ID | Requirement | Pri |
-|---|---|---|
-| FR-5.1 | Each run shall save the **original** video (`raw.mp4`). | M |
-| FR-5.2 | Each run shall save the **overlay** video (`overlay.mp4`). | M |
-| FR-5.3 | Each run shall save a CSV (`log.csv`) with columns `time,frame,wheel,speed`, **one row per original frame**, at the original frame rate. | M |
-| FR-5.4 | Each run shall save `meta.json` with config snapshot, software version (git commit), source, date and summary metrics. | S |
-| FR-5.5 | Runs shall be stored in `runs/<YYYYMMDD_HHMMSS>_<source>/`. | S |
-| FR-5.6 | The System could save an extended debug log (offset, heading, curvature, confidence, state) in `debug.csv`. | C |
+| ID | Requirement | Pri | Status |
+|---|---|---|---|
+| FR-5.1 | Each recorded run saves the **original** video (`raw.mp4`), with nothing drawn on it. | M | Done |
+| FR-5.2 | Each recorded run saves the **overlay** video (`overlay.mp4`). | M | Done |
+| FR-5.3 | Each recorded run saves `log.csv` with columns `time,frame,wheel,speed`, **one row per video picture**, at the video frame rate. | M | Partly: right for recorded videos and the simulator. The real car's videos are saved at 30 pictures/s although fewer are processed, so they play too fast; the times in `log.csv` are right |
+| FR-5.4 | Each run saves `meta.json` with the settings, source, date, summary and the software version (git commit). | S | Partly: the git commit is not saved |
+| FR-5.5 | Each run gets its own folder under `runs/` and never overwrites another. | S | Done |
+| FR-5.7 | Simulator runs also save `topdown.mp4`, a view from above. | S | Done |
+
+Recording can be switched off (`run.record`, `--no-record`).
 
 ### FR-6 Simulator
-| ID | Requirement | Pri |
-|---|---|---|
-| FR-6.1 | The simulator shall render FPV frames of a flat track from a top-down texture image of the real track mat. | M |
-| FR-6.2 | Camera height, pitch, field of view, resolution, frame rate and lens distortion shall be configurable and calibrated to the real FPV camera. | M |
-| FR-6.3 | Vehicle motion shall follow a kinematic bicycle model with configurable wheelbase, max steering angle, max speed, actuator lag and command latency. | M |
-| FR-6.4 | The simulator shall accept the same Wheel/Speed commands as the real car. | M |
-| FR-6.5 | The simulator shall detect lane exits using a drivable-area mask. | M |
-| FR-6.6 | The simulator shall count laps, measure lap times and support a 60 s race mode. | M |
-| FR-6.7 | New tracks shall be addable as data (texture + mask + centerline + start pose) without code changes. | S |
-| FR-6.8 | The simulator shall support headless, faster-than-real-time execution for tuning. | S |
-| FR-6.9 | The simulator should support appearance randomization (brightness, blur, noise, camera jitter). | S |
+| ID | Requirement | Pri | Status |
+|---|---|---|---|
+| FR-6.1 | Render FPV pictures of the two real boards (white and pink) in their room, from the car's current position. | M | Done |
+| FR-6.2 | The camera resembles the real FPV camera, and can be adjusted. | M | Partly: picture size and tilt spread are settings; the rest is fitted in the code |
+| FR-6.3 | Vehicle motion follows the delay and turning limits of the real car. | M | Partly: fitted on recordings of one car and fixed in the code; the replay target is not met (NFR-13) |
+| FR-6.4 | Accept the same Wheel/Speed commands, turned into the same bytes, as the real car. | M | Done |
+| FR-6.5 | Detect lane exits (a whole wheel past a solid line). | M | Done |
+| FR-6.6 | Count laps, measure lap times and support a 60 s run. | M | Done |
+| FR-6.7 | New tracks can be added as data without code changes. | S | Open: the two boards are built in the code |
+| FR-6.8 | Run without pacing to the clock, faster than real time. | S | Done: command-line runs are not paced |
+| FR-6.9 | Vary the car and camera between runs (seed) and add noise and video-link damage; can be switched off. | S | Done |
 
 ### FR-7 Real-car interface
-| ID | Requirement | Pri |
-|---|---|---|
-| FR-7.1 | The System shall send Wheel/Speed commands to the RC car at ≥ 20 Hz. | M |
-| FR-7.2 | The System shall provide an emergency stop that sets Speed = 0 within one control cycle. | M |
-| FR-7.3 | If no valid command is produced for `watchdog_timeout` (default 0.3 s) or the video stream is lost, the System shall stop the car. | M |
-| FR-7.4 | The mapping from Wheel/Speed % to the car's native command values (incl. trim and dead-band) shall be configurable. | M |
+| ID | Requirement | Pri | Status |
+|---|---|---|---|
+| FR-7.1 | Send Wheel/Speed commands to the car at 20 Hz or more. | M | Done |
+| FR-7.2 | Provide an emergency stop that sets Speed = 0 within one control cycle. | M | Partly: the stop is sent at once, but in an autonomous run one or two old driving commands can follow about 0.5 s later, directly followed by a stop again (OI-10); the automated test only checks under 0.35 s |
+| FR-7.3 | Stop the car if no new command arrives within `car.watchdog_timeout_s` (0.3 s) or the video stream is silent for `car.stream_timeout_s` (1.5 s). | M | Done |
+| FR-7.4 | The mapping from Wheel/Speed % to the car's bytes (trim, dead-band, limits) is configurable. | M | Done |
+| FR-7.5 | Manual driving from the terminal and the web app, stopping when the keys are released or input stops. | S | Done |
+| FR-7.6 | A dry run reads the camera and records, but sends nothing to the car. | S | Done |
+| FR-7.7 | Check the connection to the car (`--check`, `--check-streams`). | S | Done |
 
 ### FR-8 Web application
-| ID | Requirement | Pri |
-|---|---|---|
-| FR-8.1 | The System shall serve a web page usable on a smartphone browser on the same network. | M |
-| FR-8.2 | The page shall let the user select the source (video/sim/car) and Start/Stop a run. | M |
-| FR-8.3 | The page shall show the live overlay stream. | S |
-| FR-8.4 | The page shall show a large, always-visible **E-STOP** button. | M |
-| FR-8.5 | The page shall provide sliders for max speed, steering gain and look-ahead distance. | S |
-| FR-8.6 | The page shall display telemetry: FPS, Wheel, Speed, confidence, lap count, race timer. | S |
-| FR-8.7 | The page could list recorded runs and allow downloading their files. | C |
+| ID | Requirement | Pri | Status |
+|---|---|---|---|
+| FR-8.1 | Serve a web page usable on a phone browser on the same network. | M | Partly: built for phone and desktop; no recorded check on a real phone with the real car |
+| FR-8.2 | Let the user select the source (simulator, recording, real car) and track, and Start/Stop a run. | M | Done |
+| FR-8.3 | Show the live overlay stream, and for the simulator the map from above. | S | Done |
+| FR-8.4 | Show a large, always-visible **E-STOP** button. | M | Done |
+| FR-8.5 | Offer settings (maximum speed, debug overlay, recording) with apply for the session, save to `config/default.yaml` and reset; offer steering trim and speed cap for manual driving. | S | Done |
+| FR-8.6 | Display FPS, Wheel, Speed, confidence, timer, laps and exits. | S | Done |
+| FR-8.7 | List recorded runs and allow downloading their files. | C | Done |
 
 ### FR-9 Training, benchmark & tools
-| ID | Requirement | Pri |
-|---|---|---|
-| FR-9.1 | A tool shall tune controller parameters automatically in the simulator. | S |
-| FR-9.2 | A tool shall benchmark closed-loop performance in the simulator (laps/min, exits, offset statistics). | M |
-| FR-9.3 | A tool shall benchmark perception on real videos against hand-labeled frames. | S |
-| FR-9.4 | A labeling tool shall allow clicking lane-center points on video frames. | S |
-| FR-9.5 | A calibration tool shall compute the bird's-eye (IPM) transform from 4 clicked points or from camera parameters. | M |
+The earlier training was removed and will be rebuilt from scratch.
+
+| ID | Requirement | Pri | Status |
+|---|---|---|---|
+| FR-9.1 | A tool tunes controller settings automatically in the simulator (training). | S | Planned: to be rebuilt from scratch |
+| FR-9.2 | A tool benchmarks closed-loop performance in the simulator (laps/min, exits, offset statistics). | M | Planned: each simulator run reports laps, exits and offset, and tests drive whole laps, but there is no benchmark tool |
+| FR-9.3 | A tool benchmarks perception on real videos. | S | Planned: one test checks detection rate and steadiness on `data/videos/4.mp4`, but there is no benchmark tool |
 
 ---
 
 ## 4. Non-Functional Requirements
 
-| ID | Category | Requirement | Measure |
-|---|---|---|---|
-| NFR-1 | Performance | Perception + control processing time per frame | ≤ 20 ms mean, ≤ 33 ms p95 at 640×480 on a 4-core laptop CPU |
-| NFR-2 | Performance | Processing rate | ≥ source frame rate (≥ 30 FPS) |
-| NFR-3 | Latency | End-to-end latency (photon → command received by car) | ≤ 150 ms (target ≤ 100 ms) |
-| NFR-4 | Reliability | Pass criterion on the class track | 1 lap < 60 s, 0 exits, in ≥ 4 of 5 consecutive attempts |
-| NFR-5 | Robustness | Perception detection rate on provided videos | ≥ 95 % of frames with confidence ≥ 0.5 |
-| NFR-6 | Accuracy | Center-line error on labeled real frames | ≤ 10 % of lane width (mean) |
-| NFR-7 | Safety | Default max speed cap; E-STOP; watchdog; lost-lane stop | Verified by tests RT-04, RT-05, IT-06 |
-| NFR-8 | Usability | Install + first run by a non-CS student following the README | ≤ 15 minutes |
-| NFR-9 | Usability | Number of commands to start a race | 1 (`python run.py`) + 1 tap (Start) |
-| NFR-10 | Portability | Supported OS | Windows, macOS, Linux; Python ≥ 3.10 |
-| NFR-11 | Maintainability | Modular design; all parameters in one YAML file | Unit-test coverage ≥ 70 % for `perception/`, `control/`, `sim/` |
-| NFR-12 | Reproducibility | Every run reproducible from its `meta.json` | Config + seed + git commit stored |
-| NFR-13 | Sim fidelity | Visual similarity between simulator and real frames at matched pose | Line-mask IoU ≥ 0.6 (see EDD E-5) |
+| ID | Category | Requirement | Measure | Status |
+|---|---|---|---|---|
+| NFR-1 | Performance | Perception + control time per picture | 20 ms mean or less, 33 ms p95 or less on a laptop CPU | Done: 16 ms mean, 27 ms p95 on `4.mp4` (848×478, Docker on a Mac, 2026-12-24); no automated test of this limit |
+| NFR-2 | Performance | Processing rate | At least the source frame rate | Done: a test requires 30 pictures per second or more on `4.mp4` with recording |
+| NFR-3 | Latency | End-to-end latency (picture to command received by the car) | 150 ms or less (target 100 ms) | Open: not measured as stated. About 0.2 s was seen from a command to visible motion, which includes the car's own response |
+| NFR-4 | Reliability | Pass criterion on the class track | 1 lap < 60 s, 0 exits, in at least 4 of 5 attempts | Open: no real-car results recorded |
+| NFR-5 | Robustness | Detection rate on provided videos | At least 95 % of driving pictures with confidence 0.5 or more | Done: 99 % on the driving part of `4.mp4` (measured 2026-12-24; the test requires 90 % at 0.4) |
+| NFR-6 | Accuracy | Center-line error on labeled real pictures | 10 % of lane width or less (mean) | Planned: there are no labeled pictures |
+| NFR-7 | Safety | Speed cap, E-STOP, watchdog, stop on lost lane | Automated tests (see [STD](STD.md)) | Partly: tested without the car; field tests are not recorded |
+| NFR-8 | Usability | Install and first run by a non-CS student following the README | 15 minutes or less | Open: no usability test yet |
+| NFR-9 | Usability | Steps to start a run | 1 command (`./drive.sh --web`) and at most 2 taps | Done |
+| NFR-10 | Portability | Supported systems | Windows, macOS, Linux through Docker; Python 3.11 or later | Partly: only macOS use is recorded |
+| NFR-11 | Maintainability | Separate components, settings in one YAML file | Unit-test coverage of at least 70 % for `lane_perception/`, `driving_controller/`, `fpv_simulator/` | Partly: coverage has not been measured; detector, planner and car-model constants are in the code |
+| NFR-12 | Reproducibility | A run can be reproduced from its `meta.json` | Settings, seed and git commit stored | Partly: settings and seed are stored and unpaced simulator runs repeat exactly; no git commit |
+| NFR-13 | Sim fidelity | The simulator resembles the real video and car | Replaying a real drive, the car is within 5 cm after 3 s in at least 80 % of pieces | Partly: 74 % on one recording; visual similarity is judged by eye only |
 
 ---
 
 ## 5. External Interface Requirements
 
 ### 5.1 User interfaces
-* **Phone web page** (FR-8): one screen — source selector, Start/Stop, E-STOP, live video, sliders, telemetry.
-* **Desktop window** (optional): OpenCV window showing the overlay; keys: `space` pause, `q` quit, `d` toggle debug view.
+* **Web page** (FR-8), port 8000: a video view (with the map for the simulator), telemetry, E-STOP, and four tabs: Autonomous, Manual, Tuning, Runs.
+    * Manual mode keys: `W` forward, `S` reverse, `A`/`D` steer, `Space` E-STOP; on phones, touch pads.
+* **Command line**: `python -m autonomous_rc_car` with `--source video|sim|car`, `--video`, `--track`, `--seed`, `--no-realism`, `--no-prompt`, `--config`, `--max-duration`, `--realtime`, `--no-record`, `--runs-dir`, `--debug-overlay`, `--web`, `--host`, `--port`, and for the car `--dry-run`, `--manual`, `--no-camera`, `--stream-url`, `--check`, `--check-streams`. `./drive.sh` runs it inside the container.
+* **Terminal manual mode** (`--manual`): `W`, `S`, `A`, `D`, `C` center, `+`/`-` speed cap, `[`/`]` trim, `Space` E-STOP, `Q` quit.
 
 ### 5.2 Hardware interfaces
-* RC car FPV camera stream (protocol per course "starting point": e.g. Wi-Fi HTTP/RTSP stream or USB video receiver).
-* RC car command channel (per course "starting point": e.g. Wi-Fi/UDP, Bluetooth, or a microcontroller connected to the transmitter).
+* Camera: RTSP over the car's Wi-Fi, `rtsp://172.16.11.1/live/ch00_1` (TCP port 554).
+* Commands: UDP to `172.16.11.1:23458`, 16-byte packets; byte 9 steering, byte 10 throttle, byte 14 XOR checksum of bytes 9 to 11.
 
 ### 5.3 Software interfaces
 | Interface | Format |
 |---|---|
-| Configuration | `config/default.yaml` (+ optional override file) |
-| Track definition | folder with `texture.png`, `mask.png`, `centerline.csv`, `track.yaml` |
-| Run log | `log.csv` (`time,frame,wheel,speed`), `meta.json` |
-| Web API | HTTP/JSON + MJPEG stream (see [SDD §8](SDD.md#8-web-application--api)) |
+| Configuration | `config/default.yaml`, sections `run`, `perception`, `control`, `sim`, `car` (+ optional `--config` override file) |
+| Simulator tracks | `white`, `white_reverse`, `pink`, `pink_reverse` |
+| Run folder | `raw.mp4`, `overlay.mp4`, `log.csv`, `meta.json`, and `topdown.mp4` for the simulator |
+| Web API | HTTP/JSON, server-sent events (`/api/events`) and MJPEG streams (`/api/video.mjpg`, `/api/map.mjpg`); see [SDD](SDD.md) |
 
 ### 5.4 Data requirements — CSV log
 | Column | Type | Unit | Description |
 |---|---|---|---|
-| `time` | float | s | Time of the frame relative to run start (video mode: `frame / fps`) |
-| `frame` | int | – | 0-based index of the original frame |
+| `time` | float | s | Time of the picture from the source's start |
+| `frame` | int | – | 0-based picture number |
 | `wheel` | float | % | Commanded steering, 0–100, 50 = straight |
 | `speed` | float | % | Commanded throttle, 0–100 |
 
@@ -252,36 +274,43 @@ Priority: **M** = Must (needed to pass), **S** = Should (needed to compete well)
 
 ## 6. Acceptance Criteria
 
-| ID | Criterion | Evidence |
-|---|---|---|
-| AC-1 | **Gate 2a**: on a provided FPV video, the System displays in real time a yellow center line and Wheel/Speed values. | Live demo + `overlay.mp4` + `log.csv` |
-| AC-2 | **Gate 2b**: the same controller drives the simulated car on the replica track for ≥ 1 lap without exit; simulator frames visually resemble the real video. | Live demo + side-by-side video + IoU report |
-| AC-3 | **Pass**: the real car completes 1 lap in < 60 s without leaving the lane, autonomously. | Race recording (raw, overlay, CSV) + external video |
-| AC-4 | All races are recorded with raw video, overlay video and CSV at the original frame rate. | `runs/` folders |
-| AC-5 | A non-CS student can install and run the System from the README. | Usability test US-01 ([STD](STD.md)) |
-| AC-6 | All deliverable documents exist in the repository. | `docs/` |
+| ID | Criterion | Evidence | State |
+|---|---|---|---|
+| AC-1 | **Gate 2a**: on a provided FPV video, the system shows in real time a yellow center line and Wheel/Speed values. | Live demo + `overlay.mp4` + `log.csv` | Works on `data/videos/4.mp4` |
+| AC-2 | **Gate 2b**: the same controller drives the simulated car for at least 1 lap without exit; simulator pictures resemble the real video. | Live demo + simulator run folder | Partly: `white`, `white_reverse`, `pink_reverse` with the default seed; not `pink` |
+| AC-3 | **Pass**: the real car completes 1 lap in < 60 s without leaving the lane, on its own. | Race recording (raw, overlay, CSV) + external video | Open |
+| AC-4 | All races are recorded with original video, overlay video and CSV. | `runs/` folders | Recorder built, but car videos have the wrong frame rate; no race recorded as evidence yet |
+| AC-5 | A non-CS student can install and run the system from the README. | Usability test US-01 ([STD](STD.md)) | Open |
+| AC-6 | All deliverable documents exist in the repository. | `docs/` | Present; real-car results are missing in [RESULTS](RESULTS.md) |
 
 ---
 
 ## 7. Traceability to the Assignment
 
-| Assignment item | Requirements |
-|---|---|
-| Guideline 1 – full lap < 1 min, stay in lane | FR-2, FR-3, FR-7, NFR-4, AC-3 |
-| Guideline 2a – real-time middle line in yellow + controls | FR-1.1, FR-2, FR-3, FR-4, AC-1 |
-| Guideline 2b – FPV simulation close to the real video | FR-6, NFR-13, AC-2 |
-| Guideline 3 – maximize laps | FR-3.3, FR-3.7, FR-9.1 |
-| Guideline 4 – no human in the loop | CON-2, FR-3.6, FR-7 |
-| Guideline 5 – KISS & fun | CON-1, FR-8, NFR-8, NFR-9 |
-| Requirement 2 – simple smartphone web app | FR-8 |
-| To-Do 9 – record original, overlay, CSV | FR-5 |
-| To-Do 7 – training & benchmark | FR-9, [EDD](EDD.md) |
-| To-Do 8 – testing strategy | [STD](STD.md) |
+| Assignment item | Requirements | State |
+|---|---|---|
+| Guideline 1 – full lap < 1 min, stay in lane | FR-2, FR-3, FR-7, NFR-4, AC-3 | Open on the real car |
+| Guideline 2a – real-time middle line in yellow + controls | FR-1.1, FR-2, FR-3, FR-4, AC-1 | Done |
+| Guideline 2b – FPV simulation close to the real video | FR-6, NFR-13, AC-2 | Partly |
+| Guideline 3 – maximize laps | FR-3.3, FR-3.7, FR-3.9, FR-9.1 | Partly; training planned |
+| Guideline 4 – no human in the loop | CON-2, FR-3.6, FR-7 | Done |
+| Guideline 5 – KISS & fun | CON-1, FR-8, NFR-8, NFR-9 | Partly: usability not tested |
+| Requirement 2 – simple smartphone web app | FR-8 | Done; phone check not recorded |
+| To-Do 9 – record original, overlay, CSV | FR-5 | Partly: wrong frame rate for the real car |
+| To-Do 7 – training & benchmark | FR-9, [EDD](EDD.md) | Planned |
+| To-Do 8 – testing strategy | [STD](STD.md) | Done |
 
 ## 8. Open Issues
 | # | Issue | Owner |
 |---|---|---|
-| OI-1 | Confirm the exact definition of "the lane" (full road vs. single lane). | Team → TA |
-| OI-2 | Starter protocol obtained (`naomital/my-car-control`: `rtsp://172.16.11.1/live/ch00_1`, UDP `172.16.11.1:23458`, 16-byte XOR-checksum packet); verify steering polarity (`invert`) and safe max throttle byte empirically on our physical car. | Team |
-| OI-3 | Measure lane width, car wheelbase, camera height/pitch/FOV. | Team ([EDD E-1…E-4](EDD.md)) |
+| OI-1 | Confirm the exact definition of "the lane" (today: between the two solid lines). | Team → TA |
+| OI-2 | The protocol works and `car.steer_trim` is -21 for the car in use. Still to check on the car: a drive with the full steering range and a safe maximum throttle. | Team |
+| OI-3 | The car model comes from recordings of one car; no second car has been measured, nor the end-to-end latency. | Team |
 | OI-4 | Clarify race rules: start position, what counts as an exit, number of attempts. | TA |
+| OI-5 | On the `pink` simulator track the road is lost in a tight U-turn, so the lap is not completed. | Team |
+| OI-6 | Lane perception: measured turning too small, curvature 0 in some bends, a last lap can miss the count. | Team |
+| OI-7 | The replay target of the simulator (NFR-13) is not met, and needs a new real drive to prove it. | Team |
+| OI-8 | Rebuild training and benchmarking from scratch (FR-9). | Team |
+| OI-9 | Save the real car's videos at their real frame rate (FR-5.3). | Team |
+| OI-10 | After E-STOP or Stop in an autonomous run, the picture still being processed can send a driving command once more (FR-7.2). Fix before the next drive. | Team |
+| OI-11 | Find out what the race track looks like: line color, road width, corners (CON-5, A-1). | Team → TA |

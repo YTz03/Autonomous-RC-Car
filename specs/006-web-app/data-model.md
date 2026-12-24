@@ -1,78 +1,57 @@
 # Data Model: `006-web-app`
 
-## 1. `WebSessionState` (Runtime State Machine in `session.py`)
-| Field | Type | Default | Constraints |
-| --- | --- | --- | --- |
-| `mode` | `str` | `"IDLE"` | One of `{"IDLE", "AUTONOMOUS", "MANUAL", "ESTOP"}` |
-| `source` | `str | None` | `None` | One of `{"video", "sim", "car"}` or `None` when `IDLE`/`ESTOP` |
-| `dry_run` | `bool` | `False` | Boolean |
-| `camera_active` | `bool` | `False` | Boolean |
-| `error` | `str | None` | `None` | Last user-facing error message or `None` |
-| `run_dir` | `str | None` | `None` | Active/last run directory path or `None` |
+**Spec**: [spec.md](./spec.md) | **Updated**: 2026-12-24
 
-### State Transitions (`SessionManager`)
-- `IDLE` → `AUTONOMOUS` (`POST /api/autonomous/start`): validates `RunLaunchRequest`, starts background `Pipeline` thread. Mode switching is **locked** (`409`) until stopped.
-- `IDLE` → `MANUAL` (`POST /api/manual/start`): opens `RCCarActuator` + `ManualDriveSession` + optional `CarCameraSource`, starts `50 ms` watchdog tick thread. Mode switching is **locked** (`409`) until stopped.
-- `AUTONOMOUS` → `IDLE`: on `POST /api/stop`, natural `EOF`/`duration_limit`, or error (always calls `sink.stop()` / `close()`).
-- `MANUAL` → `IDLE`: on `POST /api/stop` (calls `ManualDriveSession.close()`).
-- `*` (`IDLE` | `AUTONOMOUS` | `MANUAL` | `ESTOP`) → `ESTOP` (`POST /api/estop`): immediately sets `stop_event` / calls `ManualDriveSession.estop()`, halts hardware within `< 0.2 s`. Starting a new run transitions cleanly out of `ESTOP` once active threads have joined.
+## 1. Session modes (`session.py`)
 
-## 2. `RunLaunchRequest` (`POST /api/autonomous/start`)
-| Field | Type | Default | Constraints |
-| --- | --- | --- | --- |
-| `source` | `str` | `"sim"` | One of `{"video", "sim", "car"}` |
-| `video_path` | `str | None` | `None` | Must exist inside workspace when `source == "video"` |
-| `track` | `str` | `"oval"` | One of `{"oval", "s_curve", "hairpin", "tight_circuit"}` |
-| `dry_run` | `bool` | `False` | Boolean (used when `source == "car"`) |
-| `record` | `bool | None` | `None` | Optional override for `run.record` |
-| `debug_overlay` | `bool | None` | `None` | Optional override for `perception.debug_overlay` |
-| `realtime` | `bool` | `True` | Boolean (`True` paces `video`/`sim` for live browser viewing) |
-| `max_duration_s` | `float | None` | `None` | `> 0.0` or `None` |
+- `IDLE` → `AUTONOMOUS` or `MANUAL` (start); refused with 409 while another is active.
+- `AUTONOMOUS` → `IDLE` on stop, end of video, time limit or error.
+- `MANUAL` → `IDLE` on stop.
+- Any mode → `ESTOP` on E-STOP. A new start or stop leaves it.
 
-## 3. `TelemetrySnapshot` (`GET /api/state` & `GET /api/events`)
-| Field | Type | Constraints |
-| --- | --- | --- |
-| `mode` | `str` | `{"IDLE", "AUTONOMOUS", "MANUAL", "ESTOP"}` |
-| `source` | `str | None` | Active source or `None` |
-| `frames` | `int` | `>= 0` |
-| `fps` | `float` | `>= 0.0` |
-| `wheel` | `float` | `0.0 <= wheel <= 100.0` (`50.0` = straight) |
-| `speed` | `float` | `0.0 <= speed <= 100.0` |
-| `command_state` | `str` | `"IDLE"`, `"DRIVING"`, `"CAUTION"`, `"FAILSAFE_STOP"`, `"MANUAL"`, `"MANUAL_REVERSE"`, `"ESTOP"` |
-| `confidence` | `float` | `0.0 <= confidence <= 1.0` |
-| `elapsed_s` | `float` | `>= 0.0` |
-| `laps_completed` | `int` | `>= 0` (simulator runs) |
-| `lane_exits` | `int` | `>= 0` (simulator runs) |
-| `steer_trim` | `int` | `-64 <= steer_trim <= 64` |
-| `manual_speed_cap` | `float` | `5.0 <= manual_speed_cap <= 100.0` |
-| `camera_active` | `bool` | Boolean |
-| `dry_run` | `bool` | Boolean |
-| `run_dir` | `str | None` | Path string or `None` |
-| `error` | `str | None` | Error string or `None` |
+## 2. Start request (`POST /api/autonomous/start`)
 
-## 4. `ManualInputEvent` (`POST /api/manual/input`)
-| Field | Type | Default | Constraints |
-| --- | --- | --- | --- |
-| `wheel` | `float` | `50.0` | Finite float clamped to `[0.0, 100.0]` (`50.0` = straight) |
-| `speed` | `float` | `0.0` | Finite float clamped to `[0.0, 100.0]` (bounded by `manual_speed_cap`) |
-| `reverse` | `bool` | `False` | Boolean (`True` only allowed in `MANUAL` mode) |
+| Field | Default | Rule |
+|---|---|---|
+| `source` | `sim` | `sim`, `video`, `car` |
+| `track` | `white` | `white`, `white_reverse`, `pink`, `pink_reverse` |
+| `video_path` | none | used by `video`; the file must exist |
+| `dry_run` | false | car: send nothing |
+| `record` | from config | boolean |
+| `debug_overlay` | from config | boolean |
+| `realtime` | true | pace simulator or video to the clock |
+| `max_duration_s` | none | > 0; the simulator otherwise uses `sim.max_duration_s` |
 
-## 5. `ConfigUpdateRequest` (`POST /api/config` & `POST /api/config/save`)
-Validated subset of tunable YAML parameters (all validated by `core_pipeline.config.load_config()`):
-- `control.max_speed` (`10.0..100.0`), `control.min_speed` (`0.0..control.max_speed`), `control.k_offset` (`>= 0.0`), `control.k_heading` (`>= 0.0`), `control.steer_smoothing` (`(0.0..1.0]`)
-- `perception.debug_overlay` (`bool`)
-- `run.record` (`bool`)
-- `car.steer_trim` (`int` in `[-64..64]`), `car.manual_speed_pct` (`5.0..100.0`)
+## 3. Telemetry snapshot (`GET /api/state`, `GET /api/events`)
 
-## 6. `RecordedRunSummary` (`GET /api/runs`)
-| Field | Type | Constraints |
-| --- | --- | --- |
-| `run_id` | `str` | Single directory name inside `runs/` (no `/` or `..`) |
-| `source` | `str` | Source name from `meta.json` (or `"unknown"`) |
-| `created_at` | `str` | ISO timestamp or directory mtime |
-| `frames` | `int` | `>= 0` |
-| `duration_s` | `float` | `>= 0.0` |
-| `mean_fps` | `float` | `>= 0.0` |
-| `laps_completed` | `int | None` | Optional sim metric |
-| `lane_exits` | `int | None` | Optional sim metric |
-| `files` | `list[str]` | Subset of `["raw.mp4", "overlay.mp4", "topdown.mp4", "log.csv", "meta.json"]` present on disk |
+`mode`, `source`, `track` (simulator only), `frames`, `fps`, `skipped` (simulator), `wheel`, `speed`, `command_state`, `confidence`, `elapsed_s`, `laps_completed` (simulator, or real car from the camera), `lane_exits` (simulator), `steer_trim`, `manual_speed_cap`, `camera_active`, `dry_run`, `run_dir`, `error`.
+
+## 4. Options (`GET /api/options`)
+
+- `videos`: `.mp4`, `.avi`, `.mov` files in `data/videos/`
+- `tracks`: the four track names, white first
+- `config`: the tunable settings below
+
+## 5. Tunable settings
+
+```json
+{"control": {"max_speed": 70.0},
+ "perception": {"debug_overlay": false},
+ "run": {"record": true},
+ "car": {"steer_trim": -21, "manual_speed_pct": 40.0},
+ "dirty": false}
+```
+
+The page's controls: Max Speed (slider 15 to 100), Debug Overlay, Record Run, Steering Trim (-64 to 64), Manual Speed Cap (5 to 100). `POST /api/config` takes `section.key` entries or section objects, checked by `load_config()`.
+
+## 6. Manual input (`POST /api/manual/input`)
+
+`wheel` (default 50), `speed` (default 0, limited by the speed cap), `reverse` (default false). The page uses wheel 15 for left and 85 for right.
+
+## 7. Recorded run (`GET /api/runs`)
+
+`run_id`, `source`, `created_at`, `frames`, `duration_s`, `mean_fps`, `laps_completed` and `lane_exits` (simulator runs, else null), `files` (of `overlay.mp4`, `raw.mp4`, `topdown.mp4`, `log.csv`, `meta.json`).
+
+A real-car run saves `lap_telemetry` (`laps_completed`, `lap_frames`, `lap_sources`) in `meta.json`; the runs list does not show it.
+
+Web run folders are named `runs/<date>_<time>_<source>`, with the track added for the simulator.

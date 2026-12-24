@@ -1,14 +1,14 @@
 # Specification Quality Checklist: Core Pipeline, Contracts, Configuration & Run Recorder
 
-**Purpose**: Validate specification completeness and quality before proceeding to planning
+**Purpose**: Check that the specification is complete and matches the program
 **Created**: 2026-12-13
-**Feature**: [spec.md](file:///Users/jonathantzfania/Desktop/Autonomous%20RC-car/specs/001-core-pipeline/spec.md)
+**Updated**: 2026-12-24
+**Feature**: [spec.md](../spec.md)
 
 ## Content Quality
 
-- [x] No implementation details (languages, frameworks, APIs)
-- [x] Focused on user value and business needs
-- [x] Written for non-technical stakeholders
+- [x] Focused on what the user needs and why
+- [x] Plain language; technical detail is in `plan.md`, `contracts/` and `data-model.md`
 - [x] All mandatory sections completed
 
 ## Requirement Completeness
@@ -16,20 +16,10 @@
 - [x] No [NEEDS CLARIFICATION] markers remain
 - [x] Requirements are testable and unambiguous
 - [x] Success criteria are measurable
-- [x] Success criteria are technology-agnostic (no implementation details)
-- [x] All acceptance scenarios are defined
 - [x] Edge cases are identified
-- [x] Scope is clearly bounded
-- [x] Dependencies and assumptions identified
+- [x] Scope, dependencies and assumptions are named
 
 ## Feature Readiness
 
-- [x] All functional requirements have clear acceptance criteria
-- [x] User scenarios cover primary flows
-- [x] Feature meets measurable outcomes defined in Success Criteria
-- [x] No implementation details leak into specification
-
-## Notes
-
-- All 16 quality items pass (`NO_MARKERS`, `NO_IMPL_LEAKS`).
-- Ready for `/speckit-clarify` (or `/speckit-plan` if no clarifications are needed).
+- [x] User scenarios cover the main flows
+- [x] Tested by unit and integration tests

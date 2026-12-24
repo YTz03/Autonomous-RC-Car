@@ -1,141 +1,149 @@
-# Feature Specification: Realistic FPV Car & Track Simulator (Gate 2b)
+# Feature Specification: FPV Car and Track Simulator (Gate 2b)
 
 **Feature Branch**: `004-fpv-simulator`
 **Created**: 2026-12-13
-**Status**: Draft
-**Input**: User description: "004-fpv-simulator: Realistic low-mounted FPV car and track simulator closely matching physical video and mini RC car behavior, driven in closed loop by 002-lane-perception and 003-driving-controller across multiple changeable tracks with lap/lane-exit telemetry (Gate 2b)."
+**Updated**: 2026-12-24
+**Status**: Implemented. Open: replay target (SC-006), full lap on the pink board (SC-007), real-time check over a whole 60 s (SC-002), other seeds, comparison with a new real drive.
+**Input**: User description: "004-fpv-simulator: Realistic low-mounted FPV car and track simulator closely matching physical video and mini RC car behavior, driven in closed loop by 002-lane-perception and 003-driving-controller across multiple changeable tracks with lap/lane-exit telemetry (Gate 2b)." Later: "we need an objective simulator that doesn't depend on the video but where we can test the controller and all the parts working like in real driving"
 
 ## Clarifications
 
 ### Session 2026-12-13
 
-- Q: Which track appearance should the simulator use by default? → A: White mat with black solid edges and black dashed center on a dark floor (matching `4.mp4`/`8.mp4`), with dark-mat light/colored markings selectable in configuration.
-- Q: Which track layouts should the simulator support? → A: 3 built-in closed-loop tracks (`oval`, `s_curve`, `hairpin`) plus optional custom top-down mat image loading via configuration.
-- Q: Should camera/lighting realism effects (mild blur, noise, brightness, slight camera jitter) be enabled by default? → A: Mild camera realism ON by default (subtle blur, noise, brightness, and camera jitter matching real FPV footage), toggleable off via configuration.
+- Q: Should camera and lighting effects (blur, noise, brightness, camera shake) be on by default? → A: Yes, mild realism is on by default and can be switched off in the configuration.
+
+### Session 2026-12-23 (the owner)
+
+- Q: What is a successful lap? → A: A lap is successful when it takes under 60 s and no wheel goes completely past a solid line.
+- Q: Which tracks? → A: The white and pink boards, both directions.
+- Q: New recordings on the real car? → A: Not for now. Check against the recordings we have and mark what stays unproven.
+- Q: Manual driving of the simulator? → A: Not needed; left out.
+
+### Session 2026-12-24 (the owner)
+
+- Only a regular car is simulated.
+
+## Why
+
+Testing on the real car is slow and hard to compare. The simulator lets us see the controller and every other part work as they would on the board, and it shows the drive both through the camera and from above, so it cannot be mistaken for a replayed recording.
 
 ## User Scenarios & Testing *(mandatory)*
 
-### User Story 1 - Closed-Loop Autonomous Driving via Same Pipeline (Priority: P1)
+### User Story 1 - Let the controller drive, with every part as on the real car (Priority: P1)
 
-As a student demonstrating Gate 2b, I want the simulator to plug directly into the existing pipeline so that the exact same lane perception (`002`) and driving controller (`003`) drive the virtual RC car in closed loop, complete autonomous laps without human intervention, and record `raw.mp4`, `overlay.mp4`, `log.csv`, and `meta.json`.
+As a student showing Gate 2b, I want the same road detection (`002-lane-perception`) and controller (`003-driving-controller`) as on the real car to drive the simulated car on its own.
 
-**Why this priority**: Demonstrating an FPV simulation closely matching physical video/car behavior driven by the same control solution is the core deliverable of Assignment Milestone Gate 2b.
-
-**Independent Test**: Can be fully tested by running the pipeline with `--source sim` inside the project container and verifying the car completes at least 1 full lap in under 60 simulated seconds with zero lane exits while recording 1:1 `raw.mp4`, `overlay.mp4`, `log.csv`, and `meta.json`.
+**Independent Test**: Run a simulator drive on each track and compare the parts and settings with a real-car run.
 
 **Acceptance Scenarios**:
 
-1. **Given** the default simulated track and unchanged `002` perception + `003` controller, **When** a closed-loop simulation runs for up to 60 simulated seconds, **Then** the virtual car completes at least 1 full lap with 0 lane exits and never leaves the track.
-2. **Given** recording is enabled during a simulated run, **When** the run completes, **Then** `raw.mp4`, `overlay.mp4` (showing the yellow center line and `Wheel`/`Speed` box), `log.csv`, and `meta.json` are saved with 100% 1:1 frame parity.
+1. **Given** a simulator run, **When** it goes on, **Then** the road detection and controller are the real car's, fed only with the simulated camera picture.
+2. **Given** recording is on, **When** the run ends, **Then** the camera video, the video with the drawn road and `Wheel`/`Speed` box, the video from above, the command log and the run information are saved.
+3. **Given** no recordings and no earlier runs on the computer, **When** a simulator drive is started, **Then** it works.
 
 ---
 
-### User Story 2 - Realistic Mini RC Car Dynamics (Priority: P1)
+### User Story 2 - A car that behaves like the real one (Priority: P1)
 
-As a developer validating control behavior before touching the physical car, I want the virtual car to respond realistically to `Wheel %` (`0%` left, `50%` straight, `100%` right) and `Speed %` (`0%` stop, forward only) including steering geometry, actuator lag, and command latency so that gains tuned in simulation transfer reliably to the real car.
+As a developer, I want the simulated car to take the same steering and throttle bytes as the real car, with its delay and turning limits, so that what works here has a fair chance on the board.
 
-**Why this priority**: Without realistic steering limits, response lag, and Wi-Fi/actuator latency, controllers that look good in naive math fail when deployed on the physical RC car.
-
-**Independent Test**: Can be fully tested by sending deterministic open-loop `Wheel` and `Speed` commands into the simulator and verifying directional turning, zero motion at `Speed = 0%`, measurable command latency delay, and smooth actuator lag response.
+**Independent Test**: Send fixed commands and check left, right, straight, standing still, delay and the replay of a real drive.
 
 **Acceptance Scenarios**:
 
-1. **Given** a stationary car commanded with `Speed = 0%` (or `stop()`), **When** frames advance, **Then** the car remains stationary without drifting forward or reversing.
-2. **Given** forward throttle (`Speed > 0%`) with `Wheel < 50%` (or `Wheel > 50%`), **When** frames advance, **Then** the car turns smoothly left (or right) after the configured command latency delay and actuator lag, whereas `Wheel = 50%` drives straight.
+1. **Given** `Speed` 0, **When** time passes, **Then** the car does not move.
+2. **Given** the same start, **When** it is driven with `Wheel` below 50 or above 50, **Then** it turns left or right and ends in a different place with a different view.
+3. **Given** a command, **When** it is sent, **Then** the car reacts only after the delay measured on the real car.
 
 ---
 
-### User Story 3 - Realistic FPV Camera & Changeable Track Layouts (Priority: P1)
+### User Story 3 - The view of the real camera on the real boards (Priority: P1)
 
-As a student preparing for unseen competition tracks, I want the simulator to render low-mounted FPV camera views resembling the real classroom mat across multiple distinct track layouts, track color styles, and optional lighting/camera perturbations so that perception and control are tested on realistic, varied scenes.
+As a student, I want the simulator to show what the car's low camera sees on our two boards in their room, so that road detection meets the same kind of picture.
 
-**Why this priority**: The assignment states that the actual race track may change and requires the FPV simulation to resemble the real video as closely as possible.
-
-**Independent Test**: Can be fully tested by rendering FPV frames across multiple built-in tracks and both track color polarities (dark-on-light and light-on-dark), feeding them into `002-lane-perception`, and verifying `>= 95%` valid lane detection on clean frames.
+**Independent Test**: Place the car at the start of each track and check that the detector finds the road.
 
 **Acceptance Scenarios**:
 
-1. **Given** any of the 3 built-in closed-loop track layouts (`oval`, `s_curve`, `hairpin`) or an optional custom top-down mat image configured externally, **When** the simulator renders FPV frames from the car's low-mounted camera, **Then** each track produces distinct perspective road views with solid outer boundaries, optional dashed center line, surrounding floor, and horizon background.
-2. **Given** the default white-mat (`dark_on_light`) or selectable dark-mat (`light_on_dark`) appearance style and mild camera realism effects (ON by default, toggleable via configuration), **When** `002-lane-perception` processes rendered frames, **Then** perception detects the lane cleanly across both polarities (`>= 95%` valid rate).
+1. **Given** any of the four tracks, **When** the car is at the start, **Then** the detector finds the road and places it close to its centre.
+2. **Given** realism is on, **When** two different seeds are used, **Then** the car and camera differ a little, as two real runs would.
 
 ---
 
-### User Story 4 - Race Telemetry, Lap Counter & Lane-Exit Scoring (Priority: P2)
+### User Story 4 - Choose the situation and know what is on screen (Priority: P2)
 
-As a race engineer preparing for automated tuning (`005`), I want the simulator to automatically measure completed laps, lap times, lane-exit events, lateral error from the center line, and distance traveled so that every simulated race produces objective pass/fail and speed metrics.
+As a person watching, I want to choose the board and direction and always see that this is the simulator.
 
-**Why this priority**: Objective lap-time and lane-exit telemetry turns visual simulation into an automated benchmark for Gate 2b and `005-training-benchmark`.
-
-**Independent Test**: Can be fully tested by driving controlled paths inside the simulator (completing laps and deliberately steering off-track) and asserting accurate lap increments, lap times, lateral errors, and lane-exit counts.
+**Independent Test**: Start each track from the web app and the command line and look at the screen and saved files.
 
 **Acceptance Scenarios**:
 
-1. **Given** a car completing full circuits around a closed-loop track, **When** it crosses the start/finish line in the forward direction, **Then** the lap counter increments accurately and records each lap's duration.
-2. **Given** a car steering outside the lane boundaries, **When** its center/wheels leave the drivable mat width, **Then** a lane-exit event is counted and lateral error is recorded accurately without crashing the simulation.
+1. **Given** the start screen or the command line, **When** a track is chosen, **Then** white or pink, in either direction, starts without editing files.
+2. **Given** a watched run, **When** it goes on, **Then** the camera view and a map from above with the car and its path are shown live, side by side.
+3. **Given** any view or saved run, **When** it is shown, **Then** it says whether it comes from the simulator, the real car or a recording.
 
 ---
 
-### User Story 5 - External Config, Deterministic Seeds & Headless Speed (Priority: P2)
+### User Story 5 - Trust the result (Priority: P2)
 
-As a student running experiments inside the headless container, I want all simulator settings in external YAML configuration, reproducible seeded runs, CLI `--source sim` support, and faster-than-real-time headless execution (`>= 30 FPS`) so that races are easy to run and repeat.
+As a developer, I want laps, lap times and line exits counted by a fixed rule, runs that can be repeated, and a check against a real drive.
 
-**Why this priority**: Fast, deterministic headless execution via CLI and external config is required by Constitution Principles I, V, and VI and enables batch tuning in `005`.
-
-**Independent Test**: Can be fully tested by running two seeded CLI simulations with `--source sim` inside Docker, verifying identical outputs, fast headless throughput (`>= 30 FPS`), and upfront fail-fast rejection of invalid `sim:` settings.
+**Independent Test**: Put the car beside a line, repeat a seeded run, and replay the commands of a recorded drive.
 
 **Acceptance Scenarios**:
 
-1. **Given** identical `sim:` configuration and random `seed`, **When** two headless runs execute back-to-back, **Then** both produce identical race telemetry and command logs.
-2. **Given** invalid `sim:` settings (such as unknown keys, unknown track name, non-positive FPS/dimensions, or negative lag/latency), **When** configuration is validated, **Then** the system rejects the run upfront with a clear error naming the invalid setting.
-
----
+1. **Given** a wheel only partly over a solid line, **When** the run is scored, **Then** no exit is counted; **Given** a whole wheel past it, **Then** one exit is counted.
+2. **Given** the same start, seed and commands in a run that is not paced to the clock, **When** it is repeated, **Then** the drive is the same.
+3. **Given** the commands of a real drive, **When** the simulator is given the same commands, **Then** its path stays close to the real one.
 
 ### Edge Cases
 
-- **Off-center or misaligned start pose**: Starting slightly off-center or angled still renders valid FPV frames and allows `002`+`003` to recover onto the center line.
-- **Zero throttle / `FAILSAFE_STOP`**: Commanding `Speed = 0%` or calling `stop()` halts forward motion cleanly without phantom drift.
-- **Empty command latency queue on initial frames**: Before `latency_s` has elapsed, the car uses safe neutral steering (`50%`) and `0%` speed rather than failing or reading uninitialized memory.
-- **Car drives completely off-track**: Lane exits are counted cleanly and the simulation stays bounded without crashing or hanging.
-- **Duration limit & `reset()`**: Ending at `--max-duration` or calling `reset()` restores initial pose, physics state, latency buffer, and telemetry cleanly for repeated episodes.
+- **Car against a wall or furniture**: it stops there and does not pass through.
+- **Car off the board**: the run goes on and ends at the time limit without crashing.
+- **Computer too slow for real time**: late camera pictures are skipped, as with a real camera. The car keeps driving in real time and the screen shows how many were skipped. Skipped pictures repeat the last one in the saved videos.
+- **First moments of a run**: until a command has had time to act, the car stands still.
+- **Invalid setting or unknown track**: rejected with a clear message before a run is started.
 
 ## Requirements *(mandatory)*
 
 ### Functional Requirements
 
-- **FR-001**: The simulator MUST implement both `FrameSource` and `CommandSink` contracts from `001-core-pipeline` so `Pipeline` runs the unchanged `002-lane-perception` and `003-driving-controller` without source-specific branching.
-- **FR-002**: Vehicle dynamics MUST respond to `Wheel %` (`0%` = full left, `50%` = straight, `100%` = full right) and `Speed %` (`0%` = stop, forward only, no reverse) with configurable wheelbase, max speed, max steering angle, actuator response lag, and command latency.
-- **FR-003**: FPV camera rendering MUST project a configurable closed-loop track onto realistic low-mounted perspective frames showing road surface, solid outer boundaries, optional dashed center line, surrounding floor, and horizon background.
-- **FR-004**: The simulator MUST provide 3 distinct built-in closed-loop track layouts (`oval`, `s_curve`, `hairpin`) plus optional custom top-down mat image loading (`custom_mat_path`), all selectable via external configuration or CLI without editing code.
-- **FR-005**: The simulator MUST default to a white track mat with black solid edges and black dashed center on a dark floor (`dark_on_light` matching `4.mp4`/`8.mp4`), support dark-mat light/colored markings (`light_on_dark`), and apply mild seeded camera realism perturbations (subtle blur, noise, brightness, slight camera jitter) by default with a configuration toggle to disable them.
-- **FR-006**: The simulator MUST compute ground-truth race telemetry during each run: completed lap count, per-lap times, lane-exit count, mean/max absolute lateral error, total distance traveled, and elapsed simulated time.
-- **FR-007**: The simulator MUST support deterministic seeded execution and clean `reset()` (with optional seed or start-pose override) so identical configs and seeds yield identical rollouts.
-- **FR-008**: When recording is enabled, simulated runs MUST save `raw.mp4`, `overlay.mp4`, `log.csv`, and `meta.json` (including race telemetry) with 100% 1:1 parity, while supporting `--no-record` for fast headless evaluation.
-- **FR-009**: All simulator settings MUST be loaded from external YAML configuration (`sim:` section) and validated upfront before creating any run directory.
-- **FR-010**: The CLI entry point MUST support `--source sim` (plus track and seed selection) running the full `002` + `003` autonomous driving stack seamlessly alongside `--source video`.
-- **FR-011**: Headless closed-loop simulation (`sim` + `002` + `003` + `overlay`) MUST run at `>= 30 FPS` on CPU inside the project container.
-- **FR-012**: The simulator MUST enforce clean shutdown (`stop()` halts vehicle throttle and `close()` releases all resources cleanly).
+- **FR-001**: Every camera picture MUST be made from the simulated car's current position and direction. No recorded drive may be played back.
+- **FR-002**: The car MUST move only by the `Wheel` and `Speed` commands, turned into the same bytes the real car receives, with the delay and turning limits measured on the real car. It MUST NOT reverse in autonomous driving.
+- **FR-003**: The road detection and controller MUST be the ones the real car runs, with the same settings, and MUST NOT be given the car's true position.
+- **FR-004**: The simulated car MUST get no steering trim (`car.steer_trim` corrects the real car only).
+- **FR-005**: The simulator MUST show the white and pink boards in their room, in both directions, as `white`, `white_reverse`, `pink` and `pink_reverse`.
+- **FR-006**: Track, seed and realism MUST be settable without editing code; the track MUST be selectable from the web app and the command line.
+- **FR-007**: Realism (small differences in the car and camera, noise and video-link damage) MUST be on by default and switchable off.
+- **FR-008**: The camera view and a map from above MUST be shown live in the web app.
+- **FR-009**: Laps, lap times, successful laps and line exits MUST be counted by the lap rule in Clarifications.
+- **FR-010**: The same start, seed and commands MUST give the same drive in runs that are not paced to the clock.
+- **FR-011**: While watched, one simulated second MUST take one real second; late pictures are skipped and counted, never stretched silently.
+- **FR-012**: Every view and saved run MUST name its source. The raw camera video stays unmarked, because road detection reads that picture; its folder name and run information name the source.
+- **FR-013**: A recorded simulator run MUST save the camera video, overlay video, video from above, command log and run information with the race results.
+- **FR-014**: Invalid simulator settings MUST be rejected before a run folder is created.
 
 ### Key Entities
 
-- **SimConfiguration**: Validated external settings under `sim:` governing frame size, FPS, track layout, track appearance/polarity, lane dimensions, vehicle physics (wheelbase, max speed, steering angle, lag, latency), camera geometry, realism perturbations, and random seed.
-- **TrackLayout**: Closed-loop track centerline geometry and road width defining drivable lane boundaries, start/finish line, and ground-truth arc-length progress.
-- **VehicleState**: Simulated car pose `(x, y, yaw)`, current velocity, effective steering angle, and buffered delayed commands.
-- **RaceTelemetry**: Objective per-run performance summary (`laps_completed`, `lap_times_s`, `lane_exits`, `mean_abs_offset_m`, `max_abs_offset_m`, `distance_m`, `elapsed_s`, `passed_min_goal`).
+- **Simulator settings**: track, picture size, realism, camera tilt spread, seed, time limit, road width scale.
+- **Track**: top view of the floor, walls and furniture, and the centre, outer and inner lines of the road.
+- **Vehicle state**: position, direction, speed, turning and the commands still waiting to act.
+- **Race telemetry**: laps, lap times, successful laps, exits, distance from the centre, distance driven and time.
 
 ## Success Criteria *(mandatory)*
 
 ### Measurable Outcomes
 
-- **SC-001**: Driving the unchanged `002-lane-perception` + `003-driving-controller` in closed loop completes **>= 1 full lap in < 60 simulated seconds with 0 lane exits** on the default track, and completes laps cleanly across all **3 built-in track layouts** (`oval`, `s_curve`, `hairpin`).
-- **SC-002**: `002-lane-perception` achieves **>= 95%** valid detection rate (`confidence >= 0.4`) on simulated FPV frames across both track polarities (`dark_on_light` and `light_on_dark`), both with mild default camera realism ON and with realism toggled OFF.
-- **SC-003**: Open-loop physics verification confirms `100%` directional accuracy (`wheel < 50%` turns left, `wheel > 50%` turns right, `wheel = 50%` travels straight), zero motion at `speed = 0%`, measurable command latency delay, and smooth actuator lag.
-- **SC-004**: Race telemetry accurately counts completed laps, measures lap durations, computes lateral error within bounded tolerance, and increments `lane_exits` when the vehicle crosses outside the lane boundaries.
-- **SC-005**: Two consecutive runs with identical `sim:` configuration and `seed` produce **100% identical** race telemetry and `log.csv` command sequences.
-- **SC-006**: End-to-end headless closed-loop simulation (`sim` + `002` + `003` + `overlay` + recording) runs at **>= 30 FPS** inside the `autonomous-rc-car` Docker container with 100% 1:1 `raw.mp4`/`overlay.mp4`/`log.csv` parity.
-- **SC-007**: Invalid `sim:` configurations fail fast upfront, and all `004-fpv-simulator` tests pass alongside all `001`, `002`, and `003` tests inside Docker with zero regressions.
+- **SC-001**: In a watched run the map and camera view update together, and full left against full right from the same start ends in clearly different places. *Met.*
+- **SC-002**: On the owner's Mac, with camera view and map on, 60 s of driving takes 59 to 61 s on the clock, at the real camera's rate (at least 24 pictures per second). *Partly shown*: on 2026-12-24 (web app in Docker, recording on) a 51 s drive ran at 24.9 pictures per second on average and no picture had been skipped when checked at 35 s. The clock time of a whole 60 s was not measured.
+- **SC-003**: A simulator drive works with no files under `data/` or `runs/`. *Met* (checked with a short drive).
+- **SC-004**: No setting of road detection or controller differs between a simulator run and a real-car run. *Met.*
+- **SC-005**: The same start, seed and commands give an identical command log. *Met.*
+- **SC-006**: Replaying real commands from the same start, the simulated car is within 5 cm (half the road width) after 3 s in at least 80 % of the 3 s pieces. *Not met*: 74 % of 70 pieces on recording 092756; the test fails below 70 %. The car was fitted on this same recording, so a new drive stays unproven.
+- **SC-007**: With the default seed, the car drives a full lap on every track in under 60 s without an exit. *Partly met*: `white` 33.5 s, `white_reverse` 30.0 s, `pink_reverse` 32.2 s, all with no exit. `pink` makes no lap in 45 s, because the detector loses the road in the first tight U-turn (see `002-lane-perception`). With other seeds some cars also fail on other boards.
 
 ## Assumptions
 
-- **Rendering & physics design deferred**: Choosing between ground-homography top-down mat projection vs. procedural 3D/raycast rendering and exact bicycle/lag equations belongs to `/speckit-plan`.
-- **Automated parameter optimization deferred**: Multi-track hyperparameter sweeps belong to `005-training-benchmark`.
-- **Hardware empirical calibration deferred**: Updating `sim:` defaults with physical car measurements belongs to `006-car-bridge`.
+- The room pictures are built from photos and stay as the scenery.
+- The simulator looking and struggling like the real recordings is intended: same controller, and a car and camera fitted on recordings of 2026-12-23.
+- Lengths are scaled with `sim.lane_width_m`, so they are in the same units as the detector reports.

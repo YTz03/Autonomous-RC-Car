@@ -1,33 +1,35 @@
 # Software Design Document (SDD)
 **Project:** The Amazing Race — Real-time Autonomous Control of an FPV RC Car
-**Version:** 1.0 · **Related:** [SRS](SRS.md) · [ALGORITHMS](ALGORITHMS.md) · [STD](STD.md)
+**Version:** 2.0 · **Updated:** 2026-12-24 · **Related:** [SRS](SRS.md) · [ALGORITHMS](ALGORITHMS.md) · [STD](STD.md)
 
 ---
 
 ## 1. Introduction
 
 ### 1.1 Purpose
-This document describes the architecture, modules, interfaces, data structures and runtime behaviour of the System specified in the [SRS](SRS.md). The algorithms themselves (math, parameters) are detailed in [ALGORITHMS.md](ALGORITHMS.md).
+This document describes how the program is built: architecture, packages, data types, threads, settings, web API and error handling. The math is in [ALGORITHMS.md](ALGORITHMS.md), the requirements in the [SRS](SRS.md).
 
 ### 1.2 Design goals
 | Goal | How the design achieves it |
 |---|---|
-| **One pipeline, three worlds** (FR-3.6) | Video, simulator and real car are plugged in via the same `FrameSource` / `Actuator` interfaces; perception and control never know which world they run in. |
-| **KISS** (CON-1) | Pure Python + OpenCV + NumPy + Flask; one `run.py`; one YAML config. No ROS, no GPU, no game engine. |
-| **Real time** (NFR-1..3) | Downscaled processing, vectorized NumPy, latest-frame capture thread, no blocking I/O in the control loop. |
-| **Safety** (NFR-7) | Controller state machine, watchdog in the actuator, E-STOP path independent from perception. |
-| **Testability** (NFR-11) | Pure functions for perception/control, dependency injection, simulator provides ground truth. |
+| **One pipeline, three worlds** (FR-3.6) | Recording, simulator and real car all give frames and take commands through the same two interfaces. The same detector and controller drive all three. |
+| **KISS** (CON-1) | Plain Python, one YAML file, CPU only. No ROS, no GPU, no game engine. |
+| **Real time** (NFR-1..3) | The detector works on a 320×180 picture, the newest camera picture wins, video encoding and sending run in their own threads. |
+| **Safety** (NFR-7) | No usable road means stop. E-STOP, watchdog and stop bursts do not depend on the detector. |
+| **Testability** (NFR-11) | Every stage is a small object that can be replaced by a fake; the simulator knows the truth. |
 
 ### 1.3 Technology stack
-| Layer | Choice | Reason |
+| Layer | Choice | Used for |
 |---|---|---|
-| Language | Python ≥ 3.11 (`uv` + `pyproject.toml` + `uv.lock` in Docker) | Reproducible, fast installs inside the container |
-| Vision | OpenCV (`opencv-python`), NumPy | Fast, standard, CPU only |
-| Simulator rendering | OpenCV `warpPerspective` (flat-ground homography) | Photorealistic from a real photo of the mat, tiny code size |
-| Web | Flask + MJPEG stream + vanilla HTML/JS | Zero front-end build step; runs on any phone or browser (incl. interactive calibration/labeling tools, no X11 needed) |
-| Config | PyYAML | Human-readable |
-| Tests | pytest, pytest-cov, GitHub Actions | Standard |
-| Optional | Optuna (tuning), Matplotlib (plots) | Only for developers |
+| Language | Python ≥ 3.11 | Everything |
+| Environment | Docker (`Dockerfile`, `docker-compose.yml`), `uv` with `uv.lock` | Same setup on every computer |
+| Vision | OpenCV, NumPy | Detection, planning maps, simulator pictures, video files |
+| Math | SciPy (sparse matrix) | Fast first search for the road |
+| Web | Flask, MJPEG, Server-Sent Events, plain HTML/CSS/JS | Phone and laptop app, no build step |
+| Camera link | Own small RTSP client, OpenCV/FFmpeg to decode | Low delay |
+| Car link | UDP socket | 16-byte command packets |
+| Config | PyYAML | One readable file |
+| Tests | pytest, pytest-cov | `tests/unit`, `tests/integration` |
 
 ---
 
@@ -37,558 +39,332 @@ This document describes the architecture, modules, interfaces, data structures a
 ```mermaid
 flowchart TB
     subgraph UI["Presentation"]
-        WEB["Web app (Flask)<br/>phone UI, MJPEG, REST"]
-        CLI["CLI / desktop window"]
+        WEB["web_app<br/>Flask, phone UI"]
+        CLI["cli<br/>command line"]
     end
-    subgraph CORE["Core pipeline (pipeline.py)"]
-        SRC["FrameSource"]
-        PER["LaneDetector"]
-        CTL["Controller + SafetyFSM"]
-        ACT["Actuator"]
-        VIZ["Overlay"]
-        REC["Recorder"]
+    subgraph CORE["core_pipeline"]
+        PIPE["Pipeline loop"]
+        REC["RunRecorder"]
+        CFG["config loader"]
+    end
+    subgraph BRAIN["Stages"]
+        PER["lane_perception<br/>RoadDetector, overlay"]
+        CTL["driving_controller<br/>DrivingController"]
     end
     subgraph WORLD["Worlds"]
-        VID["Video file"]
-        SIM["Simulator<br/>(track, camera, car model)"]
-        CAR["RC car<br/>(camera stream + command link)"]
+        VID["Recorded video"]
+        SIM["fpv_simulator<br/>RoomTrackSimulator"]
+        CAR["car_bridge<br/>camera and commands"]
     end
-    CFG["config/default.yaml"]
-    WEB --> CORE
-    CLI --> CORE
-    SRC --> PER --> CTL --> ACT
-    PER --> VIZ
-    CTL --> VIZ --> REC
-    VID --> SRC
-    SIM --> SRC
-    CAR --> SRC
-    ACT --> SIM
-    ACT --> CAR
-    CFG -.-> CORE
+    YAML["config/default.yaml"] -.-> CFG
+    WEB --> PIPE
+    CLI --> PIPE
+    VID --> PIPE
+    SIM <--> PIPE
+    CAR <--> PIPE
+    PIPE --> PER
+    PIPE --> CTL
+    PIPE --> REC
 ```
 
-### 2.2 Runtime data flow (one control cycle)
+### 2.2 Runtime data flow (one picture)
 ```mermaid
 sequenceDiagram
     participant S as FrameSource
-    participant P as LaneDetector
-    participant C as Controller
-    participant A as Actuator
-    participant V as Overlay
-    participant R as Recorder
-    participant W as Web stream
-    S->>P: Frame(image, index, t)
-    P->>C: LaneEstimate(offset, heading, curvature, target, confidence)
-    C->>A: Command(wheel %, speed %)
-    A-->>A: map % → native, watchdog kick
-    P->>V: center line, boundaries
-    C->>V: command, state
-    V->>R: raw frame + overlay frame + command
-    V->>W: latest JPEG
+    participant L as Pipeline
+    participant P as RoadDetector
+    participant C as DrivingController
+    participant A as CommandSink
+    participant O as Overlay
+    participant R as RunRecorder
+    L->>S: read()
+    S-->>L: Frame
+    L->>P: process(frame)
+    P-->>L: LanePerceptionResult
+    L->>C: update(result, time)
+    C-->>L: DrivingCommand
+    L->>A: send(command)
+    L->>O: render(frame, result, command)
+    O-->>L: picture with lines and text
+    L->>R: write_frame(frame, picture, command)
+    L->>L: frame_callback (web stream, lap counter)
 ```
 
+The command is sent before the overlay is drawn, so drawing and recording add no delay to steering.
+
 ### 2.3 Operating modes
-| Mode | FrameSource | Actuator | Clock | Purpose |
+| Mode | Frames from | Commands go to | Time of a picture | Purpose |
 |---|---|---|---|---|
-| `video` | `VideoFileSource` | `NullActuator` | video timestamps (`frame/fps`) | Gate 2a, perception benchmark |
-| `sim` | `SimSource` | `SimActuator` | simulated (`dt = 1/fps`), real-time or fast | Gate 2b, tuning, sim benchmark |
-| `car` | `CarCameraSource` | `RCCarActuator` | wall clock | Real races |
-| `replay` | `VideoFileSource` (raw.mp4 of a race) | `NullActuator` | video timestamps | Offline analysis of a race |
+| `video` | `VideoFileSource` | `NullCommandSink` (nothing moves) | picture number / video rate | Watch detection and commands on a recording (Gate 2a) |
+| `sim` | `RoomTrackSimulator` | the same simulator object | simulated time | Test driving (Gate 2b) |
+| `car` | `CarCameraSource` | `RCCarActuator` (`--dry-run` sends nothing) | clock time | Real driving |
+| Manual | camera (optional) | `ManualDriveSession` → `RCCarActuator` | clock time | Drive by hand; reverse allowed only here |
+
+To study an old run, replay its `raw.mp4` in `video` mode.
 
 ---
 
 ## 3. Repository & Package Structure
 
 ```
-autonomous-rc-car/
-├── run.py                         # entry point: CLI args → web app or headless run
-├── pyproject.toml
-├── uv.lock
-├── config/
-│   ├── default.yaml               # all parameters (see §9)
-│   └── car_<name>.yaml            # per-car overrides (trim, dead-band, stream URL)
+.
+├── drive.sh                  # runs the command line inside the Docker container
+├── Dockerfile, docker-compose.yml, pyproject.toml, uv.lock
+├── config/default.yaml       # all settings (§7)
 ├── src/autonomous_rc_car/
-│   ├── __init__.py
-│   ├── types.py                   # Frame, LaneEstimate, Command, CarState, RunSummary
-│   ├── config.py                  # load/merge/validate YAML → dataclasses
-│   ├── pipeline.py                # Pipeline: the real-time loop (+ thread wrapper)
-│   ├── sources/
-│   │   ├── base.py                # FrameSource (ABC)
-│   │   ├── video_file.py          # VideoFileSource
-│   │   ├── sim_source.py          # SimSource (wraps Simulator)
-│   │   └── car_camera.py          # CarCameraSource (threaded latest-frame grabber)
-│   ├── perception/
-│   │   ├── lane_detector.py       # LaneDetector.process()
-│   │   ├── preprocess.py          # resize, ROI, color masks
-│   │   ├── ipm.py                 # bird's-eye homography helpers
-│   │   ├── line_fit.py            # sliding window, polynomial fit, role assignment
-│   │   └── tracker.py             # temporal smoothing, confidence, hold logic
-│   ├── control/
-│   │   ├── controller.py          # Controller.update()
-│   │   ├── pure_pursuit.py        # steering law
-│   │   ├── speed_policy.py        # curvature/confidence-based speed
-│   │   ├── safety.py              # SafetyFSM (RUN / DEGRADED / LOST / ESTOP)
-│   │   └── filters.py             # rate limiter, low-pass, latency predictor
-│   ├── actuators/
-│   │   ├── base.py                # Actuator (ABC) with watchdog
-│   │   ├── null.py                # NullActuator (video mode)
-│   │   ├── sim_actuator.py        # SimActuator
-│   │   └── rc_car.py              # RCCarActuator (protocol from course starting point)
-│   ├── sim/
-│   │   ├── track.py               # Track: texture, mask, centerline, start pose
-│   │   ├── camera.py              # FPV camera model + ground homography renderer
-│   │   ├── car_model.py           # kinematic bicycle + lag + latency + noise
-│   │   ├── effects.py             # distortion, blur, noise, lighting randomization
-│   │   ├── referee.py             # lane-exit detection, lap counting, race timer
-│   │   └── simulator.py           # Simulator.step(cmd) → (frame, state)
-│   ├── viz/
-│   │   └── overlay.py             # draw center line (yellow), text, HUD, debug panel
-│   ├── io/
-│   │   └── recorder.py            # raw.mp4, overlay.mp4, log.csv, debug.csv, meta.json
-│   └── app/
-│       ├── server.py              # Flask routes, MJPEG generator
-│       ├── controller_api.py      # start/stop/estop/params bridge to Pipeline thread
-│       └── static/ (index.html, app.js, style.css)
-├── tools/
-│   ├── calibrate_ipm.py           # click 4 points → homography in config
-│   ├── calibrate_camera.py        # checkerboard → intrinsics & distortion
-│   ├── make_track.py              # top-down photo → texture, mask, centerline
-│   ├── label_frames.py            # click lane-center points → labels.json
-│   ├── benchmark_video.py         # perception benchmark (B-1)
-│   ├── benchmark_sim.py           # closed-loop benchmark (B-2)
-│   ├── tune.py                    # automatic parameter search in sim
-│   ├── sim2real_compare.py        # side-by-side + IoU (E-5)
-│   ├── latency_clock.py           # on-screen clock for latency measurement (E-3)
-│   ├── analyze_run.py             # plots from log.csv/debug.csv
-│   └── aggregate.py               # summary table over many runs
-├── tracks/
-│   └── class_track/ (texture.png, mask.png, centerline.csv, track.yaml)
-├── data/videos/                   # provided FPV videos (+ labels/)
-├── tests/                         # unit/, integration/, data/ (golden frames)
-└── runs/                          # generated recordings
+│   ├── __init__.py, __main__.py
+│   ├── cli.py                # command line
+│   ├── core_pipeline/        # contracts, config, sources, pipeline, recorder
+│   ├── lane_perception/      # road_detector, floor_plane, off_board, lap_counter, overlay
+│   ├── driving_controller/   # controller, line_planner, speed_planner, vehicle
+│   ├── fpv_simulator/        # room_track, room_scene, telemetry
+│   │   └── assets/           # white/ and pink/: scene.json, photos, centre/inner/outer.csv
+│   ├── car_bridge/           # rtsp, camera, protocol, actuator, manual
+│   └── web_app/              # server, session, broadcaster, config_store, runs_store
+│       └── static/           # index.html, app.js, style.css
+├── tests/                    # unit/, integration/, data/replay/
+├── data/videos/              # recordings to replay
+├── runs/                     # saved runs
+├── specs/                    # feature specifications 001-006
+└── docs/
 ```
 
 ---
 
-## 4. Core Data Types (`types.py`)
+## 4. Core Data Types (`core_pipeline/contracts.py`)
 
-```python
-@dataclass(frozen=True)
-class Frame:
-    image: np.ndarray        # BGR uint8, H×W×3, original resolution
-    index: int               # 0-based frame index in the source
-    t: float                 # seconds since run start (source clock)
+All are frozen dataclasses.
 
-@dataclass
-class LaneEstimate:
-    valid: bool                      # at least one boundary detected (or held)
-    confidence: float                # 0..1
-    center_img: np.ndarray | None    # N×2 pixel points of the center line (for overlay)
-    left_img: np.ndarray | None      # N×2 pixel points (debug)
-    right_img: np.ndarray | None
-    center_poly: np.ndarray | None   # [a, b, c] : Y = aX² + bX + c in vehicle frame (m)
-    offset_m: float                  # lateral offset of center line at X = x_near (+ = left)
-    heading_rad: float               # heading of center line at x_near (+ = left)
-    curvature: float                 # 1/m at look-ahead (+ = left turn)
-    target_xy: tuple[float, float]   # look-ahead point (X, Y) in vehicle frame (m)
-    n_boundaries: int                # 0, 1 or 2
-    held_frames: int                 # frames since last real detection
+| Type | Fields | Notes |
+|---|---|---|
+| `Frame` | `image`, `frame_index`, `timestamp_s` | BGR picture at its original size (FR-1.4) |
+| `LanePerceptionResult` | `valid`, `confidence`, `center_line_px`, `offset_m`, `heading_rad`, `curvature`, `path_m`, `road_width_m`, `speed_mps`, `turn_rate_rad_s`, `next_corner`, `debug_info` | `path_m` is the road centre ahead as (right, forward) points from the camera. Positive offset, heading, curvature and turn rate mean left. `next_corner`: -1 left, 1 right, 0 unknown |
+| `DrivingCommand` | `wheel`, `speed`, `state` | Percent. `wheel` 50 is straight, lower is left. No reverse field |
+| `RunSummary` | `source`, `frames`, `duration_s`, `mean_fps`, `source_fps`, `fps_fallback_used`, `stopped_reason`, `run_dir` | Returned by `Pipeline.run()` |
 
-@dataclass
-class Command:
-    wheel: float     # 0..100 %, 50 = straight
-    speed: float     # 0..100 %
-    state: str       # "IDLE" | "RUN" | "DEGRADED" | "LOST" | "ESTOP"
+`NEUTRAL_STOP` is wheel 50, speed 0, state `STOP`. `clamp_command()` limits both values to 0..100 and turns a non-finite value into a safe stop (`SAFE_STOP`).
 
-@dataclass
-class CarState:          # simulator ground truth
-    x: float; y: float; yaw: float      # world pose (m, rad)
-    v: float; steer: float              # actual speed (m/s), steering angle (rad)
-    s: float                            # progress along centerline (m)
-    lap: int; lap_times: list[float]
-    off_track: bool; exits: int
+Interfaces (Python protocols):
 
-@dataclass
-class RunSummary:
-    source: str; frames: int; duration_s: float; mean_fps: float
-    laps: int | None; best_lap_s: float | None; exits: int | None
-    mean_abs_offset_m: float | None; lost_frames: int
-```
+| Protocol | Methods |
+|---|---|
+| `FrameSource` | `name`, `fps`, `size`, `read() -> Frame or None`, `close()` |
+| `CommandSink` | `send(cmd)`, `stop()`, `close()` |
+| `PerceptionStage` | `process(frame) -> LanePerceptionResult` |
+| `ControlStage` | `update(perception, timestamp_s) -> DrivingCommand` |
+| `OverlayStage` | `render(frame, perception, cmd) -> image` |
+
+Neutral defaults (`PassThroughPerception`, `NeutralController`, `PassThroughOverlay`, `NullCommandSink`) let the loop run without the real stages.
 
 ---
 
 ## 5. Module Design
 
-### 5.1 `sources` — Frame acquisition (FR-1)
-```python
-class FrameSource(ABC):
-    fps: float                       # nominal frame rate
-    size: tuple[int, int]            # (W, H)
-    is_live: bool                    # True → drop stale frames
-    @abstractmethod
-    def read(self) -> Frame | None   # None = end of stream
-    def close(self) -> None
-```
-| Class | Notes |
+### 5.1 `core_pipeline` — loop, sources, config, recorder (FR-1, FR-5)
+* **`Pipeline(source, sink, perception, control, overlay, recorder, max_duration_s, default_fps, frame_callback, realtime_fps)`**. `run(stop_event)` loops until the source ends (`eof`), the time limit is reached (`duration_limit`), it is stopped (`stopped`) or an error occurs (`error`). In every case it ends with `sink.stop()`, closes the source and closes the recorder. `realtime_fps` slows a recording or simulation to real speed; a source with `keep_up()` (the simulator) is told the clock time so it can pass pictures that are already too late.
+* **`VideoFileSource(path, realtime, default_fps)`** reads the video in order at its own frame rate; `default_fps` is used when the file has none.
+* **`load_config()`** merges `config/default.yaml`, an optional override file and command line values, and checks everything before a run starts. Unknown sections or keys and out-of-range values raise `ConfigError`.
+* **`RunRecorder`** (FR-5) writes into one run folder:
+  * `raw.mp4` and `overlay.mp4` (`mp4v`) at the source frame rate (**known fault:** 30 for a real car whose stream names no rate, so its videos play too fast), and `topdown.mp4` for simulator runs;
+  * `log.csv` with `time,frame,wheel,speed`, one row per picture. A gap in picture numbers (a simulator picture passed over) is filled with repeated rows and pictures;
+  * `meta.json` with the run summary, the full configuration and, if present, `race_telemetry` (simulator) or `lap_telemetry` (real car in the web app).
+
+  A writer thread does the encoding. Its queue holds 60 pictures; only when it is full does the loop wait.
+* **Run folders** (`make_unique_run_dir`): the web app uses `<date>_<time>_<source>[_<track>]`, the command line `<source>[_<track>][_<config name>]`, command line manual mode `<date>_<time>_car_manual`. A number is added when the name exists.
+
+### 5.2 `lane_perception` — road detection and overlay (FR-2, FR-4)
+* **`RoadDetector(cfg)`** is the perception stage. It fits the whole road (two solid edges and the dashed centre line) on a floor model of the camera, follows it from picture to picture with the car's own motion, and remembers it for a short time when the lines leave the view. `reset()` starts over.
+* **`floor_plane`** holds the camera and floor model (`Floor`), the road shapes and `FloorOdometry` (speed and turning from the floor texture).
+* **`off_board.BoardWatch`** notices that the floor no longer looks like a board (off unless `perception.off_board_check`).
+* **`LapCounter`** counts laps of the real car from the picture: `update(image, speed_pct, timestamp_s)`.
+* **`LaneOverlayRenderer`** draws on a copy of the picture: centre line in **yellow** (FR-4.1), edge lines in red, `Wheel: XX%` and `Speed: YY%` top left (FR-4.2), the source name top right, and with `debug_overlay` one line with state, confidence, offset and curvature.
+
+Details: [ALGORITHMS §2](ALGORITHMS.md#2-lane-detection).
+
+### 5.3 `driving_controller` — control (FR-3)
+* **`DrivingController(cfg, vehicle)`** is the control stage. `real_car(car_config)` builds the car model it plans with.
+* Inside: the car model (`vehicle.py`) with `TurnLearner`, which learns a weak side or a drift of this car; `LinePlanner`, which compares many steering plans; `speed_planner` with `safe_speed` and `SpeedControl`.
+* States in the command: `DRIVING`, `CAUTION` (confidence below `caution_confidence`), `FAILSAFE_STOP` (wheel 50, speed 0; see §9).
+* It gets the same information from a recording, the simulator and the car.
+
+Details: [ALGORITHMS §3](ALGORITHMS.md#3-control).
+
+### 5.4 `car_bridge` — the real car (FR-1.3, FR-1.5, FR-7)
+| Part | Behaviour |
 |---|---|
-| `VideoFileSource(path, realtime=True)` | `cv2.VideoCapture`; `t = index / fps`; if `realtime`, sleeps to emulate the native rate (Gate 2a demo); `realtime=False` for benchmarks. |
-| `SimSource(simulator)` | `read()` returns `simulator.render()`; stepping is driven by `SimActuator` so that the command of frame *k* affects frame *k+1*. |
-| `CarCameraSource(url)` | Background thread continuously grabs from `cv2.VideoCapture(url)` (starter RTSP: `rtsp://172.16.11.1/live/ch00_1` with `CAP_PROP_BUFFERSIZE = 1` to prevent frame queuing) and keeps **only the latest** frame (FR-1.5); `read()` returns it with a wall-clock timestamp; raises `StreamLost` after `stream_timeout`. |
+| `rtsp.RtspStream`, `RtspCapture` | Receives H.264/H.265 over the RTSP TCP connection and hands each picture to the decoder as soon as its last packet arrives. `describe_streams()` measures the car's streams. |
+| `camera.CarCameraSource(cfg)` | First checks TCP reachability, then a thread keeps only the newest picture. `read()` waits at most `stream_timeout_s` and then returns `None`. If the own receiver cannot be used, OpenCV's receiver is used (TCP, then UDP). |
+| `protocol` | Builds the 16-byte packet from `packet_base_hex`: byte 9 steering, byte 10 throttle, byte 14 = byte 9 XOR byte 10 XOR byte 11. |
+| `actuator.RCCarActuator(cfg, dry_run)` | UDP sender to `host:port`. Sends 5 neutral packets to arm, sends each new command at once and repeats the last one `send_hz` times per second. Watchdog and stop bursts, see §9. |
+| `manual.ManualDriveSession` | Hand driving with a speed cap, trim, and automatic release of throttle and steering after `manual_idle_timeout_s`. `run_terminal_manual()` is the keyboard version. |
 
-### 5.2 `perception` — Lane detection (FR-2)
-```python
-class LaneDetector:
-    def __init__(self, cfg: PerceptionConfig): ...
-    def process(self, frame: Frame) -> LaneEstimate
-    def debug_images(self) -> dict[str, np.ndarray]   # "mask", "bev", "windows"
+Mapping (FR-7.4), with `sign` = -1 if `steer_invert` else 1:
+
 ```
-Internal stages (each a pure function, unit-testable):
-
-| Stage | Function | Output |
-|---|---|---|
-| 1 Pre-process | `preprocess.resize_blur(img)` | small BGR image (e.g. 320×240) |
-| 2 Color masks | `preprocess.marking_mask(img_hsv, cfg)` | binary mask of white / red / yellow markings |
-| 3 ROI | `preprocess.apply_roi(mask, polygon)` | mask restricted to road area |
-| 4 Bird's-eye | `ipm.warp(mask, H)` | top-down binary image (metric scale) |
-| 5 Line search | `line_fit.find_lines(bev, prior)` | pixel clusters per candidate line |
-| 6 Role & fit | `line_fit.assign_and_fit(clusters, lane_width)` | left / right / dashed-center polynomials |
-| 7 Center line | `line_fit.center_from(left, right, mode)` | center polynomial (vehicle frame) |
-| 8 Tracking | `tracker.update(raw_estimate)` | smoothed estimate, confidence, hold logic |
-| 9 Outputs | `tracker.geometry(poly, x_near, L_d)` | offset, heading, curvature, target point; back-projection to image points for overlay |
-
-Algorithm details: [ALGORITHMS §2](ALGORITHMS.md#2-lane-detection).
-
-### 5.3 `control` — Controller (FR-3)
-```python
-class Controller:
-    def __init__(self, cfg: ControlConfig): ...
-    def update(self, lane: LaneEstimate, t: float) -> Command
-    def set_params(self, **kwargs) -> None     # runtime tuning (FR-3.8)
-    def estop(self) -> None
-    def reset(self) -> None
+steer    = clamp(round(center + sign * (wheel - 50)/50 * half_range + trim), min_byte, max_byte)
+throttle = throttle_stop                                             if speed <= 0
+         = clamp(round(deadband + speed/100 * (max - deadband)), stop, max)   otherwise
 ```
-Inside `update()`:
-1. `SafetyFSM.step(lane, t)` → state (§5.3.1).
-2. Latency compensation: shift the target point by the predicted motion during `latency_s` (`filters.LatencyPredictor`).
-3. Steering: `pure_pursuit.steer(target_xy, wheelbase)` → δ; optional PD term on offset/heading.
-4. Speed: `speed_policy.speed(curvature, δ, confidence, state)`.
-5. Mapping to %: `wheel = 50 − 50·clip(δ/δ_max, −1, 1)` (+ trim), `speed = clip(…, 0, max_speed)`.
-6. Smoothing: low-pass + rate limit on wheel; acceleration limit on speed.
-
-#### 5.3.1 Safety state machine (FR-3.4, FR-7.2)
-```mermaid
-stateDiagram-v2
-    [*] --> IDLE
-    IDLE --> RUN: start
-    RUN --> DEGRADED: confidence < c_low
-    DEGRADED --> RUN: confidence ≥ c_high
-    DEGRADED --> LOST: no valid lane for lost_timeout
-    RUN --> LOST: no valid lane for lost_timeout
-    LOST --> RUN: valid lane for recover_frames
-    RUN --> IDLE: stop / race time over
-    DEGRADED --> IDLE: stop
-    LOST --> IDLE: stop
-    IDLE --> ESTOP: estop
-    RUN --> ESTOP: estop
-    DEGRADED --> ESTOP: estop
-    LOST --> ESTOP: estop
-    ESTOP --> IDLE: reset (manual)
-```
-| State | Wheel | Speed |
-|---|---|---|
-| IDLE | 50 | 0 |
-| RUN | computed | computed |
-| DEGRADED | computed (held estimate) | `min(computed, degraded_speed)` |
-| LOST | last wheel, decaying to 50 | 0 |
-| ESTOP | 50 | 0 (latched) |
-
-### 5.4 `actuators` — Command output (FR-7)
-```python
-class Actuator(ABC):
-    def send(self, cmd: Command) -> None      # also kicks the watchdog
-    def stop(self) -> None                    # speed 0, wheel 50
-    def close(self) -> None
-```
-| Class | Behaviour |
-|---|---|
-| `NullActuator` | Stores last command (video/replay mode). |
-| `SimActuator(sim)` | Calls `sim.step(cmd, dt)`; the simulator applies latency, lag and noise. |
-| `RCCarActuator(cfg)` | Maps % → native byte values using `trim`, `invert`, `half_range`, `throttle.stop`, `throttle.deadband`, `throttle.max`; builds the 16-byte UDP packet from the course *starting point* (`naomital/my-car-control`: base `ca 47 d5 00 00 00 00 00 66 80 80 80 00 00 80 99`, byte 9 = steering, byte 10 = throttle, byte 14 = `packet[9] ^ packet[10] ^ packet[11]`) and transmits at a fixed heartbeat rate (≥ 20 Hz) to `172.16.11.1:23458` from its own thread inside Docker. **Watchdog & Stop:** if no `send()` for `watchdog_timeout`, or on `stop()`/E-STOP, transmits a repeated neutral burst (`stop_burst_count = 10` packets at `0.05 s`) so dropped UDP packets cannot leave the car moving. |
-
-Native mapping (configurable per car; starter defaults `center = 128`, `half_range = 64` [`0x40..0xC0`], `stop = 128 (0x80)`, `deadband = 138 (0x8A)`, `max = 180`):
-```
-sign            = -1 if invert else 1
-steer_native    = clamp(round(center + sign * (wheel − 50)/50 * half_range + trim), min_byte, max_byte)
-throttle_native = stop                                                               if speed == 0
-                = clamp(round(deadband + speed/100 * (max − deadband)), stop, max)   otherwise
-```
+In manual reverse the throttle range is mirrored below `throttle_stop`.
 
 ### 5.5 `sim` — Simulator (FR-6)
-```mermaid
-classDiagram
-    class Simulator {
-        +Track track
-        +FpvCamera camera
-        +CarModel car
-        +Referee referee
-        +Effects effects
-        +reset(start_pose)
-        +step(cmd, dt) CarState
-        +render() Frame
-        +state() CarState
-    }
-    class Track {
-        +texture: ndarray
-        +mask: ndarray
-        +px_per_m: float
-        +centerline: ndarray
-        +start_pose
-        +is_drivable(x, y) bool
-        +progress(x, y) float
-    }
-    class FpvCamera {
-        +K, dist, height, pitch, size
-        +ground_homography(pose) ndarray
-        +render(texture, pose) ndarray
-    }
-    class CarModel {
-        +wheelbase, max_steer, max_speed
-        +tau_steer, tau_speed, latency_s
-        +step(cmd, dt)
-    }
-    class Referee {
-        +check_exit(state, track)
-        +update_lap(state, track)
-        +race_time_left()
-    }
-    class Effects {
-        +apply(img, rng) ndarray
-    }
-    Simulator --> Track
-    Simulator --> FpvCamera
-    Simulator --> CarModel
-    Simulator --> Referee
-    Simulator --> Effects
-```
-* **Rendering:** the track is flat, so the FPV image of the ground is a **homography** of the top-down texture → one `cv2.warpPerspective` per frame. Above the horizon a background photo of the classroom (or a gradient) is composited. See [ALGORITHMS §4](ALGORITHMS.md#4-simulator).
-* **Track data** (`tracks/<name>/`): `texture.png` (top-down, rectified photo of the mat), `mask.png` (white = drivable lane), `centerline.csv` (ordered X,Y in m, closed loop, driving direction), `track.yaml` (`px_per_m`, `start_pose`, `lane_width_m`, `direction`).
-* **Headless / fast mode:** rendering at the processing resolution only, no display, no sleep → typically ≫ real time for tuning (FR-6.8).
-* **Race mode:** 60 s timer; on exit the race either ends (`exit_policy: end`) or the car is reset to the centerline with a penalty (`exit_policy: reset`) — matches the class rules once confirmed (OI-4).
+The package is `fpv_simulator`. `RoomTrackSimulator(sim_cfg, car_cfg, draw_ahead=False)` is both the frame source and the command sink. It shows the two real boards in their room, from the car's camera, and drives a car that answers the **same bytes** as the real one.
 
-### 5.6 `viz` — Overlay (FR-4)
-```python
-def draw_overlay(img, lane: LaneEstimate, cmd: Command, hud: dict, debug: bool=False) -> np.ndarray
-```
-* Center line: `cv2.polylines(img, center_img, color=(0,255,255), thickness=4)` (**yellow** in BGR).
-* Text: `Wheel: 55%` and `Speed: 60%` (green, bottom-right as in the assignment example).
-* HUD (top-left): FPS, confidence bar, state, lap counter, race timer.
-* Optional: steering gauge (arc) and debug thumbnails (mask, BEV).
-* Drawing is done on the **original resolution** image (center points are scaled back from processing resolution).
+| Part | Job |
+|---|---|
+| `room_scene.RoomScene` | Draws the camera picture: floor photo and upright pictures of walls and furniture |
+| `room_track` | Car model, delay, lane exits, laps, view from above |
+| `telemetry` | `VehicleState`, `RaceTelemetry` |
+| `assets/white`, `assets/pink` | `scene.json`, photos, and the centre, outer and inner lines of the road |
 
-### 5.7 `io` — Recorder (FR-5)
-```python
-class Recorder:
-    def __init__(self, run_dir: Path, fps: float, size: tuple[int,int], cfg_snapshot: dict)
-    def write(self, frame: Frame, overlay_img: np.ndarray, cmd: Command, lane: LaneEstimate) -> None
-    def close(self, summary: RunSummary) -> None
-```
-* `raw.mp4` / `overlay.mp4`: `cv2.VideoWriter` with `mp4v` (fallback `MJPG` → `.avi`), **at the source fps**.
-* `log.csv`: one row per **source** frame: `time,frame,wheel,speed` (3 decimals / 1 decimal).
-* In live mode, if the processing loop skips a camera frame (stale-frame drop), the recorder still writes that frame to `raw.mp4` and repeats the last command in `log.csv`, so the CSV always matches the original frame rate (FR-5.3).
-* Writes happen in a background writer thread with a bounded queue so disk I/O never blocks control.
+Tracks: `white`, `white_reverse`, `pink`, `pink_reverse`. `make_simulator()` creates one. Details: [ALGORITHMS §4](ALGORITHMS.md#4-simulator).
 
-### 5.8 `pipeline` — The real-time loop
-```python
-class Pipeline:
-    def __init__(self, source, detector, controller, actuator, recorder, cfg): ...
-    def run(self, stop_event: threading.Event) -> RunSummary:
-        while not stop_event.is_set():
-            frame = source.read()
-            if frame is None: break
-            lane = detector.process(frame)
-            cmd  = controller.update(lane, frame.t)
-            actuator.send(cmd)
-            vis  = draw_overlay(frame.image, lane, cmd, hud)
-            recorder.write(frame, vis, cmd, lane)
-            stream.publish(vis)              # latest-JPEG buffer for web/desktop
-            if race_over(): break
-        actuator.stop(); recorder.close(summary)
-```
-`PipelineThread` wraps `Pipeline` so the web server can start/stop it; parameter changes from the UI are passed via a thread-safe queue and applied at the start of the next cycle.
+### 5.6 `web_app` — browser app (FR-8)
+| Part | Job |
+|---|---|
+| `server.create_app()`, `run_web_server()` | Flask routes (§8) |
+| `session.SessionManager` | One session at a time: `IDLE`, `AUTONOMOUS`, `MANUAL`, `ESTOP`. Builds the pipeline and runs it in a thread |
+| `broadcaster.FrameBroadcaster` | Keeps the newest JPEG (at most 640 pixels wide); one for the camera view, one for the simulator map |
+| `config_store.ConfigStore` | Session-only setting changes, with explicit save or reset |
+| `runs_store.RunsStore` | Lists runs and serves their files, safe against path tricks |
 
-### 5.9 Threading model
-| Thread | Responsibility | Communication |
+### 5.7 `cli` — command line
+`python -m autonomous_rc_car` (or `./drive.sh`). Main options:
+
+| Option | Meaning |
+|---|---|
+| `--source video\|sim\|car`, `--video PATH` | Where frames come from |
+| `--config FILE` | Extra YAML merged over the default |
+| `--web`, `--host`, `--port` | Start the web app (other options are then ignored) |
+| `--manual`, `--no-camera` | Drive by hand from the terminal |
+| `--dry-run` | Car source or manual: send no packets |
+| `--check`, `--check-streams`, `--stream-url` | Camera connection test, stream measurement, other stream address |
+| `--track NAME\|all`, `--no-prompt`, `--seed`, `--no-realism` | Simulator choices |
+| `--max-duration`, `--realtime`, `--no-record`, `--runs-dir`, `--debug-overlay` | Run control (`--realtime` paces a video file) |
+
+### 5.8 Threading model
+| Thread | Job | Communication |
 |---|---|---|
-| Main / Flask | HTTP requests, MJPEG streaming | reads `LatestFrameBuffer`, writes `ParamQueue` |
-| Pipeline | perception → control → actuator → overlay | owns detector/controller |
-| Camera grabber (car mode) | continuously reads stream | `LatestFrameBuffer` (lock + overwrite) |
-| Actuator sender (car mode) | sends at fixed rate, watchdog | last `Command` (lock) |
-| Recorder writer | encodes videos, writes CSV | bounded `queue.Queue` |
+| Flask request threads | HTTP, MJPEG and event streams | Latest-JPEG slot, small event queues, a lock in `SessionManager` |
+| `web-autonomous` | The pipeline of a web run | Stop event, frame callback |
+| `web-manual` | Ticks the manual session every 0.05 s | Session, stop event |
+| `web-manual-cam` | Camera and overlay in manual mode | Broadcaster |
+| `rc-car-camera` | Camera receiver | Newest picture under a condition variable |
+| `rc-car-actuator` | Heartbeat and watchdog | Last command under a lock |
+| `rc-recorder` | Encodes videos and writes the CSV | Bounded queue |
+| `sim-picture` | Draws the next simulator picture ahead (watched runs) | Future |
+
+The command line runs the pipeline in the main thread.
 
 ---
 
 ## 6. Simulator ↔ Real-World Calibration Design
-To make the simulator "as close as possible" (assignment To-Do 4):
+The simulator was fitted on recordings from the real car made on 2026-12-23.
 
-| Aspect | Real-world measurement | Simulator parameter |
+| Aspect | From the real world | Where it lives |
 |---|---|---|
-| Track appearance | Top-down photo of the mat, rectified with 4 corners | `texture.png`, `px_per_m` |
-| Camera geometry | Height, pitch, FOV, distortion (checkerboard) | `camera.height_m`, `pitch_deg`, `hfov_deg`, `dist` |
-| Image quality | Resolution, blur, noise, JPEG artefacts, colour cast of FPV camera | `effects.*` |
-| Background | Photo of the classroom at camera height | `background.png` |
-| Steering | Turning radius vs. wheel % | `car.max_steer_deg`, steering map |
-| Speed | Speed (m/s) vs. speed %, dead-band | `car.speed_map` |
-| Dynamics | Step response of steering & speed | `car.tau_steer`, `car.tau_speed` |
-| Latency | Photon-to-motion delay | `car.latency_s` |
+| Track and room | Photos and measured positions | `assets/<board>/` |
+| Camera | Focal length, lens distortion, tilt, roll, height, sharpening | `CAMERA`, `SHARPEN` in `room_scene.py`; brightness and colour in `scene.json` |
+| Steering | Straight byte, curvature per byte and its limit, per side | `_CAR` in `room_track.py` |
+| Speed and delay | Speed law, lag, command delay | `room_track.py` |
+| Bytes | The same mapping as for the real car (trim set to 0) | `car_bridge/protocol.py` |
 
-Procedures: [EDD §4–5](EDD.md#4-car--camera-characterization-experiments).
+Experiments: [EDD](EDD.md).
 
 ---
 
 ## 7. Configuration (`config/default.yaml`)
-Values marked `# MEASURE` must be replaced with measurements of the actual car/track.
+The file [config/default.yaml](../config/default.yaml) is the single place for settings and has short comments. Some built-in defaults in `config.py` differ from it (for example `steer_trim` 0 and `steer_half_range` 64).
 
-```yaml
-run:
-  source: video            # video | sim | car
-  video_path: data/videos/fpv_01.mp4
-  realtime: true
-  race_seconds: 60
-  record: true
-  runs_dir: runs
+| Section | Settings (value in `default.yaml`) |
+|---|---|
+| `run` | `source` video, `video_path` data/videos/4.mp4, `realtime` false, `max_duration_s` null, `record` true, `runs_dir` runs, `default_fps` 30 |
+| `perception` | `lane_width_m` 0.30, `contrast_threshold` 25, `debug_overlay` false, `off_board_check` false, `adapt_tilt` true |
+| `control` | `max_speed` 70, `max_steer_rate_per_s` 220, `max_accel_rate_per_s` 120, `max_decel_rate_per_s` 250, `min_confidence` 0.30, `caution_confidence` 0.65 |
+| `sim` | `track` white, `width` 640, `height` 360, `fps` 25, `lane_width_m` 0.30, `realism` true, `camera_tilt_spread_deg` 1.5, `seed` 42, `max_duration_s` 60 |
+| `car` link | `stream_url` rtsp://172.16.11.1/live/ch00_1, `host` 172.16.11.1, `port` 23458, `send_hz` 20, `watchdog_timeout_s` 0.30, `stream_timeout_s` 1.50, `stop_burst_count` 10, `stop_burst_interval_s` 0.05, `packet_base_hex` |
+| `car` steering | `steer_invert` false, `steer_trim` -21, `steer_center` 128, `steer_half_range` 127, `steer_min_byte` 0, `steer_max_byte` 255 |
+| `car` throttle and manual | `throttle_stop` 128, `throttle_deadband` 138, `throttle_max` 180, `manual_speed_pct` 40, `manual_idle_timeout_s` 0.45 |
 
-perception:
-  proc_size: [320, 240]
-  roi_polygon: [[0.0, 1.0], [0.0, 0.55], [1.0, 0.55], [1.0, 1.0]]   # normalized (u, v)
-  white:  {s_max: 60,  v_min: 170, adaptive_v_percentile: 97}
-  red:    {h_ranges: [[0, 10], [170, 180]], s_min: 90, v_min: 70}
-  yellow: {h_range: [18, 35], s_min: 80, v_min: 100, enabled: false}
-  ipm:
-    src_points: [[100, 240], [220, 240], [190, 150], [130, 150]]   # MEASURE (tools/calibrate_ipm.py)
-    bev_size: [200, 300]
-    px_per_m: 500                                                  # MEASURE
-  lane_mode: road            # road | right_lane | left_lane
-  lane_width_m: 0.20         # MEASURE (road or single lane, per lane_mode)
-  sliding_window: {n_windows: 9, margin_px: 20, min_pix: 15}
-  poly_order: 2
-  smoothing_alpha: 0.4
-  hold_frames: 8
-  x_near_m: 0.10
-
-control:
-  wheelbase_m: 0.05          # MEASURE
-  max_steer_deg: 30          # MEASURE
-  steer_gain: 1.0
-  lookahead: {base_m: 0.25, k_speed: 0.3, min_m: 0.15, max_m: 0.50}
-  pd: {k_offset: 0.0, k_heading: 0.0}
-  speed: {max: 60, min_moving: 25, curve_k: 0.6, curve_kappa_ref: 5.0, steer_k: 0.5, degraded: 30, accel_per_s: 150}
-  wheel_rate_per_s: 400      # max change of wheel % per second
-  wheel_lowpass_alpha: 0.6
-  latency_s: 0.10            # MEASURE (E-3)
-  safety: {c_low: 0.35, c_high: 0.5, lost_timeout_s: 0.5, recover_frames: 3}
-
-car:
-  stream_url: "rtsp://172.16.11.1/live/ch00_1"   # from naomital/my-car-control
-  transport: udp
-  address: "172.16.11.1:23458"
-  send_hz: 20
-  watchdog_timeout_s: 0.3
-  stream_timeout_s: 0.5
-  stop_burst_count: 10
-  stop_burst_interval_s: 0.05
-  packet:
-    base_hex: "ca 47 d5 00 00 00 00 00 66 80 80 80 00 00 80 99"
-    steer_offset: 9
-    throttle_offset: 10
-    checksum_offset: 14
-    checksum_inputs: [9, 10, 11]
-  steer: {center: 128, half_range: 64, min: 64, max: 192, trim: 0, invert: false}   # MEASURE polarity & trim
-  throttle: {stop: 128, deadband: 138, max: 180}                                    # MEASURE deadband & safe max
-
-sim:
-  track: tracks/class_track
-  fps: 30
-  camera: {height_m: 0.04, pitch_deg: 12, hfov_deg: 110, size: [640, 480], dist: [0, 0, 0, 0]}  # MEASURE
-  car:
-    tau_steer_s: 0.08        # MEASURE (E-4b)
-    tau_speed_s: 0.3         # MEASURE (E-4b)
-    latency_s: 0.10          # MEASURE (E-3)
-    steer_noise_deg: 0.5
-    speed_map: [[0, 0.0], [20, 0.0], [30, 0.4], [60, 0.9], [100, 1.5]]   # [speed %, m/s] MEASURE (E-2)
-    a_lat_max: 4.0           # m/s², slip limit
-  effects: {blur: 1, noise_std: 4, brightness_jitter: 0.15, jpeg_quality: 70, vignette: 0.3}
-  randomize: false
-  exit_policy: end           # end | reset
-  seed: 0
-
-app:
-  host: 0.0.0.0
-  port: 8000
-  stream_quality: 70
-```
+`sim.fps` is checked but not used: the simulator runs at the camera's rate of 24.8 pictures per second.
 
 ---
 
 ## 8. Web Application & API
 
-### 8.1 UI layout (single phone screen)
+### 8.1 UI layout
 ```
-┌───────────────────────────────┐
-│  🏁 Amazing Race     ● 31 FPS │
-│  [ Video ▾ ] [ ▶ START ] [■]  │
-│ ┌───────────────────────────┐ │
-│ │      live overlay         │ │
-│ │   (MJPEG /stream)         │ │
-│ └───────────────────────────┘ │
-│ Wheel 55%   Speed 60%  Conf ▇▇│
-│ Lap 2   Best 21.4 s   ⏱ 37 s │
-│ Max speed  ───●──── 60        │
-│ Steer gain ────●─── 1.0       │
-│ Look-ahead ──●───── 0.25 m    │
-│ ┌───────────────────────────┐ │
-│ │        🛑  E-STOP          │ │
-│ └───────────────────────────┘ │
-└───────────────────────────────┘
+┌───────────────────────────────────────┐
+│ Autonomous RC-Car [mode]     [E-STOP] │
+│ source banner                         │
+│ ┌──────────────┐ ┌──────────────────┐ │
+│ │ camera view  │ │ map (simulator)  │ │
+│ └──────────────┘ └──────────────────┘ │
+│ FPS  Wheel  Speed  Conf  Timer  Laps  │
+│ [Autonomous] [Manual] [Tuning] [Runs] │
+└───────────────────────────────────────┘
 ```
+* **Autonomous:** source, track or video file, record, debug overlay, dry run; Start, Stop, Check Car.
+* **Manual:** Enter/Exit, dry run, no camera; hold buttons (or keys W A S D), trim and speed-cap sliders.
+* **Tuning:** max speed; Apply, Save to Config, Reset.
+* **Runs:** saved runs with download links (FR-8.7).
+
+Space is E-STOP while anything is not idle. There are no steering gain or look-ahead settings.
 
 ### 8.2 HTTP API
-| Method | Path | Body / Query | Response |
+| Method | Path | Body / query | Response |
 |---|---|---|---|
-| GET | `/` | – | phone UI (HTML) |
-| GET | `/stream` | – | `multipart/x-mixed-replace` MJPEG of overlay |
-| GET | `/api/status` | – | `{state, fps, wheel, speed, confidence, lap, best_lap, time_left, source}` |
-| POST | `/api/start` | `{source: "video"|"sim"|"car", path?, track?}` | `{ok, run_id}` |
-| POST | `/api/stop` | – | `{ok, summary}` |
-| POST | `/api/estop` | – | `{ok}` (handled immediately, bypasses param queue) |
-| POST | `/api/reset` | – | `{ok}` (leave ESTOP) |
-| GET/POST | `/api/params` | `{max_speed?, steer_gain?, lookahead_base?, ...}` | current params |
-| GET | `/api/runs` | – | list of run folders + summaries |
-| GET | `/runs/<run_id>/<file>` | – | download `raw.mp4`, `overlay.mp4`, `log.csv`, `meta.json` |
-| GET | `/api/videos`, `/api/tracks` | – | available inputs |
+| GET | `/` | | The page |
+| GET | `/api/state` | | State snapshot: `mode`, `source`, `track`, `frames`, `fps`, `skipped`, `wheel`, `speed`, `command_state`, `confidence`, `elapsed_s`, `laps_completed`, `lane_exits`, `steer_trim`, `manual_speed_cap`, `camera_active`, `dry_run`, `run_dir`, `error` |
+| GET | `/api/events` | `once=1` optional | Server-Sent Events with snapshots |
+| GET | `/api/video.mjpg` | `max_frames` optional | MJPEG of the overlay picture |
+| GET | `/api/map.mjpg` | `max_frames` optional | MJPEG of the simulator view from above |
+| GET | `/api/options` | | `videos`, `tracks`, `config` |
+| POST | `/api/car/check` | | `{ok, message}` |
+| POST | `/api/autonomous/start` | `source` (default sim), `track`, `video_path`, `record`, `debug_overlay`, `dry_run`, `realtime` (default true), `max_duration_s` | Snapshot |
+| POST | `/api/manual/start` | `dry_run`, `no_camera` | Snapshot |
+| POST | `/api/manual/input` | `wheel`, `speed`, `reverse` | Snapshot |
+| POST | `/api/manual/trim` | `steer_trim` (-64..64) | Snapshot |
+| POST | `/api/manual/speed-cap` | `speed_cap_pct` (5..100) | Snapshot |
+| POST | `/api/stop` | | Snapshot (`IDLE`) |
+| POST | `/api/estop` | | Snapshot (`ESTOP`) |
+| POST | `/api/config` | setting changes, e.g. `{"control.max_speed": 60}` | Tunable settings |
+| POST | `/api/config/save` | | `{saved, config}` |
+| POST | `/api/config/reset` | | Tunable settings |
+| GET | `/api/runs` | | `{runs: [...]}` |
+| GET | `/api/runs/<run_id>/<filename>` | | `raw.mp4`, `overlay.mp4`, `topdown.mp4`, `log.csv` or `meta.json` |
 
-The UI polls `/api/status` at 5 Hz. All endpoints are local-network only (no authentication; documented limitation).
+Errors: 409 wrong mode, 400 bad value, 502 car or camera failure on start, 404 missing file. Config changes are refused during an autonomous run. There is no login: use it only on your own network.
 
 ---
 
-## 9. Error Handling
-| Situation | Detection | Reaction |
-|---|---|---|
-| Video file missing / unreadable | `VideoCapture.isOpened()` false | Error message in UI/CLI, no run started |
-| Camera stream lost | no new frame for `stream_timeout` | `StreamLost` → actuator stop, state LOST, UI alert, auto-reconnect attempts |
-| Lane lost | `LaneEstimate.valid = false` | Safety FSM (DEGRADED → LOST → stop) |
-| Pipeline exception | try/except per cycle | log traceback, actuator stop, run marked failed in `meta.json` |
-| Command link failure | send error / no ack | retry; watchdog on car side (if supported) stops car |
-| Slow processing | cycle time > budget | HUD warning; stale frames dropped (live) |
-| Disk full / writer error | writer thread exception | recording disabled, driving continues, UI warning |
+## 9. Error Handling and Fail-safe
+| Situation | Reaction |
+|---|---|
+| No valid road, path shorter than 4 points, non-finite number, or confidence below `min_confidence` | `FAILSAFE_STOP`: wheel 50, speed 0 at once |
+| Non-finite command value | `clamp_command` turns it into a stop |
+| No new command for `watchdog_timeout_s` while driving (FR-7.3) | Actuator sends a stop burst and stays stopped |
+| Stop, end of run, or error in the loop | `sink.stop()`: for the car, `stop_burst_count` neutral packets |
+| E-STOP (FR-7.2) | Stop burst at once, the session ends, mode `ESTOP`; a new start is allowed. **Known fault:** the picture being processed can still send one driving command after the burst (about 0.5 s later), directly followed by another stop burst |
+| Camera gives no picture for `stream_timeout_s` | `read()` returns `None`, the run ends and the car is stopped. No automatic reconnect |
+| Camera cannot be opened | Run does not start; manual mode continues without a picture |
+| UDP send fails | The error is ignored; the heartbeat sends again |
+| Video file or config wrong | Error message, no run |
+| Recording fails | The next write raises and the run stops |
+| Manual input stops arriving (page hidden, browser closed) | Throttle and steering are released after `manual_idle_timeout_s` |
+
+**Closing the browser stops manual driving only. It does not stop an autonomous run**: that run continues until Stop, E-STOP, its time limit or the end of the server. A real-car run has no time limit unless `run.max_duration_s` is set.
 
 ---
 
 ## 10. Design Decisions (ADR summary)
-| # | Decision | Alternatives | Rationale |
+| # | Decision | Alternatives | Why |
 |---|---|---|---|
-| D-1 | Classic CV lane detection (color + IPM + polynomial) | CNN segmentation, end-to-end CNN | Explainable, no training data needed, runs on CPU, robust on a high-contrast mat |
-| D-2 | Pure Pursuit (+ optional PD) | PID on pixel offset, Stanley, MPC | Geometric, few parameters, naturally handles curves; latency compensation is simple |
-| D-3 | Custom homography simulator | Donkey/Unity, CARLA, Webots, Gazebo | Looks like the real mat (uses its photo), tiny, pure Python, fast headless tuning — see [SIM_REVIEW](SIM_REVIEW.md) |
-| D-4 | Flask + MJPEG | FastAPI + WebRTC, native app | Simplest stack working on every phone browser |
-| D-5 | Single YAML config | many CLI flags | Students tweak one readable file |
-| D-6 | Commands in % at all interfaces | radians / native PWM | Matches assignment ("Wheel 55%"); car-specific mapping isolated in actuator |
+| D-1 | Fit **one whole road** (three lines, known shapes) on a metric floor | Finding single lines and pairing them; a neural network | Speckled floors give many dark marks, but not three parallel lines with empty gaps. No training data needed |
+| D-2 | **Compare steering plans** and keep the one whose wheels stay furthest inside | Following the centre line (Pure Pursuit, Stanley); a solver-based MPC | It uses the width of the road and respects what the car can do, with a fixed computing time |
+| D-3 | Simulator uses the **same command bytes** as the car | Commands in physical units | Trim, range and dead-band are tested too, and the controller needs no special case |
+| D-4 | **Own RTSP receiver** | FFmpeg's reader | FFmpeg only knows a picture is complete when the next one starts, which costs one picture of delay |
+| D-5 | Own simulator from photos of the real room | Game engines, robot simulators | Looks like the real boards, small, pure Python |
+| D-6 | Flask + MJPEG | FastAPI + WebRTC, native app | Simplest thing that works on every phone |
+| D-7 | One YAML file, checked at start | Many flags | Readable, and mistakes show before the car moves |
+| D-8 | Commands in percent at all interfaces | Radians or raw bytes | Matches the assignment; car bytes stay in `car_bridge` |

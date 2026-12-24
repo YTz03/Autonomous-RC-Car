@@ -1,67 +1,49 @@
-# Data Model: `001-core-pipeline`
+# Data Model: Core Pipeline
 
-**Feature**: [spec.md](./spec.md) | **Date**: 2026-12-13
+**Feature**: [spec.md](./spec.md) | **Updated**: 2026-12-24
 
-## 1. Core Entities
+Code: `src/autonomous_rc_car/core_pipeline/`.
 
-### `Frame`
-Single visual observation emitted by a `FrameSource`.
-- `image: np.ndarray` — `uint8` BGR image of shape `(H, W, 3)`, non-empty (`H > 0, W > 0`).
-- `frame_index: int` — 0-based sequential index (`>= 0`).
-- `timestamp_s: float` — seconds since run start (`>= 0.0`, monotonically non-decreasing; for recorded video: `frame_index / fps`).
+## 1. Picture and command (`contracts.py`, frozen)
 
-### `LanePerceptionResult`
-Output of a `PerceptionStage` for a single `Frame`.
-- `valid: bool` — whether a lane estimate is available.
-- `confidence: float = 0.0` — `[0.0, 1.0]`.
-- `center_line_px: np.ndarray | None = None` — optional `(N, 2)` pixel coordinates for overlay rendering (`002`).
-- `offset_m: float = 0.0` — lateral offset from center (m).
-- `heading_rad: float = 0.0` — heading error (rad).
-- `curvature: float = 0.0` — path curvature (1/m).
+**`Frame`**: `image` (BGR array), `frame_index` (from 0), `timestamp_s` (seconds since the run began).
 
-### `DrivingCommand`
-Canonical actuator command exchanged between `ControlStage`, `Pipeline`, `CommandSink`, and `RunRecorder`.
-- `wheel: float` — steering percentage in `[0.0, 100.0]`; `50.0` = straight, `< 50.0` = left, `> 50.0` = right.
-- `speed: float` — forward throttle percentage in `[0.0, 100.0]`; `0.0` = stop (no reverse).
-- `state: str = "NEUTRAL"` — pipeline/controller state label (e.g., `"NEUTRAL"`, `"RUN"`, `"STOP"`, `"SAFE_STOP"`).
+**`LanePerceptionResult`**
 
-**Invariant**: Before reaching `CommandSink` or `log.csv`, `Pipeline` enforces finite values and clamps `wheel` and `speed` to `[0.0, 100.0]` (`NaN`/`Inf` → neutral stop `wheel=50.0, speed=0.0, state="SAFE_STOP"`).
+| Field | Meaning |
+|---|---|
+| `valid`, `confidence` | a road was found; how sure |
+| `center_line_px` | centre line in the picture, for the overlay |
+| `offset_m`, `heading_rad`, `curvature` | where the road is relative to the car |
+| `path_m` | road centre ahead, (right, forward) metres from the camera |
+| `road_width_m` | solid line to solid line |
+| `speed_mps` | measured speed of the car, when known |
+| `turn_rate_rad_s` | measured turning, positive to the left, when known |
+| `next_corner` | side the road is expected to turn to: -1 left, 1 right, 0 unknown |
+| `debug_info` | extra data for the diagnostic overlay |
 
-### `RunConfig` & `PipelineConfig`
-Validated configuration loaded from `config/default.yaml` + optional override YAML + CLI flags.
-- `run.source: str` — `"video"` (only active source in `001`; `"sim"` / `"car"` reserved for `004`/`006`).
-- `run.video_path: str` — path to input video file (required and must exist & be readable when `source == "video"`).
-- `run.realtime: bool = False` — if `True`, pace loop to native frame intervals; if `False`, run unpaced.
-- `run.max_duration_s: float | None = None` — optional duration limit measured against `frame.timestamp_s` (`> 0.0` if set; `None` = unlimited).
-- `run.record: bool = True` — enable/disable saving run artifacts.
-- `run.runs_dir: str = "runs"` — base directory for run folders.
-- `run.default_fps: float = 30.0` — fallback FPS if a source reports `<= 0` (`> 0.0`).
-- `extras: dict[str, Any]` — pass-through sections (`perception`, `control`, `sim`, `car`, `app`) preserved in `meta.json` for downstream features.
+**`DrivingCommand`**: `wheel` (0 to 100, 50 straight), `speed` (0 to 100), `state` (default `NEUTRAL`). `NEUTRAL_STOP` is Wheel 50, Speed 0, `STOP`.
 
-### `RunSummary`
-Aggregate outcome returned when `Pipeline.run()` finishes.
-- `source: str` — source identifier (e.g., `"video"`).
-- `frames: int` — total source frames processed/captured (`>= 0`).
-- `duration_s: float` — final frame timestamp or elapsed source duration (`>= 0.0`).
-- `mean_fps: float` — average wall-clock throughput (`frames / wall_elapsed_s`).
-- `source_fps: float` — effective FPS used for output video/timestamps.
-- `fps_fallback_used: bool` — `True` if source reported invalid FPS and `default_fps` was used.
-- `stopped_reason: str` — `"eof" | "duration_limit" | "stopped" | "error"`.
-- `run_dir: str | None` — path to created run folder (`None` if `record == False`).
+**`RunSummary`**: `source`, `frames` (pictures processed, without filled places), `duration_s` (time of the last one), `mean_fps`, `source_fps`, `fps_fallback_used`, `stopped_reason` (`eof`, `duration_limit`, `stopped`, `error`), `run_dir`.
 
-## 2. Pipeline Execution State Machine
+## 2. `RunConfig` (`run:`, `config.py`)
+
+| Key | Default | Rule |
+|---|---|---|
+| `source` | `"video"` | `video`, `sim` or `car` |
+| `video_path` | `"data/videos/4.mp4"` | not empty; must exist when `source` is `video` |
+| `realtime` | `false` | boolean |
+| `max_duration_s` | `null` | `null` or `> 0` |
+| `record` | `true` | boolean |
+| `runs_dir` | `"runs"` | not empty |
+| `default_fps` | `30.0` | `> 0` |
+
+`PipelineConfig` = `run`, `perception` (`002`), `control` (`003`), `sim` (`004`), `car` (`005`), and `extras` (the `app` section).
+
+## 3. Run states
 
 ```text
-INIT ──► VALIDATING ──(invalid config / missing video)──► FAILED (no run_dir created)
-              │
-              ▼ (valid; open source & optional RunRecorder)
-           RUNNING ──(EOF / timestamp >= max_duration_s / stop_event / exception)──► STOPPING
-                                                                                         │
-                                                ┌────────────────────────────────────────┘
-                                                ▼
-                                     [finally: sink.stop() (wheel=50, speed=0),
-                                      source.close(), recorder.close(summary)]
-                                                │
-                                                ▼
-                                    COMPLETED | INTERRUPTED | FAILED
+load settings ─> open source ─> create run folder (if recording) ─> running ─> stopping
+running ends on: end of source | time limit | stop request | error
+stopping (always): send neutral stop, close source, finish recording
 ```

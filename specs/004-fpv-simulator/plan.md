@@ -1,38 +1,40 @@
-# Implementation Plan: Realistic FPV Car & Track Simulator (Gate 2b)
+# Implementation Plan: FPV Car and Track Simulator (Gate 2b)
 
-**Branch**: `004-fpv-simulator` | **Date**: 2026-12-13 | **Spec**: [spec.md](./spec.md)
-**Input**: Feature specification from `/workspace/specs/004-fpv-simulator/spec.md`
+**Branch**: `004-fpv-simulator` | **Date**: 2026-12-13 | **Updated**: 2026-12-24 | **Spec**: [spec.md](./spec.md)
 
 ## Summary
 
-Implement `TrackLayout` / `build_track` (`src/autonomous_rc_car/tracks.py`) and `FpvSimulator` (`src/autonomous_rc_car/sim.py`) plugging directly into `001-core-pipeline`'s `FrameSource` and `CommandSink` contracts so the exact unchanged `002-lane-perception` and `003-driving-controller` drive the simulated mini RC car in closed loop. Using flat-world ground-plane homography rendering across 3 built-in closed-loop tracks (`oval`, `s_curve`, `hairpin`) plus optional custom top-down mat photos, dark-on-light (`4.mp4`/`8.mp4` style) and light-on-dark appearances, mild seeded camera realism, kinematic bicycle dynamics with steering/throttle lag and command latency, and ground-truth lap/lane-exit telemetry, `004-fpv-simulator` delivers **Gate 2b** at `>= 30 FPS` headless on CPU.
+`RoomTrackSimulator` is both the camera (`FrameSource`) and the car (`CommandSink`) of `001-core-pipeline`. It draws what the car's camera sees on the white or pink board in its room, drives the car from the same bytes as the real one, and scores the run. Road detection (`RoadDetector`, `002-lane-perception`) and the controller (`003-driving-controller`) run unchanged.
 
 ## Technical Context
 
-**Language/Version**: Python 3.11+ (managed via `uv` + `pyproject.toml` + `uv.lock` in `/opt/venv`)
-**Primary Dependencies**: `opencv-python` (`warpPerspective`, track canvas drawing, Gaussian blur), `numpy` (homography math, bicycle kinematics, polyline projection, seeded noise), `PyYAML` (via `001` config loader)
-**Storage**: YAML configuration (`config/default.yaml` `sim:` section) + `001` run recordings (`overlay.mp4`, `raw.mp4`, `log.csv`, `meta.json` with `race_telemetry`)
-**Testing**: `pytest` + `pytest-cov` inside `autonomous-rc-car` Docker container
-**Target Platform**: `autonomous-rc-car` Linux Docker container (CPU only, headless, no X11/GPU)
-**Project Type**: Modular Python package extension under `src/autonomous_rc_car/`
-**Performance Goals**: `>= 30 FPS` headless closed-loop simulation (`sim` + `002` + `003` + `overlay` + recording) on CPU (`SC-006`)
-**Constraints**: Implements `FrameSource` + `CommandSink`, deterministic seeded execution, `0%` left / `50%` straight / `100%` right / no reverse, backwards-compatible with all `001`–`003` tests
-**Scale/Scope**: 2 new core modules (`tracks.py`, `sim.py`), 5 targeted updates (`config.py`, `recorder.py`, `cli.py`, `__init__.py`, `config/default.yaml`), 2 new test files (`test_sim.py`, `test_gate2b_sim.py`), and compatibility update to `test_config.py`
+**Language/Version**: Python 3.11, in the `autonomous-rc-car` Docker container
+**Primary Dependencies**: NumPy, OpenCV, PyYAML (no new ones)
+**Storage**: track assets in `src/autonomous_rc_car/fpv_simulator/assets/`, settings in `config/default.yaml` (`sim:`), run folders under `runs/`
+**Testing**: pytest; the replay path is in `tests/data/replay/092756.csv`
+**Target Platform**: Docker on the owner's Mac, CPU only
+**Project Type**: Python package with a CLI and a web app
+**Performance Goals**: the real camera's rate (24.8 pictures per second) while watched
+**Constraints**: deterministic when not paced; the controller never sees the true position
+**Scale/Scope**: two boards, two directions, one regular car
+
+### How it works
+
+- **Scene** (`room_scene.py`): a top view of the floor, walls and furniture as upright textured rectangles, the camera's lens, mounting and brightness, fitted on real recordings.
+- **Car** (`room_track.py`): a bicycle model with the rear axle 2.8 cm behind the camera. `Wheel` and `Speed` become bytes through `map_wheel_byte` and `map_throttle_byte`; the bytes give curvature and speed by laws fitted on recording 092756. Commands act after 0.15 s (±0.05 s per seed), then steering and speed follow with a lag.
+- **Realism** (`sim.realism`): the seed draws the car's steering, delay, speed, start pose and camera tilt; each picture gets brightness change, grain, JPEG compression, motion smear and small shake.
+- **Score**: progress along the centre line gives laps; the outline of each wheel against the outer and inner lines gives exits.
+- **Real time**: with `draw_ahead=True` (web app) the next picture is drawn on a second thread while the current one is used. `Pipeline` calls `keep_up(clock_s)` when paced; late pictures are passed over, not drawn, and counted in `skipped`.
+- **View from above**: `render_topdown()` draws floor, path and car; the web app streams it and the recorder saves it as `topdown.mp4`.
 
 ## Constitution Check
 
-*GATE: Must pass before Phase 0 research. Re-check after Phase 1 design.*
-
-- **I. Container-Only & Reproducible Environment:** PASS — Uses only `opencv-python`, `numpy`, and `PyYAML` already locked in `uv.lock`; runs 100% headless inside `autonomous-rc-car` Docker.
-- **II. Source-Agnostic Autonomous Core:** PASS — `FpvSimulator` implements `FrameSource` and `CommandSink`; `002` perception and `003` controller run completely unchanged without source branching.
-- **III. Real-Time Autonomy & Assignment Contracts:** PASS — Zero human in the loop, `Wheel` (`50%` straight) / forward `Speed`, `>= 30 FPS`, and 1:1 `raw.mp4`/`overlay.mp4`/`log.csv`/`meta.json` recording.
-- **IV. Safety & Fail-Safe Operation:** PASS — `stop()` and `Speed = 0%` halt vehicle motion cleanly; `close()` releases resources cleanly.
-- **V. KISS & Student Accessibility:** PASS — Simple ~350-line flat-world homography + bicycle simulator, all 20 parameters externalized in `config/default.yaml` (`sim:`), runnable with `--source sim`.
-- **VI. Realistic Simulation & Generalizable Tuning:** PASS — Matches `4.mp4`/`8.mp4` low-mounted FPV perspective, includes actuator lag + command latency + mild camera realism, and provides 3 distinct tracks + custom mat loading.
-- **VII. Verification Before Advancement (test-verified per feature):** PASS — Unit tests (open-loop physics, lag/latency, telemetry laps/exits, determinism, `002` transfer across both polarities) + closed-loop Gate 2b integration tests across all 3 tracks inside Docker.
-- **Fixed Constraints (`src/autonomous_rc_car/`):** PASS — All modules live under `src/autonomous_rc_car/`.
-
-*Post-Phase 1 re-check:* All gates remain PASS; `RunRecorder.close(summary, extra_meta=...)` keeps `extra_meta` optional (`None` default) so all `001`–`003` callers remain 100% backwards-compatible.
+- **I. Container only**: PASS.
+- **II. Source-agnostic core**: PASS. Same detector and controller as the car, checked by a test.
+- **III. Real-time and assignment contracts**: PARTLY. Recording and overlay are in place; real time over a whole 60 s is not yet measured.
+- **V. KISS**: PASS. One simulator class, settings in YAML, track chosen in the app or CLI.
+- **VI. Realistic simulation**: PARTLY. Fitted on real recordings; the replay target is not reached and a new drive is not compared.
+- **VII. Verification**: PASS for what is claimed. The pink lap and the replay target are marked as expected failures in the tests.
 
 ## Project Structure
 
@@ -40,40 +42,40 @@ Implement `TrackLayout` / `build_track` (`src/autonomous_rc_car/tracks.py`) and 
 
 ```text
 specs/004-fpv-simulator/
-├── plan.md              # This file (/speckit-plan command output)
-├── research.md          # Phase 0 output (/speckit-plan command)
-├── data-model.md        # Phase 1 output (/speckit-plan command)
-├── quickstart.md        # Phase 1 output (/speckit-plan command)
-├── contracts/           # Phase 1 output (/speckit-plan command)
-│   ├── interfaces.md    # TrackLayout & FpvSimulator contracts
-│   └── config_and_cli.md # sim: YAML schema & CLI --source sim contract
-└── tasks.md             # Phase 2 output (/speckit-tasks command - NOT created by /speckit-plan)
+├── spec.md
+├── plan.md
+├── research.md
+├── data-model.md
+├── quickstart.md
+├── tasks.md
+├── contracts/
+│   ├── interfaces.md
+│   └── config_and_cli.md
+└── checklists/requirements.md
 ```
 
 ### Source Code (repository root)
 
 ```text
-config/
-└── default.yaml                           # Add sim: section
-
+config/default.yaml
 src/autonomous_rc_car/
-├── __init__.py                            # Export FpvSimulator, RaceTelemetry, SimConfig, TrackLayout, VehicleState
-├── config.py                              # Add SimConfig, ALLOWED_SOURCES += "sim", sim_overrides
-├── tracks.py                              # NEW: 3 built-in closed-loop tracks, custom mat loader, map canvas
-├── sim.py                                 # NEW: Ground-homography FPV renderer, bicycle+lag+latency, telemetry
-├── recorder.py                            # Add optional extra_meta to RunRecorder.close() for race_telemetry
-└── cli.py                                 # Wire --source sim, --track, --sim-style, --seed, --no-realism
-
+├── cli.py
+├── core_pipeline/{config,pipeline,recorder}.py
+├── fpv_simulator/
+│   ├── __init__.py        # make_simulator
+│   ├── room_scene.py      # camera picture
+│   ├── room_track.py      # car, score, view from above
+│   ├── telemetry.py       # VehicleState, RaceTelemetry
+│   └── assets/{white,pink}/
+└── web_app/               # see 006-web-app
 tests/
-├── unit/
-│   ├── test_config.py                     # Update extras test (use car:) + SimConfig fail-fast tests
-│   └── test_sim.py                        # NEW: Physics, lag/latency, telemetry, determinism, 002 perception transfer
-└── integration/
-    └── test_gate2b_sim.py                 # NEW: Closed-loop Gate 2b across oval, s_curve, hairpin + CLI --source sim
+├── unit/{test_room_track,test_replay,test_sim_checks}.py
+├── integration/{test_gate2b_sim,test_full_lap}.py
+└── data/replay/092756.csv
 ```
 
-**Structure Decision**: Keep track generation (`tracks.py`) cleanly separated from physics + FPV homography rendering (`sim.py`) under `src/autonomous_rc_car/`, maintaining KISS modularity.
+**Structure Decision**: Picture, car and score stay in `fpv_simulator/`; the web app only shows them.
 
 ## Complexity Tracking
 
-> No Constitution Check violations; nothing to justify.
+No violations to justify.

@@ -2,7 +2,8 @@
 
 **Purpose**: Validate specification completeness and quality before proceeding to planning
 **Created**: 2026-12-14
-**Feature**: [spec.md](./spec.md)
+**Updated**: 2026-12-24
+**Feature**: [spec.md](../spec.md)
 
 ## Content Quality
 
@@ -31,5 +32,5 @@
 
 ## Notes
 
-- Hardware wire-protocol facts from `naomital/my-car-control` (`rtsp://172.16.11.1/live/ch00_1`, UDP `172.16.11.1:23458`, 16-byte XOR-checksum packet) are captured strictly as external hardware interface requirements; all Python implementation details are deferred to `/speckit-plan`.
-- Ready for `/speckit-clarify`.
+- Hardware wire-protocol facts from `naomital/my-car-control` (`rtsp://172.16.11.1/live/ch00_1`, UDP `172.16.11.1:23458`, 16-byte XOR-checksum packet) are captured strictly as external hardware interface requirements.
+- Offline tests cover the success criteria. A drive with the full steering range on the real car is still open (see [tasks.md](../tasks.md)).

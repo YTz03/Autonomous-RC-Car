@@ -1,8 +1,9 @@
 # Specification Quality Checklist: Real-Time Lane & Center-Line Perception
 
-**Purpose**: Validate specification completeness and quality before proceeding to planning
+**Purpose**: Validate specification completeness and quality
 **Created**: 2026-12-13
-**Feature**: [spec.md](file:///Users/jonathantzfania/Desktop/Autonomous%20RC-car/specs/002-lane-perception/spec.md)
+**Updated**: 2026-12-24
+**Feature**: [spec.md](../spec.md)
 
 ## Content Quality
 
@@ -26,10 +27,5 @@
 
 - [x] All functional requirements have clear acceptance criteria
 - [x] User scenarios cover primary flows
-- [x] Feature meets measurable outcomes defined in Success Criteria
+- [ ] Feature meets measurable outcomes in all tested situations (open: tight U-turns, see [tasks.md](../tasks.md))
 - [x] No implementation details leak into specification
-
-## Notes
-
-- All 16 quality items pass (`NO_MARKERS`, `NO_IMPL_LEAKS`).
-- Ready for `/speckit-clarify` (or `/speckit-plan`).

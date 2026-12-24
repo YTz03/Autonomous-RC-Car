@@ -1,245 +1,241 @@
 # Experiment Design Document (EDD)
-**Project:** The Amazing Race · **Version:** 1.0
+**Project:** The Amazing Race · **Version:** 2.0 · **Updated:** 2026-12-24
 **Covers assignment To-Do:** #4 (sim fidelity), #7 (training mechanism & benchmark), #9 (races & recording), #10 (demo)
 **Related:** [SRS](SRS.md) · [ALGORITHMS](ALGORITHMS.md) · [STD](STD.md) · [RESULTS](RESULTS.md)
 
 ---
 
 ## 1. Purpose
-This document defines **every experiment** we run: how we measure the real car and camera, how we make the simulator match reality, how we train (tune) the system, how we benchmark it in simulation and on real videos, and how races and the class demo are conducted and recorded. The goal is that results are **measurable, repeatable and honest**.
+This document says how we measure the real car and camera, check the simulator against reality, benchmark the program, and run and record races and the class demo. Measured values are in [RESULTS](RESULTS.md). What was never measured is marked **not measured yet**.
 
 ## 2. Experiment Map
 ```mermaid
 flowchart LR
-    E1["E-1 Steering map"] --> SIM["Calibrated simulator"]
-    E2["E-2 Speed map"] --> SIM
-    E3["E-3 Latency"] --> SIM
-    E4["E-4 Camera calibration"] --> SIM
-    SIM --> E5["E-5 Sim-to-real validation"]
-    D1["Real FPV videos"] --> B1["B-1 Perception benchmark"]
-    B1 --> T1["Stage 1: perception tuning"]
-    E5 --> T2["Stage 2: controller tuning in sim"]
-    T1 --> T2
-    T2 --> B2["B-2 Closed-loop sim benchmark"]
-    B2 --> T3["Stage 3: real-car fine-tuning"]
-    T3 --> R["R: Races (B-3)"]
-    R --> DEMO["Class demo"]
+    REC["Recordings from the car"] --> E1["E-1 Steering"]
+    REC --> E2["E-2 Speed"]
+    REC --> E3["E-3 Latency"]
+    REC --> E4["E-4 Camera"]
+    E1 --> SIM["Simulator"]
+    E2 --> SIM
+    E3 --> SIM
+    E4 --> SIM
+    SIM --> E5["E-5 Sim-to-real check"]
+    VID["data/videos/4.mp4"] --> B1["B-1 Perception benchmark"]
+    SIM --> B2["B-2 Simulator laps"]
+    B1 --> T["Training (planned)"]
+    B2 --> T
+    B2 --> B3["B-3 Real-car races"]
+    B3 --> DEMO["Class demo"]
 ```
 
 ## 3. Setup
 
 ### 3.1 Hardware & environment
-| Item | Specification (fill in) |
+| Item | Value |
 |---|---|
-| RC car | model: ___ , wheelbase: ___ m, track width: ___ m |
-| FPV camera | resolution: ___ , fps: ___ , stream type: ___ |
-| Laptop | CPU: ___ , RAM: ___ , OS: ___ |
-| Network | Wi-Fi channel / band: ___ |
-| Track mat | size: ___ × ___ m, lane width (road): ___ m, single lane: ___ m |
-| Lighting | room, time of day, lights on/off |
-| Battery | type, charge level at start of each session |
+| RC car | Wi-Fi RC car of the course, 2.5 cm wide; no motion sensors; USB only charges |
+| FPV camera | on the car, about 25 pictures/s; `data/videos/4.mp4` is 848×478 at 25.04 fps |
+| Link | the car's own Wi-Fi (`172.16.11.1`): video over RTSP (TCP 554), commands over UDP (port 23458) at 20 Hz |
+| Computer | the owner's Mac, running the program in Docker |
+| Boards | a white and a pink board; 10 cm from solid line to solid line |
+| Wi-Fi channel, lighting, battery level | not recorded yet; write them down at every session |
 
 ### 3.2 Software
-Exact versions are recorded automatically in every `meta.json` (git commit, Python, OpenCV, config hash).
+The program runs in the project's Docker container (Python 3.11, OpenCV). Every recorded run saves its settings in `meta.json`. The git commit is **not** saved, so write it down by hand.
 
 ### 3.3 Datasets
 | ID | Dataset | Content | Use |
 |---|---|---|---|
-| D-1 | Provided FPV videos | all videos from the course folder (`data/videos/`) | perception development & benchmark |
-| D-2 | Labeled frames | ≥ 50 frames per video: uniform sampling + hard cases (sharp curves, glare, blur); per frame the lane-center x-pixel at 5 fixed image rows, labeled with `tools/label_frames.py` → `data/videos/labels/*.json` | B-1 ground truth |
-| D-3 | Simulator tracks | **T1** class-track replica (train), **T2** oval (train), **T3** hairpin/S-curve (train), **T4** held-out layout, e.g. the second assignment layout or a mirrored T1 (test only) | tuning & B-2 |
-| D-4 | Real race recordings | `runs/*_car/` (raw, overlay, CSV, debug, meta) | B-3, offline analysis |
+| D-1 | Recorded FPV video | `data/videos/4.mp4`, 818 pictures | perception development and B-1 |
+| D-2 | Labeled frames | none yet | needed for the pixel error in B-1 |
+| D-3 | Simulator tracks | `white`, `white_reverse`, `pink`, `pink_reverse` (two boards, both directions) | B-2 |
+| D-4 | Run recordings | folders under `runs/` | B-3, analysis |
+| D-5 | Replay path | `tests/data/replay/092756.csv`: commands and measured path of one real drive | E-5 |
 
-Rule: **T4 and the D-2 test split are never used for tuning** (avoid over-fitting to one track, since "the actual track may change").
+There is no held-out track. Keep this in mind when reading B-2 results.
 
 ---
 
 ## 4. Car & Camera Characterization Experiments
 
+The values below were measured from **recordings made with the car** (the camera motion compared with the commands that were sent), not with a ruler or a phone video of the car.
+
 ### E-1 Steering map
-**Goal:** relation wheel % → steering angle δ (and trim).
-**Procedure:** for wheel ∈ {0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100} drive at low constant speed (e.g. 30 %) for 2 full circles; measure circle diameter $D$ on the floor (tape marks). Repeat 2×.
-**Computation:** $R = D/2$, $\delta = \arctan(L/R)$. Fit a linear (or piecewise-linear) map; the wheel value giving a straight line is the **trim**.
-**Output:** `car.steer` (sim and car config), `control.max_steer_deg`.
+**Goal:** how `Wheel` turns the car.
+**How:** 19 recordings of one car; turning measured from the camera motion for each steering byte. The simulator's steering law was fitted on the path of recording 092756.
+**Result:**
+* The right side of that car turns down to about 10 cm radius at 107 steps from straight, still getting tighter. Its left side only reaches about 21 cm, and no tighter beyond 60 steps.
+* The controller takes a regular car to be the good side on both sides: about 9 cm radius at full steering.
+* The car now in use pulls right at byte 128 (floor roll test), so `car.steer_trim` is `-21`. A new car needs its own value.
+
+A direct measurement (driven circles with a measured diameter) is not done yet.
 
 ### E-2 Speed map
-**Goal:** relation speed % → real speed (m/s) and motor dead-band.
-**Procedure:** for speed ∈ {10, 20, …, 100} measure the time to cover a 2 m straight after a 1 m run-up (phone video at 60/240 fps); 3 repetitions each; note the lowest % that moves the car (dead-band). Record battery level.
-**Output:** speed-map table (`sim.car.speed_map`), `control.speed.min_moving`, `car.throttle.deadband`.
+**Goal:** how `Speed` becomes real speed.
+**How:** same recordings.
+**Result:** 20 % throttle gives about 11 cm/s on average, but between 0.56 and 1.5 times that from run to run. Full steering takes off about half the speed. The controller treats less than 7 % as not moving. A timed straight and the real dead-band are not measured yet.
 
 ### E-3 End-to-end latency
-**Goal:** measure τ = photon → car reaction.
-1. **Camera + stream latency:** point the FPV camera at the laptop screen displaying a millisecond clock (`tools/latency_clock.py`). The program receiving the stream shows the received frame next to the live clock; a screenshot (or automatic OCR-free method: the clock is drawn as a binary code pattern) gives `t_now − t_in_frame`. 20 samples → mean, p95.
-2. **Command → motion latency:** the program toggles the steering between 30 % and 70 % every 2 s and flashes a white square on screen at the moment of sending; a phone films both the screen and the wheels at 240 fps; latency = frames between flash and wheel motion start ÷ 240. 10 samples.
-3. **Processing latency:** logged per frame by the pipeline.
-**Output:** τ = sum of the three means → `control.latency_s`, `sim.car.latency_s`. Acceptance NFR-3: ≤ 150 ms.
+**Goal:** time from the picture to the car's reaction.
+**Result:** about 0.2 s from command to motion (from the recordings). The controller plans with 0.20 s; the simulator draws 0.10 to 0.20 s. Processing takes a median of about 16 ms per picture ([RESULTS](RESULTS.md)). Camera and stream delay alone: not measured yet.
 
 ### E-4 Camera calibration
-**Intrinsics & distortion:** print a checkerboard (9×6, 2.5 cm squares), capture ≥ 20 views through the FPV stream, run `tools/calibrate_camera.py` (OpenCV `calibrateCamera`, or the fisheye model if HFOV > 120°). Report the reprojection error (< 1 px target).
-**Extrinsics:** measure camera height $h$ (ruler) and mount offset $d$; estimate pitch θ by placing a rectangle of known size on the mat in front of the car and fitting the IPM (`tools/calibrate_ipm.py`), which also yields the BEV homography.
-**Output:** `sim.camera.*`, `perception.ipm.*`.
+**How:** a camera model (focal length, image center, lens distortion, horizon) fitted on recordings from the car, using the 90 degree corner of the mat. The simulator has its own fit of the camera and floor on recordings of 2026-12-23.
+**Result:** the values are constants in `lane_perception/floor_plane.py` (detector) and `fpv_simulator/room_scene.py` (simulator, camera 3.68 cm above the floor). A checkerboard calibration and a ruler measurement are not done yet.
 
 ### E-4b Actuator step response (optional)
-From 240 fps video, measure the 63 % rise time of steering (wheel step 50 → 80 %) and of speed (0 → 60 %) → `tau_steer_s`, `tau_speed_s`.
+From the recordings: steering lag about 0.15 to 0.2 s, speed lag about 0.2 s. A high-speed video measurement is not done.
 
 ---
 
 ## 5. Simulator Fidelity (E-5 Sim-to-Real Validation)
-**Goal:** prove that "the simulation is as close as possible to the physical video" (assignment 2b, NFR-13).
+**Goal:** show that the simulation is close to the physical car (assignment 2b, NFR-13).
 
 ### 5.1 Visual similarity
-1. Place the real car at 5 marked poses on the mat (straight, entry of curve, mid-curve, near edge, angled); record one frame each.
-2. Render the simulator at the same poses (`tools/sim2real_compare.py`).
-3. Apply the **same** marking segmentation to both images; compute **IoU** of the binary marking masks inside the ROI.
-4. Grid-search pitch (±5°), height (±20 %), HFOV (±10°) to maximize mean IoU; keep the best.
-5. Compare the mean HSV of road and marking pixels; adjust `effects` color gains.
+The simulator builds its pictures from photos of our two boards and their rooms, and adds noise and video-link damage. A number for the similarity is **not measured yet**. Planned method: place the real car at 5 marked poses, render the same poses, segment the lines in both pictures the same way and compare.
 
-| Metric | Target |
-|---|---|
-| Mean marking-mask IoU (5 poses) | ≥ 0.6 |
-| Horizon row difference | ≤ 5 % of image height |
-| Lane width in image at bottom row | within 10 % |
-
-**Deliverable:** side-by-side image grid (real | sim | mask overlay) in `docs/media/sim2real.png` and a side-by-side video of the same controller on a real video and in the sim.
+| Metric | Target | State |
+|---|---|---|
+| Mean marking-mask IoU (5 poses) | ≥ 0.6 | not measured yet |
+| Horizon row difference | ≤ 5 % of image height | not measured yet |
+| Lane width in image at bottom row | within 10 % | not measured yet |
 
 ### 5.2 Behavioural similarity
-Run the same controller and parameters at speed 40 % and 60 % on the real car and in the simulator (T1). Compare from `debug.csv`:
-* oscillation period and amplitude of $e_y$ on the straights (target: within 25 %),
-* lap time (target: within 15 %),
-* speed at which the first exit occurs (sim must not be more optimistic than reality by > 10 %).
-If they differ, adjust latency, actuator lags and the speed map (in that order) and repeat.
+Done by **replay**, in `tests/unit/test_replay.py`:
+1. Take the recorded commands of a real drive (recording 092756, 2026-12-23, white board).
+2. For every moving 3 s piece, start the simulated car (realism off) where the real one was, after 1.5 s of warm-up.
+3. Send the same steering and throttle and compare the positions after 3 s.
+
+Target: at least 80 % of the pieces within 5 cm. The test fails below 70 % and is marked as an expected failure between the two.
+
+```bash
+docker compose exec app pytest tests/unit/test_replay.py -s -rxs
+```
+
+**Limit:** the simulated car was fitted on this same drive, so this says nothing about a new drive. Comparing lap times and weaving of the same controller on the real car and in the simulator is not done yet.
 
 ---
 
 ## 6. Training Mechanism
 
-"Training" = staged parameter tuning (details and math in [ALGORITHMS §5](ALGORITHMS.md#5-training-parameter-tuning)).
+**Status: planned. The training mechanism is to be rebuilt from scratch; there is no training code now.** Settings are changed by hand.
 
-### 6.1 Overview
-| Stage | Where | What is tuned | Data | Method | Exit criterion |
-|---|---|---|---|---|---|
-| 1 | Real videos | color thresholds, ROI, IPM, lane width | D-2 train split | grid search, objective: detection rate − λ·error | B-1 targets met on the train split |
-| 2 | Simulator | look-ahead, gains, speed policy, smoothing | T1–T3 + domain randomization | random search → local refinement → robustness selection → speed ladder | 0 exits on T4 (10 seeds) |
-| 3 | Real car | trim, latency, max speed | practice track | speed ladder with 3-lap confirmation | 3 consecutive clean laps |
+### 6.1 Goal
+Find controller settings automatically in the simulator, so the car completes laps reliably, without line exits, and then faster. See [ALGORITHMS](ALGORITHMS.md) for how the controller works.
 
-### 6.2 Stage 1 — perception tuning
-* Split D-2 into 70 % train / 30 % test **by video** (not by frame).
-* Grid: `white.s_max` ∈ {40, 50, 60, 70}, `adaptive_v_percentile` ∈ {94, 96, 97, 98}, `red.s_min` ∈ {70, 90, 110}, ROI top ∈ {0.5, 0.55, 0.6}.
-* Choose the configuration maximizing `detection_rate − 2·mean_error_norm`; report the test-split result in B-1.
+### 6.2 Benchmark it must beat
+The hand-set program in B-2 (values and conditions in [RESULTS](RESULTS.md)):
+* default seed 42: clean laps on `white` (33.5 s), `white_reverse` (30.0 s) and `pink_reverse` (32.2 s); no lap on `pink`;
+* other seeds: several runs with no lap or with exits.
 
-### 6.3 Stage 2 — evolutionary controller training in the simulator
-Implemented in `src/autonomous_rc_car/training/` (`python -m autonomous_rc_car.training`):
+A trained setting is better only if it has more clean laps over the same tracks and seeds, and then shorter lap times. It must be judged on seeds that were not used for training.
 
-* **Software-only parameter genome (`genome.py`)**: Mutates only `ControlConfig` software parameters (`k_offset`, `k_heading`, `k_curvature`, software throttle `%` targets `min_speed`/`max_speed`, speed penalties, smoothing, slew rates, and confidence thresholds) within safe bounds and ordering invariants (`min_speed <= max_speed`, `min_confidence < caution_confidence`). Physical hardware parameters (`sim.max_speed_mps`, `sim.wheelbase_m`, `control.max_steer_rad`, `car.throttle_*`) are never mutated.
-* **Multi-track headless evaluation (`trainer.py`)**: Every candidate in every generation is evaluated headlessly (zero `.mp4` or per-car `log.csv` clutter) across **all 4 built-in tracks** (`oval`, `s_curve`, `hairpin`, `tight_circuit`) with early off-track termination (`max_off_track_frames = 25`), optional fast `320×180` training render, and multi-core `ProcessPoolExecutor` parallelism.
-* **Fitness scoring (`scoring.py`)**: Mean score across all evaluated tracks:
-  $$\text{score} = 10.0 \cdot \text{distance\_m} + 100.0 \cdot \text{laps} - 1.5 \cdot \text{elapsed\_s} - 150.0 \cdot \text{lane\_exits} - 5.0 \cdot \text{off\_track\_frames} - 10.0 \cdot \text{mean\_abs\_offset\_m}$$
-* **Elitism, continuous execution & emergency stop**: Keeps the top `elite_count` candidates each generation, fills the rest with Gaussian mutations, and runs continuously until **`Ctrl+C`** (immediate worker termination with all completed progress preserved).
-* **Outputs & adaptive retention (`runs/training/`)**:
-  * `original_config.yaml` — untouched baseline saved before training.
-  * `best_config.yaml` — overall highest-scoring algorithm found.
-  * `history.csv` — per-generation best/mean score, distance, laps, and lane exits.
-  * `generations/gen_XXX_best.yaml` — retains the last 5 generations plus an adaptive stride (every 10 up to gen 100, every 20 up to gen 200, every 30 up to gen 300, etc.). Re-running automatically resumes from the highest remaining saved generation.
+### 6.3 Data
+Simulator tracks (D-3) and the recorded video (D-1).
 
 ### 6.4 Stage 3 — real-car fine-tuning
-1. Start at 60 % of the sim-selected `speed.max`.
-2. Check the straight-line drift → adjust `car.steer.trim`.
-3. If the car oscillates (weaving) → increase look-ahead or `latency_s` by 20 ms steps; if it cuts corners → decrease look-ahead.
-4. Increase `speed.max` by 5 % after every 3 consecutive clean laps; on the first exit go back one step and **lock** the configuration (commit with tag `race-config-vX`).
+Done by hand, before or without training:
+1. Set `car.steer_trim` so the car drives straight in Manual mode at `Wheel` 50 %.
+2. Start with a low `control.max_speed` (default 70).
+3. Raise it in small steps while laps stay clean; on the first exit go back one step.
+4. Save the file and note the git commit.
 
 ---
 
 ## 7. Benchmarks
 
 ### B-1 Perception benchmark (real videos)
-`python tools/benchmark_video.py --videos data/videos --labels data/videos/labels`
+Video: `data/videos/4.mp4`.
+
+```bash
+docker compose exec app python -m autonomous_rc_car --source video --video data/videos/4.mp4
+docker compose exec app pytest tests/integration/test_gate2a_video.py
+```
 
 | Metric | Definition | Target |
 |---|---|---|
-| Detection rate | % frames with confidence ≥ 0.5 | ≥ 95 % |
-| Center error (px) | mean / p95 of \|x_pred − x_label\| over the 5 rows | report |
-| Normalized center error | center error ÷ lane width in pixels at that row | ≤ 10 % mean |
-| Jitter | std of frame-to-frame change of $e_y$ on straight segments | report (lower is better) |
-| Processing FPS | frames ÷ processing time | ≥ 30 |
+| Detection rate | % of pictures with a valid road and confidence ≥ 0.5 | ≥ 95 % |
+| Center error (px) | distance to a hand-labeled center line | report; needs labels |
+| Jitter | change of the yellow line's position from picture to picture | report (lower is better) |
+| Processing speed | pictures per second | ≥ 30 |
 
-Per-video results + overall; failure examples saved to `bench/b1/failures/`.
+The test itself asks for less on detection (≥ 90 % of the first 675 pictures, confidence ≥ 0.4) and also limits jitter of the line, `Wheel` and `Speed`.
 
 ### B-2 Closed-loop simulator benchmark
-`python tools/benchmark_sim.py --tracks T1 T2 T3 T4 --seeds 10 --config <cfg>`
+The real detector and controller drive the simulator. Run every track with several seeds; each seed is a slightly different car and run.
 
-| Metric | Definition |
+```bash
+docker compose exec app python -m autonomous_rc_car --source sim --track all --no-prompt
+docker compose exec app python -m autonomous_rc_car --source sim --track all --no-prompt --seed 1 --max-duration 40
+docker compose exec app pytest tests/integration/test_full_lap.py -s -rxs
+```
+
+| Metric (from `race_telemetry`) | Meaning |
 |---|---|
-| Laps / 60 s | completed laps (+ progress fraction) |
-| Best / mean lap time | s |
-| Exits | count of lane exits (target 0) |
-| Mean / max \|e_y\| | **ground-truth** lateral error from the simulator (m and % of lane width) |
-| Steering smoothness | mean \|Δwheel\| per frame (%) |
-| Robustness | % of seeds with 0 exits |
-| Degraded / lost time | % frames in DEGRADED / LOST |
+| `laps_completed`, `lap_times_s` | laps and their times |
+| `successful_laps` | under 60 s with no exit |
+| `lane_exits` | times a whole wheel went past a solid line |
+| `mean_abs_offset_m`, `max_abs_offset_m` | distance from the road's center |
 
-**Baselines** (same tracks and seeds):
-| ID | Controller |
-|---|---|
-| BL-1 | Proportional steering on image-space center offset, constant speed 40 % |
-| BL-2 | Pure Pursuit, constant speed 40 % |
-| OURS | Pure Pursuit + latency compensation + curvature speed policy (tuned) |
-| (opt) BC | Behavioral-cloning CNN (ALGORITHMS §5.4) |
-
-**Ablations:** OURS without latency compensation; without speed policy (constant max safe speed); without domain randomization during tuning.
+Comparison with simple baseline controllers and ablations: not implemented yet.
 
 ### B-3 Real-car race benchmark
-Same metrics as B-2 where measurable (laps, lap times, exits, smoothness, confidence), from race recordings and the external observer. ≥ 5 races per configuration; report **all** races (mean ± std, best).
+Laps, lap times and exits from the recordings and an external observer. At least 5 races per setting; report **all** of them.
 
 ### B-4 Real-video control consistency (sanity)
-On the provided videos (open loop), check that commands are plausible: wheel > 50 % on right bends and < 50 % on left bends (manually annotated bend segments), speed lower in bends than on straights. Metric: % of bend frames with the correct steering sign (target ≥ 95 %).
+On the recorded video (nothing is steered), check that `Wheel` is above 50 in right bends and below 50 in left bends, and that `Speed` drops in bends. A measured share of correct pictures: not measured yet.
 
 ---
 
 ## 8. Race Protocol (R)
 
 ### 8.1 Pre-race checklist
-- [ ] Battery fully charged (record level)
-- [ ] Stream connected; HUD shows ≥ 30 FPS; confidence > 0.7 at the start position
-- [ ] E-STOP tested (wheels stop within 0.2 s)
-- [ ] Trim check on a 1 m straight
-- [ ] Race config committed and tagged; `meta.json` will record the commit
-- [ ] External camera (phone on tripod) recording the whole track
-- [ ] Recording enabled in the app
+- [ ] Battery charged (note the level)
+- [ ] Computer on the car's Wi-Fi; `./drive.sh --check` says OK
+- [ ] Dry run sees the road: `./drive.sh --source car --dry-run --max-duration 10`
+- [ ] Trim checked in Manual mode on a straight
+- [ ] E-STOP tried with the wheels off the ground
+- [ ] Settings file and git commit noted
+- [ ] External camera (phone on tripod) films the whole board
+- [ ] Recording is on
 
 ### 8.2 Procedure
-1. Place the car at the start line, in the lane, in the driving direction.
-2. Start the external video; announce run ID.
-3. Press **START** in the phone app → 60 s race timer starts at the first non-zero speed command. **No human input until the timer ends** (except E-STOP for safety, which counts as a failed run).
-4. After 60 s the car stops automatically; the run folder is finalized.
-5. Observer fills in the race log (below). Lane-exit definition follows the official class rules (OI-4); default: any wheel fully outside the lane boundary.
+1. Put the car at the start, in the lane, in the driving direction.
+2. Start the external video and say the run number.
+3. In the web app (`./drive.sh --web`) choose **Real RC car** and tap **Start Autonomous**. No human input after that, except **E-STOP** for safety (the run then counts as failed).
+4. After 60 s tap **Stop**. The web app does not stop a real-car run by itself. From the command line, `./drive.sh --source car --max-duration 60` stops by itself, but it does not count laps.
+5. The observer fills in the race log. A lap is successful when it takes under 60 s and no wheel goes completely past a solid line.
 
 ### 8.3 Race log (`runs/race_log.csv`)
-| Field | Example |
+Filled in by hand.
+
+| Field | Meaning |
 |---|---|
-| run_id | 20261220_141503_car |
-| date / session | 2026-12-20 TA session |
-| track | class layout A |
-| config tag | race-config-v3 |
-| battery % | 100 |
-| laps (observer) | 3 |
-| laps (system) | 3 |
-| exits | 0 |
-| best lap (s) | 17.8 |
-| notes | slight weave after the hairpin |
+| run_id | name of the run folder |
+| date / session | when |
+| track | board and direction |
+| settings / commit | settings file and git commit |
+| battery % | at the start |
+| laps (observer) | counted by a person |
+| laps (system) | from the web app |
+| exits | counted by a person |
+| best lap (s) | from the external video |
+| notes | free text |
 
 ### 8.4 Recording specification (assignment To-Do 9)
-Each run folder contains:
+Each run has a folder under `runs/`: `<date>_<time>_<source>` from the web app, `<source>` (and track) from the command line.
 
-| File | Spec |
+| File | Content |
 |---|---|
-| `raw.mp4` | original FPV frames, original resolution and frame rate, unmodified |
-| `overlay.mp4` | same frames + yellow center line + `Wheel: XX%` `Speed: YY%` + HUD |
-| `log.csv` | `time,frame,wheel,speed` — **exactly one row per frame of `raw.mp4`** |
-| `debug.csv` | `time,frame,offset_m,heading_rad,curvature,confidence,state,proc_ms` |
-| `meta.json` | config snapshot, git commit, source, date, summary (laps, exits, fps) |
-| `external.mp4` | (manually added) external view of the race |
+| `raw.mp4` | the camera pictures, nothing drawn on them |
+| `overlay.mp4` | the same pictures with the yellow center line, red edges, the `Wheel`/`Speed` box and the source name |
+| `log.csv` | `time,frame,wheel,speed`, one row per picture of `raw.mp4` |
+| `meta.json` | settings, source, frame count and rate, why the run stopped; laps (`lap_telemetry`) for real-car web runs |
+| `topdown.mp4` | simulator runs only: view from above |
 
-Integrity check (automated, test IT-02): `frames(raw.mp4) == frames(overlay.mp4) == rows(log.csv)`.
+**Known fault:** the videos of the real car are saved at 30 pictures/s although fewer are processed, so they play too fast ([RESULTS §6](RESULTS.md#6-b-3-real-car-races)). Use the times in `log.csv`.
+
+The external video is added by hand. Pictures, overlay pictures and log rows have the same count.
 
 ---
 
@@ -247,26 +243,27 @@ Integrity check (automated, test IT-02): `frames(raw.mp4) == frames(overlay.mp4)
 | Step | Time | Content |
 |---|---|---|
 | 1 | 1 min | Problem and architecture (one slide) |
-| 2 | 1 min | Gate 2a: real FPV video with live overlay |
-| 3 | 1 min | Gate 2b: simulator, side-by-side with a real frame |
-| 4 | 2 min | **Live race**: phone app → START → 60 s autonomous driving, overlay shown on the projector |
-| 5 | 1 min | Show the recorded files (raw, overlay, CSV) and the results table |
+| 2 | 1 min | Gate 2a: `./drive.sh --source video --video data/videos/4.mp4`, show `overlay.mp4` |
+| 3 | 1 min | Gate 2b: `./drive.sh --web`, simulator on `white`, camera view and map |
+| 4 | 2 min | **Live race**: web app, **Real RC car**, **Start Autonomous**, 60 s, **Stop** |
+| 5 | 1 min | Recorded files (**Runs** tab) and the results table |
 
-Backup: if the live race fails due to external factors (Wi-Fi, battery), show the best recorded race (all files) and repeat after resolving. The demo is filmed by a team member (external view) + screen recording (overlay).
+Backup: if the live race fails for outside reasons (Wi-Fi, battery), show a recorded run and try again after fixing it.
 
 ---
 
 ## 10. Analysis & Reporting
-* `tools/analyze_run.py <run>` → plots: wheel & speed vs. time, $e_y$ & confidence vs. time, lap-time bars, state timeline.
-* `tools/aggregate.py runs/` → summary table (mean ± std per configuration) used in [RESULTS](RESULTS.md).
-* Statistical comparison of OURS vs. baselines in B-2: mean laps with 95 % confidence interval over seeds.
+Use `log.csv` and `meta.json` of each run; the simulator also prints a `race_telemetry:` line. There are no analysis scripts yet. Put the numbers in [RESULTS](RESULTS.md) with date and conditions.
 
 ## 11. Threats to Validity
-| Threat | Mitigation |
+| Threat | What to do |
 |---|---|
-| Battery level changes speed | Record battery, charge before each session, re-check E-2 occasionally |
-| Lighting differs between practice and race | Adaptive thresholds, randomization, quick perception check before racing |
-| Over-fitting to one track | Held-out T4, held-out video split |
-| Wi-Fi interference / latency spikes | Measure latency at the venue, fixed channel, watchdog |
-| Track mat wrinkles / position changes | Tape the mat down; re-photograph for the sim if changed |
-| Observer error in counting laps/exits | External video + system lap counter |
+| The simulated car was fitted on the same recording that is replayed | check against a new real drive |
+| The automatic lap tests use only the default seed | run more seeds (B-2) |
+| Only one regular car was measured, and only its good side | measure a second car |
+| Nothing was driven on the real car with today's controller | first drive per `specs/003-driving-controller/quickstart.md` |
+| The detector is built for dark lines and for the road sizes of our tracks | find out early what the race track looks like; do a dry run on it |
+| Battery level changes the speed | note the level, charge before a session |
+| Lighting differs between practice and race | do a dry run at the venue |
+| Wi-Fi delay | measure at the venue; watchdog stops the car |
+| Observer errors in counting | external video |
