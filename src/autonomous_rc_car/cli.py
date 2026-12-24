@@ -18,7 +18,7 @@ from autonomous_rc_car.core_pipeline.recorder import RunRecorder, make_unique_ru
 from autonomous_rc_car.core_pipeline.sources import VideoFileSource
 from autonomous_rc_car.driving_controller.controller import DrivingController
 from autonomous_rc_car.fpv_simulator.simulator import FpvSimulator
-from autonomous_rc_car.lane_perception.detector import LaneDetector
+from autonomous_rc_car.lane_perception import LaneDetector, RoadDetector
 from autonomous_rc_car.lane_perception.overlay import LaneOverlayRenderer
 from autonomous_rc_car.web_app.server import run_web_server
 
@@ -300,12 +300,14 @@ def main(argv: Sequence[str] | None = None) -> int:
                         sim_instance.render_topdown if sim_instance is not None else None
                     ),
                 )
+            # the simulator's drawn tracks are only known to the old detector
+            detector_cls = LaneDetector if sim_instance is not None else RoadDetector
             pipeline = Pipeline(
                 source=source,
                 sink=sink,
-                perception=LaneDetector(cfg.perception),
+                perception=detector_cls(cfg.perception),
                 control=DrivingController(cfg.control),
-                overlay=LaneOverlayRenderer(debug_overlay=cfg.perception.debug_overlay),
+                overlay=LaneOverlayRenderer(debug_overlay=cfg.perception.debug_overlay, source=source.name),
                 recorder=recorder,
                 max_duration_s=effective_max_dur,
                 default_fps=cfg.run.default_fps,

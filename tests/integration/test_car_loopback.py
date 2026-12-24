@@ -18,7 +18,7 @@ from autonomous_rc_car.core_pipeline.config import CarConfig, ControlConfig, Per
 from autonomous_rc_car.core_pipeline.pipeline import Pipeline
 from autonomous_rc_car.core_pipeline.recorder import RunRecorder, make_unique_run_dir
 from autonomous_rc_car.driving_controller.controller import DrivingController
-from autonomous_rc_car.lane_perception.detector import LaneDetector
+from autonomous_rc_car.lane_perception.road_detector import RoadDetector
 from autonomous_rc_car.lane_perception.overlay import LaneOverlayRenderer
 
 
@@ -78,7 +78,7 @@ def test_car_bridge_autonomous_loopback_and_dry_run(tmp_path: Path) -> None:
         summary = Pipeline(
             source=source,
             sink=sink,
-            perception=LaneDetector(PerceptionConfig()),
+            perception=RoadDetector(PerceptionConfig()),
             control=DrivingController(ControlConfig()),
             overlay=LaneOverlayRenderer(debug_overlay=False, show_controls=True),
             recorder=recorder,
@@ -122,7 +122,7 @@ def test_car_bridge_autonomous_loopback_and_dry_run(tmp_path: Path) -> None:
         dry_summary = Pipeline(
             source=dry_source,
             sink=dry_sink,
-            perception=LaneDetector(PerceptionConfig()),
+            perception=RoadDetector(PerceptionConfig()),
             control=DrivingController(ControlConfig()),
             overlay=LaneOverlayRenderer(),
             recorder=dry_rec,

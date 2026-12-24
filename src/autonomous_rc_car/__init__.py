@@ -49,7 +49,7 @@ from autonomous_rc_car.fpv_simulator import (
     VehicleState,
     build_track,
 )
-from autonomous_rc_car.lane_perception import LaneDetector, LaneOverlayRenderer
+from autonomous_rc_car.lane_perception import LaneDetector, LaneOverlayRenderer, RoadDetector
 from autonomous_rc_car.web_app import SessionManager, create_app
 
 __all__ = [
@@ -80,6 +80,7 @@ __all__ = [
     "PipelineConfig",
     "RCCarActuator",
     "RaceTelemetry",
+    "RoadDetector",
     "RunConfig",
     "RunRecorder",
     "RunSummary",

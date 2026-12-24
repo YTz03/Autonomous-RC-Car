@@ -285,3 +285,53 @@ def test_session_manager_startup_cleanup_and_manual_camera_join(tmp_path: Path) 
         assert cams2[0].closed == 1
     finally:
         mgr2.close()
+
+
+class _LapCamera:
+    """A car camera on one lap: the start view, a long way elsewhere, then the start view again."""
+
+    name, fps, size = "car", 30.0, (320, 180)
+
+    def __init__(self) -> None:
+        start, elsewhere = (self._room(seed) for seed in (1, 2))
+        self._pictures = [start] * 3 + [elsewhere] * 100 + [start] * 8 + [elsewhere] * 70
+        self.count = len(self._pictures)
+        self._idx = 0
+
+    @staticmethod
+    def _room(seed: int) -> np.ndarray:
+        img = np.full((180, 320, 3), 255, np.uint8)
+        img[:90] = np.random.default_rng(seed).integers(0, 255, size=(90, 320, 3), dtype=np.uint8)
+        return img
+
+    def read(self) -> Frame | None:
+        if self._idx >= self.count:
+            return None
+        frame = Frame(image=self._pictures[self._idx], frame_index=self._idx, timestamp_s=self._idx / self.fps)
+        self._idx += 1
+        return frame
+
+    def close(self) -> None:
+        pass
+
+
+def test_session_manager_counts_the_real_cars_laps_from_its_camera(tmp_path: Path) -> None:
+    camera = _LapCamera()
+    mgr = SessionManager(
+        config_store=ConfigStore(default_path=Path("config/default.yaml")),
+        runs_store=RunsStore(runs_dir=tmp_path),
+        camera_factory=lambda _car, _fps: camera,
+        actuator_factory=lambda _car, _dry: _MockSink(),
+    )
+    try:
+        mgr.start_autonomous({"source": "car", "dry_run": True, "record": False})
+        deadline = time.monotonic() + 60.0
+        while mgr.snapshot()["mode"] == "AUTONOMOUS":
+            assert time.monotonic() < deadline
+            time.sleep(0.05)
+        end = mgr.snapshot()
+        assert end["error"] is None
+        assert end["frames"] == camera.count
+        assert end["laps_completed"] == 1
+    finally:
+        mgr.close()

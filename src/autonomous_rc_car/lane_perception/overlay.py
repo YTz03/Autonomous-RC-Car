@@ -1,4 +1,4 @@
-"""Overlay renderer drawing the yellow lane center line, Gate 2a controls, and optional diagnostics."""
+"""Overlay renderer drawing the yellow lane center line, red track lines, Gate 2a controls, and optional diagnostics."""
 
 from __future__ import annotations
 
@@ -8,17 +8,17 @@ import numpy as np
 from autonomous_rc_car.core_pipeline.contracts import DrivingCommand, Frame, LanePerceptionResult
 
 _YELLOW_BGR = (0, 255, 255)
-_GREEN_BGR = (0, 220, 0)
-_ORANGE_BGR = (0, 140, 255)
-_CYAN_BGR = (220, 200, 0)
+_RED_BGR = (0, 0, 255)
 _WHITE_BGR = (255, 255, 255)
 _STOP_RED_BGR = (80, 80, 255)
+_SOURCE_LABELS = {"sim": "SIMULATOR", "car": "REAL CAR", "video": "RECORDING"}
 
 
 class LaneOverlayRenderer:
-    """OverlayStage rendering the yellow center line, Gate 2a Wheel/Speed box, and optional diagnostics."""
+    """OverlayStage rendering the yellow center line, red track lines, Gate 2a Wheel/Speed box, and optional diagnostics."""
 
-    def __init__(self, debug_overlay: bool = False, show_controls: bool = True) -> None:
+    def __init__(self, debug_overlay: bool = False, show_controls: bool = True, source: str | None = None) -> None:
+        self.source_label = _SOURCE_LABELS.get(source or "")
         self.debug_overlay = bool(debug_overlay)
         self.show_controls = bool(show_controls)
 
@@ -33,26 +33,16 @@ class LaneOverlayRenderer:
         orig_h, orig_w = vis.shape[:2]
         thickness = max(3, int(round(orig_w / 200.0)))
 
-        if self.debug_overlay and perception.debug_info is not None:
-            info = perception.debug_info
-            roi_poly = info.get("roi_polygon_px")
-            if roi_poly is not None and len(roi_poly) >= 3:
-                cv2.polylines(
-                    vis,
-                    [np.asarray(roi_poly, dtype=np.int32)],
-                    isClosed=True,
-                    color=_CYAN_BGR,
-                    thickness=1,
-                )
-            for key, color in (("left_line_px", _GREEN_BGR), ("right_line_px", _ORANGE_BGR)):
-                pts = info.get(key)
+        if perception.valid and perception.debug_info is not None:
+            for key in ("left_line_px", "right_line_px"):
+                pts = perception.debug_info.get(key)
                 if pts is not None and len(pts) >= 2:
                     cv2.polylines(
                         vis,
                         [np.asarray(pts, dtype=np.int32)],
                         isClosed=False,
-                        color=color,
-                        thickness=max(2, thickness - 1),
+                        color=_RED_BGR,
+                        thickness=thickness,
                         lineType=cv2.LINE_AA,
                     )
 
@@ -115,14 +105,9 @@ class LaneOverlayRenderer:
                 if perception.debug_info is not None
                 else ("VALID" if perception.valid else "LOST")
             )
-            pol = (
-                perception.debug_info.get("polarity_used", "-")
-                if perception.debug_info is not None
-                else "-"
-            )
             hud = (
                 f"[{cmd.state}] {state} | Conf:{perception.confidence:.2f} | "
-                f"Off:{perception.offset_m:+.3f}m | Curv:{perception.curvature:+.2f} | {pol}"
+                f"Off:{perception.offset_m:+.3f}m | Curv:{perception.curvature:+.2f}"
             )
             font_scale = max(0.45, orig_w / 1400.0)
             hud_y = min(orig_h - 10, box_bottom + 24) if self.show_controls else max(24, int(orig_h * 0.06))
@@ -136,5 +121,12 @@ class LaneOverlayRenderer:
                 2,
                 cv2.LINE_AA,
             )
+
+        if self.source_label:  # top right, clear of the controls box
+            scale = max(0.45, orig_w / 1300.0)
+            (w, h), _ = cv2.getTextSize(self.source_label, cv2.FONT_HERSHEY_SIMPLEX, scale, 2)
+            x, y = orig_w - w - 16, 10 + h + 8
+            cv2.rectangle(vis, (x - 6, 10), (x + w + 6, y + 8), (18, 18, 18), -1)
+            cv2.putText(vis, self.source_label, (x, y), cv2.FONT_HERSHEY_SIMPLEX, scale, _WHITE_BGR, 2, cv2.LINE_AA)
 
         return vis

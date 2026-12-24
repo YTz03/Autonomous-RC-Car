@@ -27,7 +27,7 @@ from autonomous_rc_car.core_pipeline.recorder import RunRecorder, make_unique_ru
 from autonomous_rc_car.core_pipeline.sources import VideoFileSource
 from autonomous_rc_car.driving_controller.controller import DrivingController
 from autonomous_rc_car.fpv_simulator.simulator import FpvSimulator
-from autonomous_rc_car.lane_perception.detector import LaneDetector
+from autonomous_rc_car.lane_perception import LaneDetector, LapCounter, RoadDetector
 from autonomous_rc_car.lane_perception.overlay import LaneOverlayRenderer
 from autonomous_rc_car.web_app.broadcaster import FrameBroadcaster
 from autonomous_rc_car.web_app.config_store import ConfigStore
@@ -225,6 +225,8 @@ class SessionManager:
             )
 
             sim_instance: FpvSimulator | None = None
+            # real car: count laps from the camera picture (start line and start view)
+            lap_counter: LapCounter | None = LapCounter() if source_name == "car" else None
             source: FrameSource | None = None
             sink: CommandSink | None = None
             recorder: RunRecorder | None = None
@@ -260,7 +262,11 @@ class SessionManager:
                         extra_meta_provider=(
                             (lambda: {"race_telemetry": sim_instance.telemetry().to_dict()})
                             if sim_instance is not None
-                            else None
+                            else (
+                                (lambda: {"lap_telemetry": lap_counter.telemetry.to_dict()})
+                                if lap_counter is not None
+                                else None
+                            )
                         ),
                         topdown_provider=(
                             sim_instance.render_topdown if sim_instance is not None else None
@@ -306,6 +312,8 @@ class SessionManager:
                 cmd: DrivingCommand,
             ) -> None:
                 self.broadcaster.publish_bgr(vis)
+                if lap_counter is not None:
+                    lap_counter.update(frame.image, cmd.speed, frame.timestamp_s)
                 now_t = time.monotonic()
                 with self._lock:
                     self._frames += 1
@@ -320,15 +328,19 @@ class SessionManager:
                         tel = sim_instance.telemetry()
                         self._laps_completed = tel.laps_completed
                         self._lane_exits = tel.lane_exits
+                    elif lap_counter is not None:
+                        self._laps_completed = lap_counter.laps
                 self._emit_snapshot(force=False)
 
             pace_fps = source.fps if (realtime and source_name in {"video", "sim"}) else None
+            # the simulator's drawn tracks are only known to the old detector
+            detector_cls = LaneDetector if sim_instance is not None else RoadDetector
             pipeline = Pipeline(
                 source=source,
                 sink=sink,
-                perception=LaneDetector(cfg.perception),
+                perception=detector_cls(cfg.perception),
                 control=DrivingController(cfg.control),
-                overlay=LaneOverlayRenderer(debug_overlay=cfg.perception.debug_overlay),
+                overlay=LaneOverlayRenderer(debug_overlay=cfg.perception.debug_overlay, source=source.name),
                 recorder=recorder,
                 max_duration_s=effective_max_dur,
                 default_fps=cfg.run.default_fps,
@@ -343,6 +355,8 @@ class SessionManager:
                 except Exception as exc:
                     err_msg = str(exc)
                 finally:
+                    if lap_counter is not None:
+                        lap_counter.close()
                     try:
                         sink.close()
                     finally:
@@ -430,8 +444,8 @@ class SessionManager:
             def _camera_loop() -> None:
                 if camera is None:
                     return
-                detector = LaneDetector(cfg.perception)
-                overlay = LaneOverlayRenderer(debug_overlay=cfg.perception.debug_overlay)
+                detector = RoadDetector(cfg.perception)
+                overlay = LaneOverlayRenderer(debug_overlay=cfg.perception.debug_overlay, source="car")
                 while not stop_event.is_set():
                     frame = camera.read()
                     if frame is None:
