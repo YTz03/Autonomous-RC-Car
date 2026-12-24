@@ -11,12 +11,12 @@ import numpy as np
 import pytest
 
 from autonomous_rc_car.cli import main
-from autonomous_rc_car.core_pipeline.config import ControlConfig, PerceptionConfig
+from autonomous_rc_car.core_pipeline.config import CarConfig, ControlConfig, PerceptionConfig
 from autonomous_rc_car.core_pipeline.contracts import NullCommandSink
 from autonomous_rc_car.core_pipeline.pipeline import Pipeline
 from autonomous_rc_car.core_pipeline.recorder import RunRecorder, make_unique_run_dir
 from autonomous_rc_car.core_pipeline.sources import VideoFileSource
-from autonomous_rc_car.driving_controller.controller import DrivingController
+from autonomous_rc_car.driving_controller import DrivingController, real_car
 from autonomous_rc_car.lane_perception.road_detector import RoadDetector
 from autonomous_rc_car.lane_perception.overlay import LaneOverlayRenderer
 
@@ -32,7 +32,7 @@ def test_gate2a_real_videos_controls_smoothness_and_parity(
 ) -> None:
     source = VideoFileSource(video_path, realtime=False)
     detector = RoadDetector(PerceptionConfig())
-    controller = DrivingController(ControlConfig())
+    controller = DrivingController(ControlConfig(), real_car(CarConfig()))
     overlay = LaneOverlayRenderer(debug_overlay=False, show_controls=True)
     sink = NullCommandSink()
     run_dir = make_unique_run_dir(tmp_path, source.name)

@@ -25,7 +25,7 @@ from autonomous_rc_car.core_pipeline.contracts import (
 from autonomous_rc_car.core_pipeline.pipeline import Pipeline
 from autonomous_rc_car.core_pipeline.recorder import RunRecorder, make_unique_run_dir
 from autonomous_rc_car.core_pipeline.sources import VideoFileSource
-from autonomous_rc_car.driving_controller.controller import DrivingController
+from autonomous_rc_car.driving_controller import DrivingController, real_car
 from autonomous_rc_car.fpv_simulator.simulator import FpvSimulator
 from autonomous_rc_car.lane_perception import LaneDetector, LapCounter, RoadDetector
 from autonomous_rc_car.lane_perception.overlay import LaneOverlayRenderer
@@ -333,13 +333,15 @@ class SessionManager:
                 self._emit_snapshot(force=False)
 
             pace_fps = source.fps if (realtime and source_name in {"video", "sim"}) else None
-            # the simulator's drawn tracks are only known to the old detector
+            # the simulator's drawn tracks are only known to the old detector, and real_car does
+            # not describe its car
             detector_cls = LaneDetector if sim_instance is not None else RoadDetector
+            vehicle = None if sim_instance is not None else real_car(cfg.car)
             pipeline = Pipeline(
                 source=source,
                 sink=sink,
                 perception=detector_cls(cfg.perception),
-                control=DrivingController(cfg.control),
+                control=DrivingController(cfg.control, vehicle),
                 overlay=LaneOverlayRenderer(debug_overlay=cfg.perception.debug_overlay, source=source.name),
                 recorder=recorder,
                 max_duration_s=effective_max_dur,

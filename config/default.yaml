@@ -75,7 +75,7 @@ car:
   steer_invert: false
   steer_trim: -21
   steer_center: 128
-  steer_half_range: 64
+  steer_half_range: 127
   steer_min_byte: 0
   steer_max_byte: 255
   throttle_stop: 128
