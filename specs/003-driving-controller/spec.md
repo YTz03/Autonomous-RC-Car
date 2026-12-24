@@ -3,6 +3,8 @@
 **Feature Branch**: `003-driving-controller`
 **Created**: 2026-12-13
 **Status**: Draft
+
+> The steering and speed law described here was replaced by `007-driving-controller-upgrade`.
 **Input**: User description: "003-driving-controller: Real-time steering (Wheel: 0-100%, 50% straight) and forward speed (Speed: 0-100%, no reverse) control from lane perception cues, curve slowdown, lost-lane fail-safe stop, anti-chatter smoothing, and Gate 2a Wheel/Speed overlay rendering."
 
 ## Clarifications

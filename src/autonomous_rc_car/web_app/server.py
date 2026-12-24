@@ -88,6 +88,17 @@ def create_app(
             headers={"Cache-Control": "no-cache, no-store, must-revalidate"},
         )
 
+    @app.get("/api/map.mjpg")
+    def api_map_mjpg() -> Response:
+        """The simulator's view from above: the track, the car and the way it came."""
+        max_frames_raw = request.args.get("max_frames")
+        max_frames = int(max_frames_raw) if (max_frames_raw and max_frames_raw.isdigit()) else None
+        return Response(
+            mgr.map_broadcaster.mjpeg_stream(max_frames=max_frames),
+            mimetype="multipart/x-mixed-replace; boundary=frame",
+            headers={"Cache-Control": "no-cache, no-store, must-revalidate"},
+        )
+
     @app.get("/api/options")
     def api_options() -> Response:
         videos: list[str] = []
@@ -98,7 +109,7 @@ def create_app(
         return jsonify(
             {
                 "videos": videos,
-                "tracks": list(ALLOWED_SIM_TRACKS),
+                "tracks": sorted(ALLOWED_SIM_TRACKS, key=lambda t: (not t.startswith("white"), t)),
                 "config": mgr.config_store.get_tunable_dict(),
             }
         )

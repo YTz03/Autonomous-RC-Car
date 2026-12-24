@@ -70,6 +70,7 @@ class Pipeline:
     def run(self, stop_event: threading.Event | None = None) -> RunSummary:
         """Run the pipeline until EOF, duration limit, stop_event, or error."""
         frames = 0
+        last_frame: Frame | None = None  # last one recorded
         last_timestamp_s = 0.0
         stopped_reason = "eof"
         wall_start = time.monotonic()
@@ -81,6 +82,8 @@ class Pipeline:
                     stopped_reason = "stopped"
                     break
 
+                if self.realtime_fps is not None and hasattr(self.source, "keep_up"):
+                    self.source.keep_up(time.monotonic() - wall_start)
                 frame = self.source.read()
                 if frame is None:
                     stopped_reason = "eof"
@@ -97,7 +100,13 @@ class Pipeline:
                 vis = self.overlay.render(frame, perception_res, cmd)
 
                 if self.recorder is not None:
+                    if last_frame is not None:  # repeats for passed pictures keep the videos at real speed
+                        for index in range(last_frame.frame_index + 1, frame.frame_index):
+                            share = (index - last_frame.frame_index) / (frame.frame_index - last_frame.frame_index)
+                            passed_s = last_frame.timestamp_s + share * (frame.timestamp_s - last_frame.timestamp_s)
+                            self.recorder.record_skipped_frame(Frame(last_frame.image, index, round(passed_s, 6)))
                     self.recorder.write_frame(frame, vis, cmd)
+                    last_frame = frame
 
                 if self.frame_callback is not None:
                     try:
@@ -110,6 +119,9 @@ class Pipeline:
 
                 if self.realtime_fps is not None:
                     target_t = wall_start + (frames / self.realtime_fps)
+                    if hasattr(self.source, "keep_up"):
+                        # a simulator: one of its seconds is one second on the clock
+                        target_t = wall_start + frame.timestamp_s + 1.0 / self.realtime_fps
                     rem = target_t - time.monotonic()
                     if rem > 0.0:
                         if stop_event is not None:

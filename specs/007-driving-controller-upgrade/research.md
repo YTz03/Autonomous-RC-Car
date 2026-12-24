@@ -47,7 +47,7 @@ No controller can keep this car inside the lines in the direction of the video. 
 
 ## 6. Results
 
-Note: the simulated copy of the course's track and the home mat used here are no longer in the project, and the simulator now steers by the law of `003`.
+Note: the simulated tracks and the home mat used here are no longer in the project, and neither is the old controller. The simulator now drives with the new controller on the `white` and `pink` boards.
 
 Simulated copy of the course's track, with camera pictures and the real detection. Every test car differs in speed, turning and delay. The same 8 healthy cars per direction drove with the old controller (`main` at aee9c59) and the new one:
 

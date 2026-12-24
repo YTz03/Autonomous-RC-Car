@@ -26,8 +26,8 @@ from autonomous_rc_car.core_pipeline.pipeline import Pipeline
 from autonomous_rc_car.core_pipeline.recorder import RunRecorder, make_unique_run_dir
 from autonomous_rc_car.core_pipeline.sources import VideoFileSource
 from autonomous_rc_car.driving_controller import DrivingController, real_car
-from autonomous_rc_car.fpv_simulator.simulator import FpvSimulator
-from autonomous_rc_car.lane_perception import LaneDetector, LapCounter, RoadDetector
+from autonomous_rc_car.fpv_simulator import RoomTrackSimulator, make_simulator
+from autonomous_rc_car.lane_perception import LapCounter, RoadDetector
 from autonomous_rc_car.lane_perception.overlay import LaneOverlayRenderer
 from autonomous_rc_car.web_app.broadcaster import FrameBroadcaster
 from autonomous_rc_car.web_app.config_store import ConfigStore
@@ -46,6 +46,7 @@ class SessionManager:
         config_store: ConfigStore | None = None,
         broadcaster: FrameBroadcaster | None = None,
         runs_store: RunsStore | None = None,
+        map_broadcaster: FrameBroadcaster | None = None,
         actuator_factory: Callable[[CarConfig, bool], CommandSink] | None = None,
         camera_factory: Callable[[CarConfig, float], FrameSource] | None = None,
         car_check_fn: Callable[[CarConfig], tuple[bool, str]] | None = None,
@@ -53,6 +54,8 @@ class SessionManager:
         self.config_store = config_store or ConfigStore()
         self.broadcaster = broadcaster or FrameBroadcaster()
         self.runs_store = runs_store or RunsStore()
+        # the simulator's view from above, shown beside the car's picture
+        self.map_broadcaster = map_broadcaster or FrameBroadcaster()
         self._actuator_factory = actuator_factory or (
             lambda car_cfg, dry_run: RCCarActuator(car_cfg, dry_run=dry_run)
         )
@@ -64,6 +67,7 @@ class SessionManager:
         self._lock = threading.RLock()
         self._mode = "IDLE"
         self._source: str | None = None
+        self._track: str | None = None  # simulator only
         self._dry_run = False
         self._camera_active = False
         self._error: str | None = None
@@ -71,6 +75,7 @@ class SessionManager:
 
         self._frames = 0
         self._fps = 0.0
+        self._skipped = 0  # simulator pictures passed over to keep real time
         self._wheel = 50.0
         self._speed = 0.0
         self._command_state = "IDLE"
@@ -112,8 +117,10 @@ class SessionManager:
             return {
                 "mode": self._mode,
                 "source": self._source,
+                "track": self._track,
                 "frames": self._frames,
                 "fps": round(self._fps, 1),
+                "skipped": self._skipped,
                 "wheel": round(self._wheel, 1),
                 "speed": round(self._speed, 1),
                 "command_state": self._command_state,
@@ -174,7 +181,7 @@ class SessionManager:
         if source_name not in {"video", "sim", "car"}:
             raise ValueError(f"Invalid source: {source_name!r}")
 
-        track = str(payload.get("track") or "oval")
+        track = str(payload.get("track") or "white")
         if track not in ALLOWED_SIM_TRACKS:
             raise ValueError(f"Invalid track: {track!r}")
 
@@ -224,7 +231,7 @@ class SessionManager:
                 sim_overrides=sim_ov,
             )
 
-            sim_instance: FpvSimulator | None = None
+            sim_instance: RoomTrackSimulator | None = None
             # real car: count laps from the camera picture (start line and start view)
             lap_counter: LapCounter | None = LapCounter() if source_name == "car" else None
             source: FrameSource | None = None
@@ -233,7 +240,7 @@ class SessionManager:
             run_dir_str: str | None = None
             try:
                 if source_name == "sim":
-                    sim_instance = FpvSimulator(cfg.sim)
+                    sim_instance = make_simulator(cfg.sim, cfg.car, draw_ahead=realtime)
                     source = sim_instance
                     sink = sim_instance
                     effective_max_dur = max_dur if max_dur is not None else cfg.sim.max_duration_s
@@ -290,10 +297,12 @@ class SessionManager:
             self._active_sink = sink
             self._mode = "AUTONOMOUS"
             self._source = source_name
+            self._track = cfg.sim.track if sim_instance is not None else None
             self._dry_run = dry_run
             self._camera_active = True
             self._error = None
             self._run_dir = run_dir_str
+            self._skipped = 0
             self._frames = 0
             self._fps = 0.0
             self._wheel = 50.0
@@ -312,6 +321,8 @@ class SessionManager:
                 cmd: DrivingCommand,
             ) -> None:
                 self.broadcaster.publish_bgr(vis)
+                if sim_instance is not None:
+                    self.map_broadcaster.publish_bgr(sim_instance.render_topdown())
                 if lap_counter is not None:
                     lap_counter.update(frame.image, cmd.speed, frame.timestamp_s)
                 now_t = time.monotonic()
@@ -326,6 +337,7 @@ class SessionManager:
                     self._elapsed_s = elapsed_t
                     if sim_instance is not None:
                         tel = sim_instance.telemetry()
+                        self._skipped = sim_instance.skipped
                         self._laps_completed = tel.laps_completed
                         self._lane_exits = tel.lane_exits
                     elif lap_counter is not None:
@@ -333,15 +345,12 @@ class SessionManager:
                 self._emit_snapshot(force=False)
 
             pace_fps = source.fps if (realtime and source_name in {"video", "sim"}) else None
-            # the simulator's drawn tracks are only known to the old detector, and real_car does
-            # not describe its car
-            detector_cls = LaneDetector if sim_instance is not None else RoadDetector
-            vehicle = None if sim_instance is not None else real_car(cfg.car)
+            # a simulated drive is seen and driven like the real car
             pipeline = Pipeline(
                 source=source,
                 sink=sink,
-                perception=detector_cls(cfg.perception),
-                control=DrivingController(cfg.control, vehicle),
+                perception=RoadDetector(cfg.perception),
+                control=DrivingController(cfg.control, real_car(cfg.car)),
                 overlay=LaneOverlayRenderer(debug_overlay=cfg.perception.debug_overlay, source=source.name),
                 recorder=recorder,
                 max_duration_s=effective_max_dur,
@@ -409,6 +418,7 @@ class SessionManager:
             self._manual_session = session
             self._mode = "MANUAL"
             self._source = "car"
+            self._track = None
             self._dry_run = bool(dry_run)
             self._camera_active = camera is not None
             self._error = cam_err

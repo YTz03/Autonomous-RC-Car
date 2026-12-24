@@ -1,0 +1,138 @@
+{
+ "start": [
+  70,
+  29
+ ],
+ "way": -1,
+ "floor": {
+  "image": "floor.jpg",
+  "extent_cm": [
+   -360,
+   320,
+   -160,
+   240
+  ],
+  "px_per_cm": 8
+ },
+ "surfaces": [
+  {
+   "name": "window",
+   "ends": [
+    -404.0,
+    -148.6,
+    -413.6,
+    246.3
+   ],
+   "height": 230,
+   "solid": true,
+   "image": "window.jpg"
+  },
+  {
+   "name": "far",
+   "ends": [
+    -413.6,
+    246.3,
+    305.3,
+    262.2
+   ],
+   "height": 230,
+   "solid": true,
+   "image": "far.jpg"
+  },
+  {
+   "name": "tv",
+   "ends": [
+    314.7,
+    -127.7,
+    -404.1,
+    -143.6
+   ],
+   "height": 230,
+   "solid": true,
+   "image": "tv.jpg"
+  },
+  {
+   "name": "door",
+   "ends": [
+    305.3,
+    262.2,
+    314.7,
+    -127.7
+   ],
+   "height": 230,
+   "solid": true,
+   "image": "door.jpg"
+  },
+  {
+   "name": "desk_window",
+   "ends": [
+    -74.7,
+    64.4,
+    -36.9,
+    101.8
+   ],
+   "height": 75,
+   "solid": true,
+   "image": "desk_window.jpg"
+  },
+  {
+   "name": "desk_far",
+   "ends": [
+    75.9,
+    209.9,
+    85.1,
+    93.9
+   ],
+   "height": 75,
+   "solid": true,
+   "image": "desk_far.jpg"
+  },
+  {
+   "name": "desk_door",
+   "ends": [
+    138.9,
+    116.4,
+    149.0,
+    230.0
+   ],
+   "height": 75,
+   "solid": true,
+   "image": "desk_door.jpg"
+  },
+  {
+   "name": "chairs",
+   "ends": [
+    -60.0,
+    203.0,
+    95.0,
+    195.0
+   ],
+   "height": 62,
+   "solid": true,
+   "image": "chairs.jpg"
+  }
+ ],
+ "gain": [
+  [
+   1.0,
+   -0.10838911626328822,
+   -0.030474564069367664,
+   0.0,
+   0.0
+  ],
+  [
+   1.0,
+   -0.3967817729246353,
+   0.11391996008543998,
+   0.0,
+   0.0
+  ],
+  [
+   1.0,
+   -0.2826246542303049,
+   -0.06073312087295579,
+   0.0,
+   0.0
+  ]
+ ]
+}

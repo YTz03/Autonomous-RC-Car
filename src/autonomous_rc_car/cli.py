@@ -17,8 +17,8 @@ from autonomous_rc_car.core_pipeline.pipeline import Pipeline
 from autonomous_rc_car.core_pipeline.recorder import RunRecorder, make_unique_run_dir
 from autonomous_rc_car.core_pipeline.sources import VideoFileSource
 from autonomous_rc_car.driving_controller import DrivingController, real_car
-from autonomous_rc_car.fpv_simulator.simulator import FpvSimulator
-from autonomous_rc_car.lane_perception import LaneDetector, RoadDetector
+from autonomous_rc_car.fpv_simulator import RoomTrackSimulator, make_simulator
+from autonomous_rc_car.lane_perception import RoadDetector
 from autonomous_rc_car.lane_perception.overlay import LaneOverlayRenderer
 from autonomous_rc_car.web_app.server import run_web_server
 
@@ -72,19 +72,12 @@ def build_parser() -> argparse.ArgumentParser:
         "--track",
         type=str,
         default=None,
-        help="Override sim.track (oval, s_curve, hairpin, tight_circuit, or all)",
+        help="Override sim.track (white, white_reverse, pink, pink_reverse, or all)",
     )
     parser.add_argument(
         "--no-prompt",
         action="store_true",
         help="Skip the interactive track prompt in simulator mode",
-    )
-    parser.add_argument(
-        "--sim-style",
-        type=str,
-        default=None,
-        choices=["dark_on_light", "light_on_dark"],
-        help="Override sim.style",
     )
     parser.add_argument("--seed", type=int, default=None, help="Override sim.seed")
     parser.add_argument(
@@ -140,29 +133,23 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-_ALL_SIM_TRACKS = ("oval", "s_curve", "hairpin", "tight_circuit")
+_ALL_SIM_TRACKS = ("white", "white_reverse", "pink", "pink_reverse")
 
 
 def _prompt_sim_tracks() -> list[str]:
     print("\nChoose which track(s) to simulate:")
-    print("  [1] oval")
-    print("  [2] s_curve")
-    print("  [3] hairpin")
-    print("  [4] tight_circuit (90+ deg technical corners)")
-    print("  [5] All available tracks (Recommended)")
+    print("  [1] white: the white board in its room (Recommended)")
+    print("  [2] white_reverse: the same, driving the other way round")
+    print("  [3] pink: the pink board in its room")
+    print("  [4] pink_reverse: the same, driving the other way round")
+    print("  [5] All of them")
     while True:
-        choice = input("Select track [1-5, default 5]: ").strip() or "5"
-        if choice == "1":
-            return ["oval"]
-        if choice == "2":
-            return ["s_curve"]
-        if choice == "3":
-            return ["hairpin"]
-        if choice == "4":
-            return ["tight_circuit"]
+        choice = input("Select track [1-5, default 1]: ").strip() or "1"
+        if choice in ("1", "2", "3", "4"):
+            return [_ALL_SIM_TRACKS[int(choice) - 1]]
         if choice == "5":
             return list(_ALL_SIM_TRACKS)
-        print("  Please enter 1, 2, 3, 4, or 5.")
+        print("  Please enter a number from 1 to 5.")
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -198,8 +185,6 @@ def main(argv: Sequence[str] | None = None) -> int:
     sim_overrides: dict[str, object] = {}
     if args.track is not None:
         sim_overrides["track"] = args.track
-    if args.sim_style is not None:
-        sim_overrides["style"] = args.sim_style
     if args.seed is not None:
         sim_overrides["seed"] = args.seed
     if args.no_realism:
@@ -223,7 +208,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         if track_choice is not None:
             run_sim_overrides["track"] = track_choice
 
-        sim_instance: FpvSimulator | None = None
+        sim_instance: RoomTrackSimulator | None = None
         try:
             cfg = load_config(
                 override_path=args.config,
@@ -250,7 +235,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             source: FrameSource
             sink: CommandSink
             if cfg.run.source == "sim":
-                sim_instance = FpvSimulator(cfg.sim)
+                sim_instance = make_simulator(cfg.sim, cfg.car)
                 source = sim_instance
                 sink = sim_instance
                 effective_max_dur = (
@@ -300,15 +285,12 @@ def main(argv: Sequence[str] | None = None) -> int:
                         sim_instance.render_topdown if sim_instance is not None else None
                     ),
                 )
-            # the simulator's drawn tracks are only known to the old detector, and real_car does
-            # not describe its car
-            detector_cls = LaneDetector if sim_instance is not None else RoadDetector
-            vehicle = None if sim_instance is not None else real_car(cfg.car)
+            # a simulated drive is seen and driven like the real car
             pipeline = Pipeline(
                 source=source,
                 sink=sink,
-                perception=detector_cls(cfg.perception),
-                control=DrivingController(cfg.control, vehicle),
+                perception=RoadDetector(cfg.perception),
+                control=DrivingController(cfg.control, real_car(cfg.car)),
                 overlay=LaneOverlayRenderer(debug_overlay=cfg.perception.debug_overlay, source=source.name),
                 recorder=recorder,
                 max_duration_s=effective_max_dur,

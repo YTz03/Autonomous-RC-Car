@@ -47,6 +47,33 @@
     if (name === "runs") loadRuns();
   }
 
+  function showSource(snap) {
+    const running = snap.mode === "AUTONOMOUS" || snap.mode === "MANUAL";
+    const banner = $("sourceBanner");
+    let text = "Nothing is running";
+    let kind = "";
+    if (running && snap.source === "sim") {
+      text = `SIMULATOR · ${snap.track}`;
+      kind = "sim";
+    } else if (running && snap.source === "video") {
+      text = "REPLAY of a recording · steering and speed shown do nothing";
+      kind = "video";
+    } else if (running) {
+      text = snap.dry_run ? "REAL CAR camera · dry run, nothing is sent" : "REAL CAR";
+      kind = "car";
+    }
+    banner.textContent = text;
+    banner.className = `source-banner ${kind}`;
+
+    // the map stays up after a simulator drive so the way driven can still be seen
+    if (running) {
+      const sim = snap.source === "sim";
+      $("mapWrap").classList.toggle("hidden", !sim);
+      $("views").classList.toggle("with-map", sim);
+      if (sim && !$("mapStream").getAttribute("src")) $("mapStream").src = "/api/map.mjpg";
+    }
+  }
+
   function updateUI(snap) {
     currentMode = snap.mode || "IDLE";
     manualSpeedCap = snap.manual_speed_cap ?? 40;
@@ -54,7 +81,8 @@
     badge.textContent = currentMode;
     badge.className = `badge badge-${currentMode.toLowerCase()}`;
 
-    $("tFps").textContent = Number(snap.fps || 0).toFixed(1);
+    const skipped = snap.skipped ? ` (${snap.skipped} skipped)` : "";
+    $("tFps").textContent = Number(snap.fps || 0).toFixed(1) + skipped;
     $("tWheel").textContent = `${Number(snap.wheel ?? 50).toFixed(0)}%`;
     $("tSpeed").textContent = `${Number(snap.speed ?? 0).toFixed(0)}%`;
     $("tConf").textContent = Number(snap.confidence || 0).toFixed(2);
@@ -70,6 +98,7 @@
     }
 
     showError(snap.error || "");
+    showSource(snap);
 
     const isAuto = currentMode === "AUTONOMOUS";
     const isManual = currentMode === "MANUAL";
@@ -215,10 +244,6 @@
       "run.record": $("autoRecord").checked,
     };
     if ($("cfgMaxSpeed")) payload["control.max_speed"] = parseFloat($("cfgMaxSpeed").value);
-    if ($("cfgMinSpeed")) payload["control.min_speed"] = parseFloat($("cfgMinSpeed").value);
-    if ($("cfgKOffset")) payload["control.k_offset"] = parseFloat($("cfgKOffset").value);
-    if ($("cfgKHeading")) payload["control.k_heading"] = parseFloat($("cfgKHeading").value);
-    if ($("cfgSteerSmooth")) payload["control.steer_smoothing"] = parseFloat($("cfgSteerSmooth").value);
     return payload;
   }
 
@@ -226,22 +251,6 @@
     if ($("cfgMaxSpeed") && $("lblMaxSpeed")) {
       $("cfgMaxSpeed").value = cfg.control.max_speed;
       $("lblMaxSpeed").textContent = cfg.control.max_speed;
-    }
-    if ($("cfgMinSpeed") && $("lblMinSpeed")) {
-      $("cfgMinSpeed").value = cfg.control.min_speed;
-      $("lblMinSpeed").textContent = cfg.control.min_speed;
-    }
-    if ($("cfgKOffset") && $("lblKOffset")) {
-      $("cfgKOffset").value = cfg.control.k_offset;
-      $("lblKOffset").textContent = cfg.control.k_offset;
-    }
-    if ($("cfgKHeading") && $("lblKHeading")) {
-      $("cfgKHeading").value = cfg.control.k_heading;
-      $("lblKHeading").textContent = cfg.control.k_heading;
-    }
-    if ($("cfgSteerSmooth") && $("lblSteerSmooth")) {
-      $("cfgSteerSmooth").value = cfg.control.steer_smoothing;
-      $("lblSteerSmooth").textContent = cfg.control.steer_smoothing;
     }
     $("autoDebug").checked = Boolean(cfg.perception.debug_overlay);
     $("autoRecord").checked = Boolean(cfg.run.record);
@@ -308,7 +317,6 @@
           dry_run: $("manualDryRun").checked,
           no_camera: $("manualNoCam").checked,
         });
-        updateUI(snap);
       } catch (e) {
         showError(e.message);
       }
@@ -371,16 +379,8 @@
       }
     });
 
-    ["cfgMaxSpeed", "cfgMinSpeed", "cfgKOffset", "cfgKHeading", "cfgSteerSmooth"].forEach((id) => {
-      const el = $(id);
-      if (!el) return;
-      el.addEventListener("input", () => {
-        if ($("lblMaxSpeed") && $("cfgMaxSpeed")) $("lblMaxSpeed").textContent = $("cfgMaxSpeed").value;
-        if ($("lblMinSpeed") && $("cfgMinSpeed")) $("lblMinSpeed").textContent = $("cfgMinSpeed").value;
-        if ($("lblKOffset") && $("cfgKOffset")) $("lblKOffset").textContent = $("cfgKOffset").value;
-        if ($("lblKHeading") && $("cfgKHeading")) $("lblKHeading").textContent = $("cfgKHeading").value;
-        if ($("lblSteerSmooth") && $("cfgSteerSmooth")) $("lblSteerSmooth").textContent = $("cfgSteerSmooth").value;
-      });
+    $("cfgMaxSpeed").addEventListener("input", (e) => {
+      $("lblMaxSpeed").textContent = e.target.value;
     });
 
     $("btnRefreshRuns").addEventListener("click", loadRuns);

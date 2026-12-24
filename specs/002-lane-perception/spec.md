@@ -3,6 +3,8 @@
 **Feature Branch**: `002-lane-perception`
 **Created**: 2026-12-13
 **Status**: Draft
+
+> The detector built for this spec (`LaneDetector`) was replaced by `RoadDetector`.
 **Input**: User description: "002-lane-perception: Real-time lane and center-line detection from FPV frames (any source: recorded video, simulator, or live car), computing lateral offset, heading error, curvature, and confidence, and drawing the lane center line in yellow on the overlay video (Gate 2a part 1)."
 
 ## Clarifications

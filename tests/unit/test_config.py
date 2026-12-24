@@ -16,16 +16,11 @@ def test_load_default_config() -> None:
     assert cfg.run.record is True
     assert cfg.run.max_duration_s is None
     assert cfg.run.default_fps == 30.0
-    assert cfg.perception.proc_width == 320
-    assert cfg.perception.proc_height == 180
-    assert cfg.perception.track_polarity == "auto"
-    assert cfg.perception.lane_mode == "road"
+    assert cfg.perception.lane_width_m == 0.30
     assert cfg.perception.debug_overlay is False
     assert cfg.control.max_speed == 70.0
-    assert cfg.control.min_speed == 25.0
-    assert cfg.control.k_offset == 3.0
-    assert cfg.sim.track == "oval"
-    assert cfg.sim.style == "dark_on_light"
+    assert cfg.control.max_steer_rate_per_s == 220.0
+    assert cfg.sim.track == "white"
     assert cfg.sim.realism is True
     assert cfg.car.steer_trim == -21
     assert cfg.car.manual_idle_timeout_s == 0.45
@@ -56,7 +51,7 @@ app:
         override_path=override,
         cli_overrides={"video_path": "data/videos/4.mp4"},
         perception_overrides={"debug_overlay": True},
-        control_overrides={"min_speed": 20.0},
+        control_overrides={"max_accel_rate_per_s": 90.0},
         sim_overrides={"seed": 7},
         car_overrides={"steer_trim": -10},
     )
@@ -66,7 +61,7 @@ app:
     assert cfg.perception.lane_width_m == 0.25
     assert cfg.perception.debug_overlay is True
     assert cfg.control.max_speed == 60.0
-    assert cfg.control.min_speed == 20.0
+    assert cfg.control.max_accel_rate_per_s == 90.0
     assert cfg.sim.fps == 30.0
     assert cfg.sim.seed == 7
     assert cfg.car.port == 23500
@@ -113,13 +108,8 @@ def test_invalid_configs_fail_fast(tmp_path: Path) -> None:
     ("yaml_body", "match"),
     [
         ("perception:\n  bogus: 1\n", "Unknown key"),
-        ("perception:\n  roi_top_ratio: 0.95\n", "roi_top_ratio"),
-        ("perception:\n  trapezoid_top_width: 0.9\n  trapezoid_bottom_width: 0.4\n", "trapezoid_top_width"),
-        ("perception:\n  track_polarity: neon\n", "track_polarity"),
-        ("perception:\n  lane_mode: diagonal\n", "lane_mode"),
+        ("perception:\n  proc_width: 320\n", "Unknown key"),
         ("perception:\n  lane_width_m: -0.2\n", "lane_width_m"),
-        ("perception:\n  smoothing_alpha: 0.0\n", "smoothing_alpha"),
-        ("perception:\n  hold_frames: -1\n", "hold_frames"),
     ],
 )
 def test_invalid_perception_configs_fail_fast(tmp_path: Path, yaml_body: str, match: str) -> None:
@@ -133,11 +123,10 @@ def test_invalid_perception_configs_fail_fast(tmp_path: Path, yaml_body: str, ma
     ("yaml_body", "match"),
     [
         ("control:\n  bogus: 1\n", "Unknown key"),
-        ("control:\n  min_speed: 80\n  max_speed: 50\n", "min_speed"),
+        ("control:\n  min_speed: 25\n", "Unknown key"),
         ("control:\n  max_speed: 120\n", "max_speed"),
         ("control:\n  min_confidence: 0.8\n  caution_confidence: 0.5\n", "min_confidence"),
-        ("control:\n  k_offset: -1\n", "k_offset"),
-        ("control:\n  steer_smoothing: 0.0\n", "steer_smoothing"),
+        ("control:\n  k_offset: 3.0\n", "Unknown key"),
         ("control:\n  max_steer_rate_per_s: 0\n", "max_steer_rate_per_s"),
     ],
 )
@@ -153,11 +142,8 @@ def test_invalid_control_configs_fail_fast(tmp_path: Path, yaml_body: str, match
     [
         ("sim:\n  bogus: 1\n", "Unknown key"),
         ("sim:\n  track: figure8\n", "sim.track"),
-        ("sim:\n  style: neon\n", "sim.style"),
-        ("sim:\n  custom_mat_path: /tmp/does_not_exist_mat.png\n", "custom_mat_path"),
         ("sim:\n  width: 100\n", "sim.width"),
         ("sim:\n  fps: 0\n", "sim.fps"),
-        ("sim:\n  latency_s: -0.1\n", "sim.latency_s"),
         ("sim:\n  seed: -1\n", "sim.seed"),
     ],
 )

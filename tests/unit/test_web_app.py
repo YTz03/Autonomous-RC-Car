@@ -136,7 +136,7 @@ def test_session_manager_autonomous_mode_lock_and_estop(tmp_path: Path) -> None:
     )
     try:
         snap = mgr.start_autonomous(
-            {"source": "sim", "track": "oval", "record": False, "realtime": True, "max_duration_s": 5.0}
+            {"source": "sim", "track": "white", "record": False, "realtime": True, "max_duration_s": 5.0}
         )
         assert snap["mode"] == "AUTONOMOUS"
 

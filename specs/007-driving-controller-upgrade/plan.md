@@ -39,10 +39,10 @@ src/autonomous_rc_car/
 │   ├── vehicle.py         # NEW car model, learning of weak sides and drift, prediction
 │   ├── line_planner.py    # NEW choice of the line
 │   ├── speed_planner.py   # NEW speed along the line and throttle for it
-│   └── controller.py      # uses them when a road path is there; otherwise the law of 003
+│   └── controller.py      # uses them; stops without a road path
 ├── core_pipeline/contracts.py      # road_width_m and turn_rate_rad_s added
 ├── lane_perception/road_detector.py # fills them; holds the road better in tight turns
-├── cli.py, web_app/session.py      # pass real_car for the car and videos
+├── cli.py, web_app/session.py      # pass real_car for every source
 config/default.yaml                  # steer_half_range 64 -> 127
 tests/unit/test_line_driving.py       # NEW
 ```

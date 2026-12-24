@@ -62,7 +62,7 @@ body {
 }
 .btn-estop:active { transform: scale(0.97); background: #b91c1c; }
 
-.container { max-width: 900px; margin: 12px auto; padding: 0 12px; }
+.container { max-width: 1200px; margin: 12px auto; padding: 0 12px; }
 
 .video-card, .panel {
   background: var(--card);
@@ -83,6 +83,23 @@ body {
   justify-content: center;
 }
 .video-wrap img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.views { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; max-width: 900px; margin: 0 auto; }
+.map-wrap { aspect-ratio: 4 / 3; }
+@media (min-width: 900px) {
+  .views.with-map { grid-template-columns: minmax(0, 4fr) minmax(0, 3fr); max-width: none; align-items: start; }
+}
+.source-banner {
+  padding: 6px 10px;
+  margin-bottom: 8px;
+  border-radius: 8px;
+  background: #2c3545;
+  font-weight: 700;
+  font-size: 0.85rem;
+  text-align: center;
+}
+.source-banner.sim { background: #6d28d9; }
+.source-banner.video { background: var(--warn); }
+.source-banner.car { background: var(--ok); }
 
 .telemetry-grid {
   display: grid;

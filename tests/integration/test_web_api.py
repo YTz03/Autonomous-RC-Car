@@ -72,7 +72,7 @@ def test_web_api_autonomous_estop_mode_lock_and_streaming(tmp_path: Path) -> Non
 
         r_opts = client.get("/api/options")
         assert r_opts.status_code == 200
-        assert "oval" in r_opts.get_json()["tracks"]
+        assert "white" in r_opts.get_json()["tracks"]
 
         r_chk = client.post("/api/car/check")
         assert r_chk.status_code == 200 and r_chk.get_json()["ok"] is True
@@ -80,7 +80,7 @@ def test_web_api_autonomous_estop_mode_lock_and_streaming(tmp_path: Path) -> Non
         # Start autonomous sim run
         r_start = client.post(
             "/api/autonomous/start",
-            json={"source": "sim", "track": "oval", "record": False, "realtime": True, "max_duration_s": 4.0},
+            json={"source": "sim", "track": "white", "record": False, "realtime": True, "max_duration_s": 4.0},
         )
         assert r_start.status_code == 200
         assert r_start.get_json()["mode"] == "AUTONOMOUS"
@@ -166,7 +166,7 @@ def test_web_api_config_reset_syncs_manual_and_saves_toggles(tmp_path: Path) -> 
         r_idx = client.get("/")
         assert "no-store" in r_idx.headers.get("Cache-Control", "")
         html = r_idx.data.decode("utf-8")
-        assert "cfgMinSpeed" in html
+        assert "cfgMaxSpeed" in html
         assert "http://" not in html and "https://" not in html
 
         r_js = client.get("/static/app.js")
@@ -192,11 +192,11 @@ def test_web_api_config_reset_syncs_manual_and_saves_toggles(tmp_path: Path) -> 
         assert client.post("/api/manual/start", json={"dry_run": True, "no_camera": True}).status_code == 200
         assert client.post("/api/stop").get_json()["mode"] == "IDLE"
 
-        # Updating min_speed + toggles and saving persists all of them atomically
+        # Updating max_speed + toggles and saving persists all of them atomically
         r_upd = client.post(
             "/api/config",
             json={
-                "control.min_speed": 25.0,
+                "control.max_speed": 55.0,
                 "perception.debug_overlay": True,
                 "run.record": False,
             },
@@ -204,7 +204,7 @@ def test_web_api_config_reset_syncs_manual_and_saves_toggles(tmp_path: Path) -> 
         assert r_upd.status_code == 200
         assert client.post("/api/config/save").status_code == 200
         saved_text = cfg_file.read_text(encoding="utf-8")
-        assert "min_speed: 25.0" in saved_text
+        assert "max_speed: 55.0" in saved_text
         assert "debug_overlay: true" in saved_text
         assert "record: false" in saved_text
     finally:

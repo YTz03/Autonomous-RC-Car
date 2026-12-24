@@ -41,36 +41,16 @@ ALLOWED_CAR_KEYS = frozenset(
 )
 ALLOWED_PERCEPTION_KEYS = frozenset(
     {
-        "proc_width",
-        "proc_height",
-        "roi_top_ratio",
-        "trapezoid_top_width",
-        "trapezoid_bottom_width",
-        "track_polarity",
-        "lane_mode",
         "lane_width_m",
         "contrast_threshold",
-        "smoothing_alpha",
-        "hold_frames",
         "debug_overlay",
         "off_board_check",
         "adapt_tilt",
     }
 )
-ALLOWED_TRACK_POLARITIES = frozenset({"auto", "dark_on_light", "light_on_dark"})
-ALLOWED_LANE_MODES = frozenset({"road", "right_lane", "left_lane"})
 ALLOWED_CONTROL_KEYS = frozenset(
     {
-        "k_offset",
-        "k_heading",
-        "k_curvature",
-        "max_steer_rad",
-        "min_speed",
         "max_speed",
-        "k_speed_curvature",
-        "k_speed_offset",
-        "k_speed_steer",
-        "steer_smoothing",
         "max_steer_rate_per_s",
         "max_accel_rate_per_s",
         "max_decel_rate_per_s",
@@ -81,29 +61,24 @@ ALLOWED_CONTROL_KEYS = frozenset(
 ALLOWED_SIM_KEYS = frozenset(
     {
         "track",
-        "style",
-        "custom_mat_path",
-        "custom_mat_width_m",
         "width",
         "height",
         "fps",
         "lane_width_m",
-        "wheelbase_m",
-        "max_speed_mps",
-        "max_steer_rad",
-        "steer_lag_s",
-        "speed_lag_s",
-        "latency_s",
-        "cam_height_m",
-        "cam_pitch_deg",
-        "cam_hfov_deg",
         "realism",
+        "camera_tilt_spread_deg",
         "seed",
         "max_duration_s",
     }
 )
-ALLOWED_SIM_TRACKS = frozenset({"oval", "s_curve", "hairpin", "tight_circuit"})
-ALLOWED_SIM_STYLES = frozenset({"dark_on_light", "light_on_dark"})
+ALLOWED_SIM_TRACKS = frozenset(
+    {
+        "white",
+        "white_reverse",
+        "pink",
+        "pink_reverse",
+    }
+)
 
 
 class ConfigError(ValueError):
@@ -136,36 +111,18 @@ class RunConfig:
 
 @dataclass(frozen=True)
 class PerceptionConfig:
-    """Validated settings for color-agnostic lane perception and overlay."""
+    """Validated settings for lane perception and overlay."""
 
-    proc_width: int = 320
-    proc_height: int = 180
-    roi_top_ratio: float = 0.55
-    trapezoid_top_width: float = 0.45
-    trapezoid_bottom_width: float = 1.0
-    track_polarity: str = "auto"
-    lane_mode: str = "road"
     lane_width_m: float = 0.30
     contrast_threshold: float = 25.0
-    smoothing_alpha: float = 0.45
-    hold_frames: int = 8
     debug_overlay: bool = False
     off_board_check: bool = False  # doubt, then drop, a road that is no longer on a board
     adapt_tilt: bool = True  # also look for a board road as a tilted camera sees it
 
     def to_dict(self) -> dict[str, Any]:
         return {
-            "proc_width": self.proc_width,
-            "proc_height": self.proc_height,
-            "roi_top_ratio": self.roi_top_ratio,
-            "trapezoid_top_width": self.trapezoid_top_width,
-            "trapezoid_bottom_width": self.trapezoid_bottom_width,
-            "track_polarity": self.track_polarity,
-            "lane_mode": self.lane_mode,
             "lane_width_m": self.lane_width_m,
             "contrast_threshold": self.contrast_threshold,
-            "smoothing_alpha": self.smoothing_alpha,
-            "hold_frames": self.hold_frames,
             "debug_overlay": self.debug_overlay,
             "off_board_check": self.off_board_check,
             "adapt_tilt": self.adapt_tilt,
@@ -174,18 +131,9 @@ class PerceptionConfig:
 
 @dataclass(frozen=True)
 class ControlConfig:
-    """Validated settings for Stanley + curvature driving control and fail-safe."""
+    """Validated settings for driving control and fail-safe."""
 
-    k_offset: float = 3.0
-    k_heading: float = 0.45
-    k_curvature: float = 0.07
-    max_steer_rad: float = 0.65
-    min_speed: float = 25.0
     max_speed: float = 70.0
-    k_speed_curvature: float = 0.90
-    k_speed_offset: float = 2.50
-    k_speed_steer: float = 0.60
-    steer_smoothing: float = 0.45
     max_steer_rate_per_s: float = 220.0
     max_accel_rate_per_s: float = 120.0
     max_decel_rate_per_s: float = 250.0
@@ -194,16 +142,7 @@ class ControlConfig:
 
     def to_dict(self) -> dict[str, Any]:
         return {
-            "k_offset": self.k_offset,
-            "k_heading": self.k_heading,
-            "k_curvature": self.k_curvature,
-            "max_steer_rad": self.max_steer_rad,
-            "min_speed": self.min_speed,
             "max_speed": self.max_speed,
-            "k_speed_curvature": self.k_speed_curvature,
-            "k_speed_offset": self.k_speed_offset,
-            "k_speed_steer": self.k_speed_steer,
-            "steer_smoothing": self.steer_smoothing,
             "max_steer_rate_per_s": self.max_steer_rate_per_s,
             "max_accel_rate_per_s": self.max_accel_rate_per_s,
             "max_decel_rate_per_s": self.max_decel_rate_per_s,
@@ -216,47 +155,26 @@ class ControlConfig:
 class SimConfig:
     """Validated settings for the flat-world FPV simulator."""
 
-    track: str = "oval"
-    style: str = "dark_on_light"
-    custom_mat_path: str | None = None
-    custom_mat_width_m: float = 4.0
+    track: str = "white"
     width: int = 640
     height: int = 360
     fps: float = 25.0
     lane_width_m: float = 0.30
-    wheelbase_m: float = 0.16
-    max_speed_mps: float = 0.85
-    max_steer_rad: float = 0.65
-    steer_lag_s: float = 0.06
-    speed_lag_s: float = 0.12
-    latency_s: float = 0.04
-    cam_height_m: float = 0.095
-    cam_pitch_deg: float = 3.0
-    cam_hfov_deg: float = 78.0
     realism: bool = True
+    # each seed tilts the camera up or down by at most this; 0 turns it off
+    camera_tilt_spread_deg: float = 1.5
     seed: int = 42
     max_duration_s: float = 60.0
 
     def to_dict(self) -> dict[str, Any]:
         return {
             "track": self.track,
-            "style": self.style,
-            "custom_mat_path": self.custom_mat_path,
-            "custom_mat_width_m": self.custom_mat_width_m,
             "width": self.width,
             "height": self.height,
             "fps": self.fps,
             "lane_width_m": self.lane_width_m,
-            "wheelbase_m": self.wheelbase_m,
-            "max_speed_mps": self.max_speed_mps,
-            "max_steer_rad": self.max_steer_rad,
-            "steer_lag_s": self.steer_lag_s,
-            "speed_lag_s": self.speed_lag_s,
-            "latency_s": self.latency_s,
-            "cam_height_m": self.cam_height_m,
-            "cam_pitch_deg": self.cam_pitch_deg,
-            "cam_hfov_deg": self.cam_hfov_deg,
             "realism": self.realism,
+            "camera_tilt_spread_deg": self.camera_tilt_spread_deg,
             "seed": self.seed,
             "max_duration_s": self.max_duration_s,
         }
@@ -375,15 +293,6 @@ def _validate_positive_float(value: Any, name: str) -> float:
     return num
 
 
-def _validate_non_negative_float(value: Any, name: str) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise ConfigError(f"Invalid config '{name}': expected non-negative number, got {value!r}")
-    num = float(value)
-    if not (math.isfinite(num) and num >= 0.0):
-        raise ConfigError(f"Invalid config '{name}': must be >= 0, got {value!r}")
-    return num
-
-
 def _validate_int_min(value: Any, name: str, min_val: int) -> int:
     if isinstance(value, bool) or not isinstance(value, int):
         raise ConfigError(f"Invalid config '{name}': expected integer >= {min_val}, got {value!r}")
@@ -427,58 +336,12 @@ def _parse_perception_config(raw_section: Any) -> PerceptionConfig:
             f"Unknown key(s) in 'perception' config: {', '.join(sorted(unknown_keys))}"
         )
 
-    proc_width = _validate_int_min(raw_section.get("proc_width", 320), "perception.proc_width", 64)
-    proc_height = _validate_int_min(
-        raw_section.get("proc_height", 180), "perception.proc_height", 48
-    )
-    roi_top_ratio = _validate_float_range(
-        raw_section.get("roi_top_ratio", 0.55),
-        "perception.roi_top_ratio",
-        0.1,
-        0.9,
-        high_inclusive=False,
-    )
-    trapezoid_top_width = _validate_float_range(
-        raw_section.get("trapezoid_top_width", 0.45),
-        "perception.trapezoid_top_width",
-        0.1,
-        1.0,
-    )
-    trapezoid_bottom_width = _validate_float_range(
-        raw_section.get("trapezoid_bottom_width", 1.0),
-        "perception.trapezoid_bottom_width",
-        0.2,
-        1.0,
-    )
-    if trapezoid_top_width > trapezoid_bottom_width:
-        raise ConfigError(
-            "Invalid config 'perception.trapezoid_top_width': must be <= trapezoid_bottom_width"
-        )
-
-    track_polarity = raw_section.get("track_polarity", "auto")
-    if not isinstance(track_polarity, str) or track_polarity not in ALLOWED_TRACK_POLARITIES:
-        raise ConfigError(
-            f"Invalid config 'perception.track_polarity': {track_polarity!r}"
-        )
-
-    lane_mode = raw_section.get("lane_mode", "road")
-    if not isinstance(lane_mode, str) or lane_mode not in ALLOWED_LANE_MODES:
-        raise ConfigError(f"Invalid config 'perception.lane_mode': {lane_mode!r}")
-
     lane_width_m = _validate_positive_float(
         raw_section.get("lane_width_m", 0.30), "perception.lane_width_m"
     )
     contrast_threshold = _validate_positive_float(
         raw_section.get("contrast_threshold", 25.0), "perception.contrast_threshold"
     )
-    smoothing_alpha = _validate_float_range(
-        raw_section.get("smoothing_alpha", 0.45),
-        "perception.smoothing_alpha",
-        0.0,
-        1.0,
-        low_inclusive=False,
-    )
-    hold_frames = _validate_int_min(raw_section.get("hold_frames", 8), "perception.hold_frames", 0)
     debug_overlay = _validate_bool(
         raw_section.get("debug_overlay", False), "perception.debug_overlay"
     )
@@ -488,17 +351,8 @@ def _parse_perception_config(raw_section: Any) -> PerceptionConfig:
     adapt_tilt = _validate_bool(raw_section.get("adapt_tilt", True), "perception.adapt_tilt")
 
     return PerceptionConfig(
-        proc_width=proc_width,
-        proc_height=proc_height,
-        roi_top_ratio=roi_top_ratio,
-        trapezoid_top_width=trapezoid_top_width,
-        trapezoid_bottom_width=trapezoid_bottom_width,
-        track_polarity=track_polarity,
-        lane_mode=lane_mode,
         lane_width_m=lane_width_m,
         contrast_threshold=contrast_threshold,
-        smoothing_alpha=smoothing_alpha,
-        hold_frames=hold_frames,
         debug_overlay=debug_overlay,
         off_board_check=off_board_check,
         adapt_tilt=adapt_tilt,
@@ -517,38 +371,8 @@ def _parse_control_config(raw_section: Any) -> ControlConfig:
             f"Unknown key(s) in 'control' config: {', '.join(sorted(unknown_keys))}"
         )
 
-    k_offset = _validate_non_negative_float(raw_section.get("k_offset", 2.2), "control.k_offset")
-    k_heading = _validate_non_negative_float(raw_section.get("k_heading", 0.70), "control.k_heading")
-    k_curvature = _validate_non_negative_float(
-        raw_section.get("k_curvature", 0.18), "control.k_curvature"
-    )
-    max_steer_rad = _validate_positive_float(
-        raw_section.get("max_steer_rad", 0.65), "control.max_steer_rad"
-    )
-    min_speed = _validate_float_range(
-        raw_section.get("min_speed", 25.0), "control.min_speed", 0.0, 100.0
-    )
     max_speed = _validate_float_range(
         raw_section.get("max_speed", 70.0), "control.max_speed", 0.0, 100.0
-    )
-    if min_speed > max_speed:
-        raise ConfigError("Invalid config 'control.min_speed': must be <= max_speed")
-
-    k_speed_curvature = _validate_non_negative_float(
-        raw_section.get("k_speed_curvature", 0.90), "control.k_speed_curvature"
-    )
-    k_speed_offset = _validate_non_negative_float(
-        raw_section.get("k_speed_offset", 2.50), "control.k_speed_offset"
-    )
-    k_speed_steer = _validate_non_negative_float(
-        raw_section.get("k_speed_steer", 0.60), "control.k_speed_steer"
-    )
-    steer_smoothing = _validate_float_range(
-        raw_section.get("steer_smoothing", 0.45),
-        "control.steer_smoothing",
-        0.0,
-        1.0,
-        low_inclusive=False,
     )
     max_steer_rate_per_s = _validate_positive_float(
         raw_section.get("max_steer_rate_per_s", 220.0), "control.max_steer_rate_per_s"
@@ -579,16 +403,7 @@ def _parse_control_config(raw_section: Any) -> ControlConfig:
         )
 
     return ControlConfig(
-        k_offset=k_offset,
-        k_heading=k_heading,
-        k_curvature=k_curvature,
-        max_steer_rad=max_steer_rad,
-        min_speed=min_speed,
         max_speed=max_speed,
-        k_speed_curvature=k_speed_curvature,
-        k_speed_offset=k_speed_offset,
-        k_speed_steer=k_speed_steer,
-        steer_smoothing=steer_smoothing,
         max_steer_rate_per_s=max_steer_rate_per_s,
         max_accel_rate_per_s=max_accel_rate_per_s,
         max_decel_rate_per_s=max_decel_rate_per_s,
@@ -609,28 +424,10 @@ def _parse_sim_config(raw_section: Any) -> SimConfig:
             f"Unknown key(s) in 'sim' config: {', '.join(sorted(unknown_keys))}"
         )
 
-    track = raw_section.get("track", "oval")
+    track = raw_section.get("track", "white")
     if not isinstance(track, str) or track not in ALLOWED_SIM_TRACKS:
         raise ConfigError(f"Invalid config 'sim.track': {track!r}")
 
-    style = raw_section.get("style", "dark_on_light")
-    if not isinstance(style, str) or style not in ALLOWED_SIM_STYLES:
-        raise ConfigError(f"Invalid config 'sim.style': {style!r}")
-
-    custom_mat_path = raw_section.get("custom_mat_path", None)
-    if custom_mat_path is not None:
-        if not isinstance(custom_mat_path, str) or not custom_mat_path.strip():
-            raise ConfigError("Invalid config 'sim.custom_mat_path': must be a non-empty string or null")
-        if not Path(custom_mat_path).is_file():
-            raise ConfigError(f"Invalid config 'sim.custom_mat_path': file not found: {custom_mat_path}")
-
-    custom_mat_width_m = _validate_float_range(
-        raw_section.get("custom_mat_width_m", 4.0),
-        "sim.custom_mat_width_m",
-        0.5,
-        100.0,
-        low_inclusive=False,
-    )
     width = _validate_int_min(raw_section.get("width", 640), "sim.width", 160)
     height = _validate_int_min(raw_section.get("height", 360), "sim.height", 120)
     fps = _validate_positive_float(raw_section.get("fps", 25.0), "sim.fps")
@@ -641,49 +438,10 @@ def _parse_sim_config(raw_section: Any) -> SimConfig:
         2.0,
         low_inclusive=False,
     )
-    wheelbase_m = _validate_float_range(
-        raw_section.get("wheelbase_m", 0.16),
-        "sim.wheelbase_m",
-        0.02,
-        1.0,
-        low_inclusive=False,
-    )
-    max_speed_mps = _validate_float_range(
-        raw_section.get("max_speed_mps", 0.85),
-        "sim.max_speed_mps",
-        0.05,
-        10.0,
-        low_inclusive=False,
-    )
-    max_steer_rad = _validate_float_range(
-        raw_section.get("max_steer_rad", 0.65),
-        "sim.max_steer_rad",
-        0.05,
-        1.3,
-        low_inclusive=False,
-    )
-    steer_lag_s = _validate_non_negative_float(raw_section.get("steer_lag_s", 0.06), "sim.steer_lag_s")
-    speed_lag_s = _validate_non_negative_float(raw_section.get("speed_lag_s", 0.12), "sim.speed_lag_s")
-    latency_s = _validate_non_negative_float(raw_section.get("latency_s", 0.04), "sim.latency_s")
-    cam_height_m = _validate_float_range(
-        raw_section.get("cam_height_m", 0.095),
-        "sim.cam_height_m",
-        0.01,
-        1.0,
-        low_inclusive=False,
-    )
-    cam_pitch_deg = _validate_float_range(
-        raw_section.get("cam_pitch_deg", 3.0), "sim.cam_pitch_deg", 0.0, 45.0
-    )
-    cam_hfov_deg = _validate_float_range(
-        raw_section.get("cam_hfov_deg", 78.0),
-        "sim.cam_hfov_deg",
-        20.0,
-        140.0,
-        low_inclusive=False,
-        high_inclusive=False,
-    )
     realism = _validate_bool(raw_section.get("realism", True), "sim.realism")
+    camera_tilt_spread_deg = _validate_float_range(
+        raw_section.get("camera_tilt_spread_deg", 1.5), "sim.camera_tilt_spread_deg", 0.0, 10.0
+    )
     seed = _validate_int_min(raw_section.get("seed", 42), "sim.seed", 0)
     max_duration_s = _validate_positive_float(
         raw_section.get("max_duration_s", 60.0), "sim.max_duration_s"
@@ -691,23 +449,12 @@ def _parse_sim_config(raw_section: Any) -> SimConfig:
 
     return SimConfig(
         track=track,
-        style=style,
-        custom_mat_path=custom_mat_path,
-        custom_mat_width_m=custom_mat_width_m,
         width=width,
         height=height,
         fps=fps,
         lane_width_m=lane_width_m,
-        wheelbase_m=wheelbase_m,
-        max_speed_mps=max_speed_mps,
-        max_steer_rad=max_steer_rad,
-        steer_lag_s=steer_lag_s,
-        speed_lag_s=speed_lag_s,
-        latency_s=latency_s,
-        cam_height_m=cam_height_m,
-        cam_pitch_deg=cam_pitch_deg,
-        cam_hfov_deg=cam_hfov_deg,
         realism=realism,
+        camera_tilt_spread_deg=camera_tilt_spread_deg,
         seed=seed,
         max_duration_s=max_duration_s,
     )

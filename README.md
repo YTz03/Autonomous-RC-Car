@@ -73,7 +73,8 @@ docker compose up -d --build
 docker compose exec app python -m autonomous_rc_car --source sim
 ```
 
-- **Interactive prompt**: lets you choose a single track (`oval`, `s_curve`, `hairpin`, `tight_circuit`) or **All available tracks**. Use `--config <file>` to simulate a different controller configuration (default: `config/default.yaml`).
+- **Interactive prompt**: lets you choose a single track (`white`, `white_reverse`, `pink`, `pink_reverse`: the two real boards, each in both directions) or **All available tracks**. Use `--config <file>` to simulate a different controller configuration (default: `config/default.yaml`).
+- The simulated camera picture goes through the same lane detection and controller as the real car.
 - **Non-interactive example**:
   ```bash
   docker compose exec app python -m autonomous_rc_car --source sim --track all --no-prompt
@@ -149,21 +150,17 @@ autonomous-rc-car/
 ├── .gitignore
 ├── pyproject.toml
 ├── uv.lock
-├── run.py                    ← single entry point (web app + CLI)
 ├── config/default.yaml       ← all tunable parameters
 ├── docs/                     ← all project documentation (see below)
+├── specs/                    ← one specification per feature
 ├── src/autonomous_rc_car/
-│   ├── sources/              ← video file / simulator / car camera frame sources
-│   ├── perception/           ← lane detection
-│   ├── control/              ← steering & speed controller, fail-safe
-│   ├── actuators/            ← null / simulator / real-car command senders
-│   ├── sim/                  ← FPV simulator (track, camera, car model)
-│   ├── viz/                  ← overlay drawing
-│   ├── io/                   ← recorder (videos + CSV + meta)
-│   ├── app/                  ← web server + phone UI
-│   └── pipeline.py           ← the real-time loop
-├── tools/                    ← calibration, tuning, benchmarks, labeling
-├── tracks/                   ← simulator tracks (texture + mask + centerline)
+│   ├── cli.py                ← command line entry point
+│   ├── core_pipeline/        ← real-time loop, configuration, frame sources, recorder
+│   ├── lane_perception/      ← road detection, lap counting, overlay drawing
+│   ├── driving_controller/   ← line and speed planning, fail-safe
+│   ├── fpv_simulator/        ← FPV simulator of the two real boards in their rooms
+│   ├── car_bridge/           ← car camera, command sender, manual driving
+│   └── web_app/              ← web server + phone UI
 ├── data/videos/              ← provided FPV videos
 ├── tests/                    ← pytest test-suite
 └── runs/                     ← generated race recordings
@@ -189,9 +186,9 @@ autonomous-rc-car/
 | 1. Repository, problem & scope | ✅ | this README |
 | 2. SRS | ✅ | [SRS](docs/SRS.md) |
 | 3. Technical review of simulations | ✅ | [SIM_REVIEW](docs/SIM_REVIEW.md) |
-| 4. Optimal simulation | ⬜ | `src/autonomous_rc_car/sim/`, [SDD §6](docs/SDD.md) |
-| 5. Control loop in simulation | ⬜ | `src/autonomous_rc_car/control/` |
-| 6. Overlay on real video | ⬜ | `src/autonomous_rc_car/viz/` |
+| 4. Optimal simulation | ⬜ | `src/autonomous_rc_car/fpv_simulator/`, [SDD §6](docs/SDD.md) |
+| 5. Control loop in simulation | ⬜ | `src/autonomous_rc_car/driving_controller/` |
+| 6. Overlay on real video | ⬜ | `src/autonomous_rc_car/lane_perception/overlay.py` |
 | 7. Training mechanism & benchmark | ⬜ (to be rebuilt from scratch later) | [EDD](docs/EDD.md) |
 | 8. Testing strategy | ✅ (design) | [STD](docs/STD.md) |
 | 9. Races recorded (raw, overlay, CSV) | ⬜ | `runs/`, [RESULTS](docs/RESULTS.md) |

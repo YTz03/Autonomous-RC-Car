@@ -44,6 +44,8 @@ class ConfigStore:
         with self._lock:
             ov = copy.deepcopy(self._overrides)
         r_ov = _deep_merge(ov.get("run", {}), cli_overrides or {})
+        # the app names the source of each run; until it does, no recording has to be on disk
+        r_ov.setdefault("source", "sim")
         p_ov = _deep_merge(ov.get("perception", {}), perception_overrides or {})
         c_ov = _deep_merge(ov.get("control", {}), control_overrides or {})
         s_ov = _deep_merge(ov.get("sim", {}), sim_overrides or {})
@@ -65,10 +67,6 @@ class ConfigStore:
         return {
             "control": {
                 "max_speed": cfg.control.max_speed,
-                "min_speed": cfg.control.min_speed,
-                "k_offset": cfg.control.k_offset,
-                "k_heading": cfg.control.k_heading,
-                "steer_smoothing": cfg.control.steer_smoothing,
             },
             "perception": {
                 "debug_overlay": cfg.perception.debug_overlay,

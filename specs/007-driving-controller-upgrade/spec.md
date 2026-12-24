@@ -5,7 +5,7 @@
 **Status**: Implemented, waiting for a drive on the real car
 **Input**: User description: "upgrade the controller from fresh, if needed rebuild it … so it will do the best turn and will drive as fast as possible but hard keep in the track; if needed we prefer the safe in lines instead of speed … make the car turn the other way to get into better position for the turn, or slow down before the turn … make it robust." and "don't get fixed on our damaged car but keep it optimal for most same cars … when we will use a friend's car or have a new one the controller will be optimal for all."
 
-Replaces the steering and speed law of `003-driving-controller` wherever the detection gives the road ahead. The contracts of `003` (Wheel %, Speed %, fail-safe stop) stay as they are.
+Replaces the steering and speed law of `003-driving-controller`. The contracts of `003` (Wheel %, Speed %, fail-safe stop) stay as they are.
 
 ## Clarifications
 
@@ -59,7 +59,7 @@ As a driver of the race car, I want the car to choose a line that keeps all four
 ### Edge Cases
 
 - The turn is tighter than the car can drive: it takes the line that crosses the lines least, at corner speed.
-- The perception gives no road path (`LaneDetector`, used by the simulator): the steering law of `003` is used.
+- The perception gives no road path, or fewer than 4 points of it: the car stops as when the road is lost.
 - The first turn towards a weak side is planned for a healthy car, because nothing is known about the car yet.
 
 ## Requirements *(mandatory)*
@@ -75,7 +75,7 @@ As a driver of the race car, I want the car to choose a line that keeps all four
 
 ## Success Criteria *(mandatory)*
 
-Measured values are in [research.md](./research.md#6-results). SC-001 to SC-003 were measured in simulators that drove this controller; the simulated copy of the course's track is no longer in the project, and the simulator now steers by the law of `003`.
+Measured values are in [research.md](./research.md#6-results). SC-001 to SC-003 were measured on simulated tracks that are no longer in the project. The simulator now drives with this controller on the `white` and `pink` boards; `tests/integration/test_full_lap.py` checks a lap in each direction (`pink` is a known failure).
 
 - **SC-001**: On the simulated copy of the course's track, with camera pictures and the real detection, healthy cars complete at least 90 % of their laps in both directions.
 - **SC-002**: A healthy car drives a full lap of that track in less than 60 s.
