@@ -77,7 +77,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--no-prompt",
         action="store_true",
-        help="Skip interactive track/algorithm prompts in simulator mode",
+        help="Skip the interactive track prompt in simulator mode",
     )
     parser.add_argument(
         "--sim-style",
@@ -165,36 +165,6 @@ def _prompt_sim_tracks() -> list[str]:
         print("  Please enter 1, 2, 3, 4, or 5.")
 
 
-def _prompt_sim_algorithm(train_dir: Path = Path("runs/training")) -> str | None:
-    options: list[tuple[str, str | None]] = [("Default (config/default.yaml)", None)]
-    orig = train_dir / "original_config.yaml"
-    best = train_dir / "best_config.yaml"
-    if orig.is_file():
-        options.append((f"Original baseline ({orig})", str(orig)))
-    if best.is_file():
-        options.append((f"Best trained ({best})", str(best)))
-    gen_dir = train_dir / "generations"
-    if gen_dir.is_dir():
-        for p in sorted(gen_dir.glob("gen_*_best.yaml")):
-            options.append((f"Generation {p.stem} ({p})", str(p)))
-
-    if len(options) == 1:
-        return None
-
-    default_idx = 3 if (orig.is_file() and best.is_file()) else (2 if best.is_file() else 1)
-    print("\nChoose which algorithm to simulate:")
-    for idx, (label, _) in enumerate(options, start=1):
-        rec = " (Recommended)" if idx == default_idx else ""
-        print(f"  [{idx}] {label}{rec}")
-    while True:
-        raw = input(f"Select algorithm [1-{len(options)}, default {default_idx}]: ").strip()
-        if not raw:
-            return options[default_idx - 1][1]
-        if raw.isdigit() and 1 <= int(raw) <= len(options):
-            return options[int(raw) - 1][1]
-        print(f"  Please enter a number between 1 and {len(options)}.")
-
-
 def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -240,7 +210,6 @@ def main(argv: Sequence[str] | None = None) -> int:
         car_overrides["stream_url"] = args.stream_url
 
     interactive = (not args.no_prompt) and sys.stdin.isatty()
-    selected_config = args.config
     tracks_to_run: list[str | None] = [args.track]
 
     if cli_overrides.get("source") == "sim":
@@ -248,8 +217,6 @@ def main(argv: Sequence[str] | None = None) -> int:
             tracks_to_run = list(_ALL_SIM_TRACKS)
         elif args.track is None and interactive:
             tracks_to_run = _prompt_sim_tracks()
-        if selected_config is None and interactive:
-            selected_config = _prompt_sim_algorithm()
 
     for track_choice in tracks_to_run:
         run_sim_overrides = dict(sim_overrides)
@@ -259,7 +226,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         sim_instance: FpvSimulator | None = None
         try:
             cfg = load_config(
-                override_path=selected_config,
+                override_path=args.config,
                 cli_overrides=cli_overrides,
                 perception_overrides=perception_overrides,
                 sim_overrides=run_sim_overrides,
@@ -313,8 +280,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                 label_parts = [source.name]
                 if sim_instance is not None:
                     label_parts.append(cfg.sim.track)
-                if selected_config:
-                    label_parts.append(Path(selected_config).stem)
+                if args.config:
+                    label_parts.append(Path(args.config).stem)
                 run_dir = make_unique_run_dir(
                     cfg.run.runs_dir, "_".join(label_parts), include_timestamp=False
                 )
