@@ -1,4 +1,4 @@
-"""RoadDetector: locks on straights and 90 degree corners and ignores a speckled floor."""
+"""RoadDetector: follows the dashes on drawn roads and ignores floors without a road."""
 
 from __future__ import annotations
 
@@ -8,145 +8,166 @@ import cv2
 import numpy as np
 import pytest
 
+from road_drawing import (
+    BOARD,
+    bent_road,
+    blank,
+    drive,
+    metres,
+    paint_strip,
+    picture,
+    show,
+    speckled_floor,
+    straight_road,
+)
+
 from autonomous_rc_car.core_pipeline.config import PerceptionConfig
-from autonomous_rc_car.core_pipeline.contracts import Frame
+from autonomous_rc_car.core_pipeline.contracts import Frame, LanePerceptionResult
 from autonomous_rc_car.lane_perception import RoadDetector
 from autonomous_rc_car.lane_perception import floor_plane as fp
 
-
-def _road_frame(side: int, pose: tuple[float, float, float], floor: fp.Floor = fp.MAT) -> np.ndarray:
-    """The road on bright paper as the car camera sees it (camera heights, radians)."""
-    return _paint(floor, [fp.place(floor.road_line(side, o * floor.road_w, 8.0, 8.0), pose) for o in (-0.5, 0.0, 0.5)])
+FLOOR = fp.Floor()
+CORNER = 1 / 2.0  # curvature of the drawn bends, in camera heights
 
 
-def _paint(floor: fp.Floor, lines: list[np.ndarray]) -> np.ndarray:
-    """Left edge, dashed centre and right edge, given as points on the floor."""
-    img = np.full((360, 640, 3), 200, np.uint8)
-    for offset, pts in zip((-0.5, 0.0, 0.5), lines):
-        for i in range(len(pts) - 1):
-            if offset == 0.0 and i % 5 > 2:
-                continue  # dashed
-            (x0, z0), (x1, z1) = pts[i], pts[i + 1]
-            if min(z0, z1) < 1.2 or max(abs(x0) / z0, abs(x1) / z1) > 1.4:
-                continue
-            u, v = floor.to_pixels(np.array([x0, x1]), np.array([z0, z1]))
-            width = max(1, int(24 / z0))
-            cv2.line(img, (int(2 * u[0]), int(2 * v[0])), (int(2 * u[1]), int(2 * v[1])), (30,) * 3, width)
-    return img
+def _off(result: LanePerceptionResult, road: np.ndarray, near: float = 1.8, far: float = 4.5) -> float:
+    """Largest distance, in camera heights, between the reported path and the drawn middle."""
+    path = result.path_m / metres(1.0)
+    path = path[(path[:, 1] > near) & (path[:, 1] < far)]
+    assert len(path) > 5
+    return float(np.sqrt(((path[:, None] - road[None]) ** 2).sum(-1)).min(1).max())
 
 
-def _speckled_floor(rng: np.random.Generator) -> np.ndarray:
-    img = np.full((360, 640, 3), 180, np.uint8)
-    for _ in range(350):
-        centre = (int(rng.integers(0, 640)), int(rng.integers(190, 360)))
-        axes = (int(rng.integers(2, 14)), int(rng.integers(2, 8)))
-        cv2.ellipse(img, centre, axes, float(rng.integers(0, 180)), 0, 360, (40, 40, 40), -1)
-    return img
+@pytest.mark.parametrize("x", [-0.5, 0.0, 0.5])
+def test_offset_on_a_straight_has_the_right_side_and_is_within_2_cm(x: float) -> None:
+    result = drive(picture(straight_road(x)))
+    assert result.valid and result.debug_info["state"] == "TRACKING"
+    assert result.offset_m == pytest.approx(-metres(x), abs=0.02)  # road to the right -> negative
+    assert abs(result.heading_rad) < 0.05
+    assert abs(result.curvature) < 0.3
+    assert result.next_corner == 0
 
 
-def _run(det: RoadDetector, img: np.ndarray, frames: int = 4, start: int = 0):
-    return [det.process(Frame(img, i, i / 25)) for i in range(start, start + frames)][-1]
+def test_a_road_pointing_left_has_a_positive_heading() -> None:
+    road = straight_road()
+    road[:, 0] -= 0.15 * road[:, 1]
+    result = drive(picture(road))
+    assert result.heading_rad == pytest.approx(math.atan(0.15), abs=0.05)
+    assert result.offset_m > 0
 
 
-def test_locks_on_straight_with_correct_side() -> None:
-    centred = _run(RoadDetector(), _road_frame(fp.STRAIGHT, (0.0, 3.0, 0.0)))
-    assert centred.valid and abs(centred.offset_m) < 0.02 and abs(centred.heading_rad) < 0.1
-
-    right = _run(RoadDetector(), _road_frame(fp.STRAIGHT, (0.5, 3.0, 0.0)))
-    assert right.valid and right.offset_m < -0.04  # road to the right -> negative offset
-
-    left = _run(RoadDetector(), _road_frame(fp.STRAIGHT, (-0.5, 3.0, 0.0)))
-    assert left.valid and left.offset_m > 0.04
-
-
-def test_recognises_90_degree_corner_on_both_sides() -> None:
-    for side, name in ((fp.LEFT, "left corner"), (fp.RIGHT, "right corner")):
-        res = _run(RoadDetector(), _road_frame(side, (0.1, 3.2, 0.05 * side)), 5)
-        assert res.valid and res.debug_info["shape"] == name
-        start, end = res.path_m[0], res.path_m[-1]
-        assert math.copysign(1, end[0] - start[0]) == side  # the path bends to that side
-        assert abs(end[0]) > 0.5
-        for key in ("left_line_px", "right_line_px"):
-            assert len(res.debug_info[key]) >= 2
+@pytest.mark.parametrize("side", [1, -1], ids=["left", "right"])
+def test_a_90_degree_corner_is_followed(side: int) -> None:
+    road = bent_road([(6.0, 0.0), (math.pi, side * CORNER), (4.0, 0.0)])
+    result = drive(picture(road))
+    assert result.valid
+    assert _off(result, road, far=4.0) < 0.2
+    assert result.curvature * side > 0.5  # 1/m, positive to the left
+    assert result.next_corner == -side
+    assert -side * result.path_m[-1, 0] > 0.1
 
 
-@pytest.mark.parametrize("floor", fp.FLOORS)
-def test_finds_out_which_road_it_is_on(floor: fp.Floor) -> None:
+def test_an_s_bend_is_followed() -> None:
+    road = bent_road([(6.5, 0.0), (1.4, -0.35), (1.4, 0.35), (6.0, 0.0)])
+    result = drive(picture(road))
+    assert result.valid and _off(result, road, far=5.0) < 0.2
+
+
+def test_the_middle_stays_on_round_dashes_inside_a_square_outer_corner() -> None:
+    road = bent_road([(6.5, 0.0), (math.pi, CORNER), (4.0, 0.0)])
+    out = np.linspace(-4.0, 4.5, 200)  # outer line: straight on, then square to the left
+    square = np.vstack(
+        [
+            np.column_stack([np.full_like(out, 1.5), out]),
+            np.column_stack([np.linspace(1.5, -5.0, 150), np.full(150, 4.5)]),
+        ]
+    )
+    result = drive(picture(road, left=-1.5, right=square))
+    assert result.valid and _off(result, road, far=3.8) < 0.2
+
+
+def test_a_start_line_across_the_road_does_not_break_it() -> None:
+    road = straight_road()
+    img = picture(road)
+    across = np.column_stack([np.linspace(-1.4, 1.4, 60), np.full(60, 3.4)])
+    paint_strip(img, across, FLOOR, wide=0.25)
+    result = drive(img)
+    assert result.valid and _off(result, road, far=6.0) < 0.1
+    assert result.path_m[-1, 1] > metres(6.0)
+
+
+def test_letters_on_the_board_are_not_taken_for_dashes() -> None:
+    road = straight_road()
+    img = picture(road)
+    cv2.putText(img, "START HERE", (360, 300), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (30, 30, 30), 2, cv2.LINE_AA)
+    result = drive(img)
+    assert result.valid and _off(result, road) < 0.1
+
+
+def test_a_second_road_beside_the_first_is_left_alone() -> None:
+    road = straight_road(0.2)
+    img = picture(road)
+    for offset, side in ((3.0, None), (4.5, 1.5)):
+        other = picture(straight_road(0.2 + offset), left=None, right=side)
+        img = np.minimum(img, other)
     det = RoadDetector()
-    res = _run(det, _road_frame(fp.STRAIGHT, (0.3, 3.0, 0.05), floor), 12)
-    assert res.valid and det.floor is floor
-    centre = -res.offset_m * fp.MAT.road_w / det.cfg.lane_width_m  # camera heights to the right
-    assert abs(centre - (0.3 + 0.5 * 0.05)) < 0.15
+    for result in show(det, img, 12)[2:]:
+        assert result.valid and _off(result, road) < 0.1
 
 
-def test_follows_the_s_bend_of_the_course() -> None:
-    det, floor = RoadDetector(), fp.COURSE
-    s = np.arange(0.0, 34.0, 0.125)
-    # straight, bend to the right, bend back to the left, straight
-    turn = np.where((s > 12) & (s < 16), 1 / 3.5, 0.0) - np.where((s > 16) & (s < 20), 1 / 3.5, 0.0)
-    h = np.cumsum(turn) * 0.125
-    road = np.column_stack([np.cumsum(np.sin(h)), np.cumsum(np.cos(h))]) * 0.125
-    lines = [fp.beside(road, o * floor.road_w) for o in (-0.5, 0.0, 0.5)]
-    off = []
-    for i, k in enumerate(range(16, 190)):  # drive along the centre, one sample per frame
-        c, sn = math.cos(h[k]), math.sin(h[k])
-        seen = [(p - road[k]) @ np.array([[c, sn], [-sn, c]]) for p in lines]
-        res = det.process(Frame(_paint(floor, seen), i, i / 25))
-        if i > 12:
-            assert res.valid and det.floor is floor
-            path = res.path_m * fp.MAT.road_w / det.cfg.lane_width_m
-            target = seen[1][np.argmin(np.abs(np.hypot(*seen[1].T) - 2.5) + 9.0 * (seen[1][:, 1] < 0))]
-            off.append(np.hypot(*(path - target).T).min())
-    assert np.mean(off) < 0.25 and np.max(off) < 0.8
+def test_road_width_is_twice_the_distance_to_the_nearer_edge_once_one_was_seen() -> None:
+    only_dashes = drive(picture(straight_road(), left=None, right=None), 8)
+    assert only_dashes.valid and only_dashes.road_width_m == pytest.approx(PerceptionConfig().lane_width_m)
+    uneven = drive(picture(straight_road(), left=-1.1, right=1.9), 40)
+    assert uneven.road_width_m == pytest.approx(2 * metres(1.1), rel=0.12)
+    assert abs(uneven.offset_m) < 0.02  # the edges never pull the middle away from the dashes
 
 
-@pytest.mark.parametrize("floor", [fp.MAT, fp.COURSE], ids=["mat", "course"])
-def test_curvature_is_that_of_the_road_ahead(floor: fp.Floor) -> None:
-    def curvature(side: int, pose: tuple[float, float, float]) -> float:
-        det = RoadDetector(floors=(floor,))
-        res = _run(det, _road_frame(side, pose, floor), 8)
-        assert res.valid
-        return res.curvature
-
-    metres = PerceptionConfig().lane_width_m / floor.road_w  # one camera height
-    bend = 1.0 / (floor.corner_r * metres)  # 1/m, from the radius the road is drawn with
-    assert abs(curvature(fp.STRAIGHT, (0.0, 3.0, 0.0))) < 0.1 * bend
-    assert curvature(fp.LEFT, (0.1, 3.2, -0.05)) == pytest.approx(bend, rel=0.25)  # left is positive
-    assert curvature(fp.RIGHT, (0.1, 3.2, 0.05)) == pytest.approx(-bend, rel=0.25)
+def test_edge_lines_are_reported_only_when_in_view_and_in_order() -> None:
+    both = drive(picture(straight_road())).debug_info
+    for key, side in (("left_line_px", -1), ("right_line_px", 1)):
+        line = both[key]
+        assert len(line) >= 2 and np.sign(line[0, 0] - 320) == side
+        assert np.all(np.diff(line[:, 1]) <= 0)  # from near to far
+    one = drive(picture(straight_road(), left=None), 8).debug_info
+    assert one["left_line_px"] is None and one["right_line_px"] is not None
 
 
-def test_plain_straight_is_not_taken_for_a_corner() -> None:
-    res = _run(RoadDetector(), _road_frame(fp.STRAIGHT, (0.1, 3.0, 0.03)), 8)
-    assert res.valid and res.debug_info["shape"] == "straight"
+def test_pixels_match_the_size_of_the_incoming_picture() -> None:
+    img = picture(straight_road())
+    small = drive(img).center_line_px
+    large = drive(cv2.resize(img, (1280, 720), interpolation=cv2.INTER_CUBIC)).center_line_px
+    assert large[0, 0] == pytest.approx(2 * small[0, 0], abs=6)
+    assert large[:, 1].max() > 360
 
 
-def test_next_corner_is_expected_on_the_side_of_the_blank_mat() -> None:
-    rng = np.random.default_rng(5)
-    floor = _speckled_floor(rng)
-    road = _road_frame(fp.STRAIGHT, (0.0, 3.0, 0.0))
-    # everything right of the right edge line is floor
-    v = np.arange(200, 360)
-    z = np.linspace(1.2, 30.0, 4000)
-    u_edge, v_edge = fp.MAT.to_pixels(np.full_like(z, 0.6 * fp.MAT.road_w), z)
-    for row in v:
-        edge = max(0, int(2 * u_edge[int(np.argmin(np.abs(2 * v_edge - row)))]))
-        road[row, edge:] = floor[row, edge:]
-    assert _run(RoadDetector(), road, 12).next_corner == fp.LEFT
-    assert _run(RoadDetector(), road[:, ::-1].copy(), 12).next_corner == fp.RIGHT
+def test_a_new_road_is_trusted_only_after_three_pictures() -> None:
+    results = show(RoadDetector(), picture(straight_road()), 4)
+    assert [r.valid for r in results] == [False, False, True, True]
 
 
-def test_speckled_floor_is_not_a_road() -> None:
-    rng = np.random.default_rng(3)
-    for _ in range(10):
-        assert not _run(RoadDetector(), _speckled_floor(rng), 6).valid
+def test_more_linked_dashes_give_more_confidence() -> None:
+    road = straight_road()
+    many = drive(picture(road))
+    few = drive(picture(straight_road(end=4.4)), 6)
+    assert few.valid and 2 <= few.debug_info["dashes"] < many.debug_info["dashes"]
+    assert 0.70 <= few.confidence < many.confidence <= 0.98
 
 
-def test_lost_road_is_remembered_for_a_while_then_reported_lost() -> None:
+@pytest.mark.parametrize("seed", range(10))
+def test_a_speckled_floor_is_never_a_road(seed: int) -> None:
+    for board, speck in ((180, 40), (70, 200)):  # dark specks and light ones
+        assert not any(r.valid for r in show(RoadDetector(), speckled_floor(seed, board, speck), 8))
+
+
+def test_light_dashes_on_a_dark_floor_are_found_and_followed() -> None:
     det = RoadDetector()
-    assert _run(det, _road_frame(fp.LEFT, (0.0, 2.0, 0.0)), 5).valid
-    blank = np.full((360, 640, 3), 200, np.uint8)
-    assert _run(det, blank, 3, 5).debug_info["state"] == "MEMORY"
-    assert not _run(det, blank, 110, 8).valid
+    img = picture(straight_road(0.3), board=60, paint=215)
+    result = show(det, img, 5)[-1]
+    assert result.valid and result.offset_m == pytest.approx(-metres(0.3), abs=0.02)
+    # a new drive on a light floor goes back to dark paint
+    det.reset()
+    assert show(det, picture(straight_road()), 5)[-1].valid
 
 
 def test_floor_odometry_measures_forward_motion() -> None:
@@ -156,12 +177,25 @@ def test_floor_odometry_measures_forward_motion() -> None:
     def view(forward: float) -> np.ndarray:
         img = np.full((360, 640, 3), 180, np.uint8)
         z = points[:, 1] - forward
-        for u, v, d in zip(*fp.MAT.to_pixels(points[:, 0], z), z):
+        for u, v, d in zip(*FLOOR.to_pixels(points[:, 0], z), z):
             if d > 1.2:
                 cv2.circle(img, (int(32 * u), int(32 * v)), int(16 * 14 / d), (50, 50, 50), -1, cv2.LINE_AA, 4)
         return img
 
-    odometry = fp.FloorOdometry(fp.MAT)
+    odometry = fp.FloorOdometry(FLOOR)
     assert odometry.update(view(0.0)) is None
     side, forward, turn = odometry.update(view(0.1))
     assert abs(forward - 0.1) < 0.02 and abs(side) < 0.02 and abs(turn) < 0.02
+
+
+def test_reset_forgets_the_road() -> None:
+    det = RoadDetector()
+    show(det, picture(straight_road()), 5)
+    det.reset()
+    assert not det.process(Frame(blank(BOARD), 0, 0.0)).valid
+
+
+def test_a_road_is_not_started_by_dashes_without_a_solid_line_beside_three_of_them() -> None:
+    short = straight_road(end=4.6)
+    assert not drive(picture(short, left=None, right=None), 8).valid
+    assert drive(picture(short, right=None), 8).valid

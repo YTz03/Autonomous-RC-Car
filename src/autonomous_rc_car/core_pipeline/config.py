@@ -45,8 +45,6 @@ ALLOWED_PERCEPTION_KEYS = frozenset(
         "lane_width_m",
         "contrast_threshold",
         "debug_overlay",
-        "off_board_check",
-        "adapt_tilt",
     }
 )
 ALLOWED_CONTROL_KEYS = frozenset(
@@ -117,16 +115,12 @@ class PerceptionConfig:
     lane_width_m: float = 0.30
     contrast_threshold: float = 25.0
     debug_overlay: bool = False
-    off_board_check: bool = False  # doubt, then drop, a road that is no longer on a board
-    adapt_tilt: bool = True  # also look for a board road as a tilted camera sees it
 
     def to_dict(self) -> dict[str, Any]:
         return {
             "lane_width_m": self.lane_width_m,
             "contrast_threshold": self.contrast_threshold,
             "debug_overlay": self.debug_overlay,
-            "off_board_check": self.off_board_check,
-            "adapt_tilt": self.adapt_tilt,
         }
 
 
@@ -348,17 +342,11 @@ def _parse_perception_config(raw_section: Any) -> PerceptionConfig:
     debug_overlay = _validate_bool(
         raw_section.get("debug_overlay", False), "perception.debug_overlay"
     )
-    off_board_check = _validate_bool(
-        raw_section.get("off_board_check", False), "perception.off_board_check"
-    )
-    adapt_tilt = _validate_bool(raw_section.get("adapt_tilt", True), "perception.adapt_tilt")
 
     return PerceptionConfig(
         lane_width_m=lane_width_m,
         contrast_threshold=contrast_threshold,
         debug_overlay=debug_overlay,
-        off_board_check=off_board_check,
-        adapt_tilt=adapt_tilt,
     )
 
 

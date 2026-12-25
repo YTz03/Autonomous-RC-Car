@@ -1,4 +1,7 @@
-"""Overlay renderer drawing the yellow lane center line, red track lines, Gate 2a controls, and optional diagnostics."""
+"""Overlay renderer drawing the yellow lane center line, red track lines, Gate 2a controls, and optional diagnostics.
+
+The center line is solid while its dashes are in view and dashed while it is remembered.
+"""
 
 from __future__ import annotations
 
@@ -12,6 +15,20 @@ _RED_BGR = (0, 0, 255)
 _WHITE_BGR = (255, 255, 255)
 _STOP_RED_BGR = (80, 80, 255)
 _SOURCE_LABELS = {"sim": "SIMULATOR", "car": "REAL CAR", "video": "RECORDING"}
+_REMEMBERED = ("EDGES", "MEMORY")  # detector states in which the dashes are not in view
+_DASH_PER_WIDTH = 1.0 / 25.0  # length of a drawn dash and of its gap, as a share of the picture width
+
+
+def _dashed(points: np.ndarray, length: float) -> list[np.ndarray]:
+    """The pieces of a polyline that are drawn when it is dashed."""
+    along = np.r_[0.0, np.cumsum(np.hypot(*np.diff(points, axis=0).T))]
+    pieces = []
+    for start in np.arange(0.0, along[-1], 2.0 * length):
+        end = min(start + length, along[-1])
+        at = np.r_[start, along[(along > start) & (along < end)], end]
+        piece = np.column_stack([np.interp(at, along, points[:, i]) for i in (0, 1)])
+        pieces.append(np.round(piece).astype(np.int32))
+    return pieces
 
 
 class LaneOverlayRenderer:
@@ -49,9 +66,11 @@ class LaneOverlayRenderer:
         if perception.valid and perception.center_line_px is not None:
             center_pts = np.asarray(perception.center_line_px, dtype=np.int32)
             if len(center_pts) >= 2:
+                state = (perception.debug_info or {}).get("state")
+                pieces = _dashed(center_pts, orig_w * _DASH_PER_WIDTH) if state in _REMEMBERED else [center_pts]
                 cv2.polylines(
                     vis,
-                    [center_pts],
+                    pieces,
                     isClosed=False,
                     color=_YELLOW_BGR,
                     thickness=thickness,

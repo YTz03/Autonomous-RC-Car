@@ -14,7 +14,7 @@ from autonomous_rc_car.fpv_simulator import make_simulator
 from autonomous_rc_car.lane_perception import RoadDetector
 
 PINK = pytest.mark.xfail(
-    strict=True, raises=AssertionError, reason="on the pink board the car loses the road after about 10 s"
+    strict=True, raises=AssertionError, reason="the simulated car swings wide in the pink board's right-hand U-turn and leaves the board"
 )
 
 

@@ -11,8 +11,6 @@ perception:
   lane_width_m: 0.30
   contrast_threshold: 25.0
   debug_overlay: false
-  off_board_check: false  # stop trusting the road once the floor no longer looks like a board
-  adapt_tilt: true  # also look for a board road as a tilted camera sees it
 
 control:
   max_speed: 70.0

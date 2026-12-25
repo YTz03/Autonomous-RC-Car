@@ -16,10 +16,10 @@ Code: `src/autonomous_rc_car/core_pipeline/`.
 | `center_line_px` | centre line in the picture, for the overlay |
 | `offset_m`, `heading_rad`, `curvature` | where the road is relative to the car |
 | `path_m` | road centre ahead, (right, forward) metres from the camera |
-| `road_width_m` | solid line to solid line |
+| `road_width_m` | twice the distance to the nearer edge line (`lane_width_m` until one was seen) |
 | `speed_mps` | measured speed of the car, when known |
 | `turn_rate_rad_s` | measured turning, positive to the left, when known |
-| `next_corner` | side the road is expected to turn to: -1 left, 1 right, 0 unknown |
+| `next_corner` | side the path ahead clearly bends to: -1 left, 1 right, 0 neither |
 | `debug_info` | extra data for the diagnostic overlay |
 
 **`DrivingCommand`**: `wheel` (0 to 100, 50 straight), `speed` (0 to 100), `state` (default `NEUTRAL`). `NEUTRAL_STOP` is Wheel 50, Speed 0, `STOP`.

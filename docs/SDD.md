@@ -1,6 +1,6 @@
 # Software Design Document (SDD)
 **Project:** The Amazing Race — Real-time Autonomous Control of an FPV RC Car
-**Version:** 2.0 · **Updated:** 2026-12-24 · **Related:** [SRS](SRS.md) · [ALGORITHMS](ALGORITHMS.md) · [STD](STD.md)
+**Version:** 2.0 · **Updated:** 2026-12-25 · **Related:** [SRS](SRS.md) · [ALGORITHMS](ALGORITHMS.md) · [STD](STD.md)
 
 ---
 
@@ -14,7 +14,7 @@ This document describes how the program is built: architecture, packages, data t
 |---|---|
 | **One pipeline, three worlds** (FR-3.6) | Recording, simulator and real car all give frames and take commands through the same two interfaces. The same detector and controller drive all three. |
 | **KISS** (CON-1) | Plain Python, one YAML file, CPU only. No ROS, no GPU, no game engine. |
-| **Real time** (NFR-1..3) | The detector works on a 320×180 picture, the newest camera picture wins, video encoding and sending run in their own threads. |
+| **Real time** (NFR-1..3) | The detector looks for paint in a 640×360 picture, the newest camera picture wins, video encoding and sending run in their own threads. |
 | **Safety** (NFR-7) | No usable road means stop. E-STOP, watchdog and stop bursts do not depend on the detector. |
 | **Testability** (NFR-11) | Every stage is a small object that can be replaced by a fake; the simulator knows the truth. |
 
@@ -24,7 +24,6 @@ This document describes how the program is built: architecture, packages, data t
 | Language | Python ≥ 3.11 | Everything |
 | Environment | Docker (`Dockerfile`, `docker-compose.yml`), `uv` with `uv.lock` | Same setup on every computer |
 | Vision | OpenCV, NumPy | Detection, planning maps, simulator pictures, video files |
-| Math | SciPy (sparse matrix) | Fast first search for the road |
 | Web | Flask, MJPEG, Server-Sent Events, plain HTML/CSS/JS | Phone and laptop app, no build step |
 | Camera link | Own small RTSP client, OpenCV/FFmpeg to decode | Low delay |
 | Car link | UDP socket | 16-byte command packets |
@@ -115,7 +114,7 @@ To study an old run, replay its `raw.mp4` in `video` mode.
 │   ├── __init__.py, __main__.py
 │   ├── cli.py                # command line
 │   ├── core_pipeline/        # contracts, config, sources, pipeline, recorder
-│   ├── lane_perception/      # road_detector, floor_plane, off_board, lap_counter, overlay
+│   ├── lane_perception/      # road_detector, paint, dash_chain, road_map, floor_plane, lap_counter, overlay
 │   ├── driving_controller/   # controller, line_planner, speed_planner, vehicle
 │   ├── fpv_simulator/        # room_track, room_scene, telemetry
 │   │   └── assets/           # white/ and pink/: scene.json, photos, centre/inner/outer.csv
@@ -173,11 +172,13 @@ Neutral defaults (`PassThroughPerception`, `NeutralController`, `PassThroughOver
 * **Run folders** (`make_unique_run_dir`): the web app uses `<date>_<time>_<source>[_<track>]`, the command line `<source>[_<track>][_<config name>]`, command line manual mode `<date>_<time>_car_manual`. A number is added when the name exists.
 
 ### 5.2 `lane_perception` — road detection and overlay (FR-2, FR-4)
-* **`RoadDetector(cfg)`** is the perception stage. It fits the whole road (two solid edges and the dashed centre line) on a floor model of the camera, follows it from picture to picture with the car's own motion, and remembers it for a short time when the lines leave the view. `reset()` starts over.
-* **`floor_plane`** holds the camera and floor model (`Floor`), the road shapes and `FloorOdometry` (speed and turning from the floor texture).
-* **`off_board.BoardWatch`** notices that the floor no longer looks like a board (off unless `perception.off_board_check`).
+* **`RoadDetector(cfg)`** is the perception stage. It finds the painted marks, links the dashes into the middle of the road, finds the solid edge lines beside it, and remembers the road for a short time when the lines leave the view. `reset()` starts over.
+* **`floor_plane`** holds the camera and floor model (`Floor`) and `FloorOdometry` (speed and turning from the floor texture).
+* **`paint`** finds the dashes and solid lines of one picture and checks the floor around them against the board's colour.
+* **`dash_chain`** links the dashes into a row, the middle of the road.
+* **`road_map.RoadMap`** keeps the middle and the solid lines, moves them with the car and matches them to the picture.
 * **`LapCounter`** counts laps of the real car from the picture: `update(image, speed_pct, timestamp_s)`.
-* **`LaneOverlayRenderer`** draws on a copy of the picture: centre line in **yellow** (FR-4.1), edge lines in red, `Wheel: XX%` and `Speed: YY%` top left (FR-4.2), the source name top right, and with `debug_overlay` one line with state, confidence, offset and curvature.
+* **`LaneOverlayRenderer`** draws on a copy of the picture: centre line in **yellow** (FR-4.1, dashed while it is remembered), edge lines in view in red, `Wheel: XX%` and `Speed: YY%` top left (FR-4.2), the source name top right, and with `debug_overlay` one line with state, confidence, offset and curvature.
 
 Details: [ALGORITHMS §2](ALGORITHMS.md#2-lane-detection).
 
@@ -279,7 +280,7 @@ The file [config/default.yaml](../config/default.yaml) is the single place for s
 | Section | Settings (value in `default.yaml`) |
 |---|---|
 | `run` | `source` video, `video_path` data/videos/4.mp4, `realtime` false, `max_duration_s` null, `record` true, `runs_dir` runs, `default_fps` 30 |
-| `perception` | `lane_width_m` 0.30, `contrast_threshold` 25, `debug_overlay` false, `off_board_check` false, `adapt_tilt` true |
+| `perception` | `lane_width_m` 0.30, `contrast_threshold` 25, `debug_overlay` false |
 | `control` | `max_speed` 70, `max_steer_rate_per_s` 220, `max_accel_rate_per_s` 120, `max_decel_rate_per_s` 250, `min_confidence` 0.30, `caution_confidence` 0.65 |
 | `sim` | `track` white, `width` 640, `height` 360, `fps` 25, `lane_width_m` 0.30, `realism` true, `camera_tilt_spread_deg` 1.5, `seed` 42, `max_duration_s` 60 |
 | `car` link | `stream_url` rtsp://172.16.11.1/live/ch00_1, `host` 172.16.11.1, `port` 23458, `send_hz` 20, `watchdog_timeout_s` 0.30, `stream_timeout_s` 1.50, `camera_fps` 25, `stop_burst_count` 10, `stop_burst_interval_s` 0.05, `packet_base_hex` |
@@ -360,7 +361,7 @@ Errors: 409 wrong mode, 400 bad value, 502 car or camera failure on start, 404 m
 ## 10. Design Decisions (ADR summary)
 | # | Decision | Alternatives | Why |
 |---|---|---|---|
-| D-1 | Fit **one whole road** (three lines, known shapes) on a metric floor | Finding single lines and pairing them; a neural network | Speckled floors give many dark marks, but not three parallel lines with empty gaps. No training data needed |
+| D-1 | **Link the dashes** of the middle line and keep a small map of the road | Fitting a whole road of known shapes (used before); a neural network | The lines need not run side by side, and no road width or corner size is needed. No training data needed |
 | D-2 | **Compare steering plans** and keep the one whose wheels stay furthest inside | Following the centre line (Pure Pursuit, Stanley); a solver-based MPC | It uses the width of the road and respects what the car can do, with a fixed computing time |
 | D-3 | Simulator uses the **same command bytes** as the car | Commands in physical units | Trim, range and dead-band are tested too, and the controller needs no special case |
 | D-4 | **Own RTSP receiver** | FFmpeg's reader | FFmpeg only knows a picture is complete when the next one starts, which costs one picture of delay |

@@ -19,7 +19,7 @@
 ## Open
 
 - [ ] T012 Reach the replay target of 80 % within 5 cm (now 74 %)
-- [ ] T013 Full lap on `pink` (needs the first tight U-turn, see `002-lane-perception`)
+- [ ] T013 Full lap on `pink` (the car swings wide in the right-hand U-turn and leaves the board)
 - [ ] T014 Run the laps with several seeds and record which cars fail
 - [ ] T015 Measure the clock time of 60 simulated seconds on the owner's Mac (SC-002)
 - [ ] T016 Compare with a new real drive the car was not fitted on

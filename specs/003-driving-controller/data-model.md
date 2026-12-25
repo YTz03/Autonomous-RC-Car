@@ -23,9 +23,9 @@ Code: `driving_controller/`, `core_pipeline/config.py`, `core_pipeline/contracts
 |---|---|
 | `valid`, `confidence` | stop or crawl |
 | `path_m` | road centre ahead, (right, forward) metres from the camera; at least 4 points |
-| `road_width_m` | solid line to solid line; `0.30` if missing |
+| `road_width_m` | twice the distance to the nearer edge line (`lane_width_m` until one was seen); `0.30` if missing |
 | `speed_mps`, `turn_rate_rad_s` | optional; learning the car (turn rate positive to the left) |
-| `next_corner` | side of a corner not yet on the path (-1 left, 1 right, 0 unknown) |
+| `next_corner` | side the path ahead clearly bends to (-1 left, 1 right, 0 neither) |
 | `offset_m`, `heading_rad`, `curvature` | only checked to be finite |
 
 ## 3. Output: `DrivingCommand`

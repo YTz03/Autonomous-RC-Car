@@ -26,7 +26,6 @@ from autonomous_rc_car.core_pipeline.contracts import (
 )
 from autonomous_rc_car.fpv_simulator.room_scene import ASSET_DIR, RoomScene
 from autonomous_rc_car.fpv_simulator.telemetry import RaceTelemetry, VehicleState
-from autonomous_rc_car.lane_perception import floor_plane as fp
 
 # Track name -> asset folder and +1 to drive the way it was recorded or -1 for the other way.
 ROOM_TRACKS = {
@@ -35,6 +34,9 @@ ROOM_TRACKS = {
 }
 
 ROAD_CM = 10.0  # solid line to solid line on the boards
+# How many lane_width_m a board road is wide, on the detector's scale of metres: 3.0 camera
+# heights against the 2.258 that are lane_width_m.  It sets the size of the simulated world.
+_BOARD_ROAD_SCALE = 3.0 / 2.258
 _AXLE = 2.8  # rear axle behind the camera
 _HALF_CAR = 1.25  # the car is 2.5 cm wide
 _WHEEL_W, _WHEEL_L = 0.5, 1.0  # a tyre's width and its length on the road, estimated
@@ -90,9 +92,7 @@ class RoomTrackSimulator:
         self._along = self._way * int(meta["way"])
         ahead = self._along * (self._centre[(i + 6) % len(steps)] - self._centre[i - 6])
         self._start = (*self._centre[i], math.atan2(-ahead[0], ahead[1]))
-        # metres per cm on the detector's scale: a board road is COURSE.road_w camera heights
-        # to it, and one camera height is lane_width_m / MAT.road_w metres
-        self._metres = self.cfg.lane_width_m * (fp.COURSE.road_w / fp.MAT.road_w) / ROAD_CM
+        self._metres = self.cfg.lane_width_m * _BOARD_ROAD_SCALE / ROAD_CM  # metres per cm
         self._topdown_map: np.ndarray | None = None
         self.reset(seed=self.cfg.seed)
 

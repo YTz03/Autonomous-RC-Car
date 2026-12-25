@@ -71,7 +71,7 @@ def test_car_bridge_autonomous_loopback_and_dry_run(tmp_path: Path) -> None:
         )
         source = CarCameraSource(
             car_cfg,
-            capture_factory=lambda p: _PacedVideoCapture(p, max_frames=40, interval_s=0.012),
+            capture_factory=lambda p: _PacedVideoCapture(p, max_frames=40, interval_s=0.025),
         )
         sink = RCCarActuator(car_cfg, dry_run=False)
         run_dir = make_unique_run_dir(tmp_path, source.name)
@@ -116,7 +116,7 @@ def test_car_bridge_autonomous_loopback_and_dry_run(tmp_path: Path) -> None:
         # Dry-run sends ZERO UDP packets while recording 1:1 artifacts
         dry_source = CarCameraSource(
             car_cfg,
-            capture_factory=lambda p: _PacedVideoCapture(p, max_frames=20, interval_s=0.012),
+            capture_factory=lambda p: _PacedVideoCapture(p, max_frames=20, interval_s=0.025),
         )
         dry_sink = RCCarActuator(car_cfg, dry_run=True)
         dry_dir = make_unique_run_dir(tmp_path, "car_dry")

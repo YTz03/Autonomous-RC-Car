@@ -1,5 +1,5 @@
 # Software Test Document (STD)
-**Project:** The Amazing Race · **Version:** 2.0 · **Updated:** 2026-12-24 · **Assignment To-Do:** #8 (testing strategy)
+**Project:** The Amazing Race · **Version:** 2.0 · **Updated:** 2026-12-25 · **Assignment To-Do:** #8 (testing strategy)
 **Related:** [SRS](SRS.md) (requirements) · [SDD](SDD.md) (design) · [EDD](EDD.md) (experiments)
 
 ---
@@ -63,7 +63,8 @@ docker compose exec app pytest --cov=autonomous_rc_car           # coverage
 |---|---|---|
 | Real FPV video | `data/videos/4.mp4` (818 pictures, 848×478) | Gate 2a, pipeline, car loopback |
 | Measured real drive | `tests/data/replay/092756.csv` | simulator replay check |
-| Drawn roads and floors | made inside the tests | lane perception, lap counter |
+| Drawn roads and floors | made inside the tests (`tests/unit/road_drawing.py` for the road) | lane perception, lap counter |
+| Hand-marked pictures and clips | `tests/data/road_marks` (floor only) | lane perception on real recordings |
 | Small closed tracks | made inside the tests | driving controller |
 | Stand-in camera and UDP receiver | made inside the tests | car bridge |
 
@@ -76,7 +77,7 @@ RC car, charged battery, the board, laptop, phone, camera on a tripod, tape meas
 
 ## 4. Test Cases
 
-170 tests are collected: 149 unit and 21 integration. A test with several parameter values counts once per value.
+197 tests are collected: 170 unit and 27 integration. A test with several parameter values counts once per value.
 
 ### 4.1 Unit tests (`tests/unit/`)
 | File | Tests | What it checks |
@@ -84,11 +85,11 @@ RC car, charged battery, the board, laptop, phone, camera on a tripod, tape meas
 | `test_config.py` | 26 | default settings, override files, rejection of unknown keys and bad values |
 | `test_contracts.py` | 2 | commands limited to 0–100, non-numbers become a safe stop, neutral default stages |
 | `test_recorder.py` | 2 | unique run folders; videos, CSV rows (also for skipped pictures) and `meta.json` |
-| `test_overlay.py` | 1 | yellow center line, red edge lines, Wheel/Speed box, debug text, input not changed |
-| `test_road_detector.py` | 13 | straights, 90° corners and an S-bend; which road it is on; curvature; speckled floor is no road; memory then lost; forward motion |
-| `test_road_steadying.py` | 5 | smoothing of the road between pictures without following an old road |
-| `test_road_tilt.py` | 6 | board road found at other camera tilts; `adapt_tilt` setting |
-| `test_off_board.py` | 7 | the optional check that drops the road when the floor is not a board; off by default |
+| `test_overlay.py` | 2 | yellow center line (dashed while remembered), red edge lines, Wheel/Speed box, debug text, input not changed |
+| `test_paint.py` | 9 | dashes and solid lines told apart; light paint; floor seams and the edge of the board refused |
+| `test_road_detector.py` | 30 | straights, 90° corners and an S-bend; start line, letters and a second road; road width and confidence; speckled floor is no road; light dashes; forward motion |
+| `test_road_steadying.py` | 7 | memory and its limits, solid lines holding the road, leaving the board, no jumps |
+| `test_road_tilt.py` | 5 | the road is found at other camera tilts |
 | `test_lap_counter.py` | 11 | start view and start line counting on made-up pictures, no double or false laps |
 | `test_controller.py` | 5 | safe stop, caution, unusable path, smooth steering, odd time steps, reset |
 | `test_line_driving.py` | 21 | car model, learning a weak side, line before a corner, speed planning and adaptation, laps inside the lines on a small closed track |
@@ -106,6 +107,7 @@ RC car, charged battery, the board, laptop, phone, camera on a tripod, tape meas
 | `test_gate2a_video.py` | 3 | on `4.mp4`: road trusted in at least 90 % of the driving pictures, steady line and commands, 30 pictures per second or more; speed cap override; debug flag saved |
 | `test_cli.py` | 2 | time limit from an override file, `--no-record`, missing video or bad values leave no run folder |
 | `test_gate2b_sim.py` | 1 | two equal simulator runs give the same `log.csv`; unknown track rejected |
+| `test_marked_pictures.py` | 6 | the middle is on the hand-marked dashes (white and pink boards) and never changes sides in four recorded clips |
 | `test_full_lap.py` | 4 | the real car's detector and controller drive a whole simulated lap on each track (45 s limit, at most 1 exit) |
 | `test_car_loopback.py` | 4 | camera to UDP packets and recording on this computer; car recordings as long as the drive, autonomous and manual; dry run sends nothing; `--manual`, `--stream-url`, `--check` |
 | `test_web_api.py` | 3 | web pages and API: start, streams, mode lock, E-STOP, manual input, settings, run downloads |
@@ -115,7 +117,7 @@ Two tests are marked as expected to fail. They show work that is not finished.
 
 | Test | Why | Note |
 |---|---|---|
-| `test_full_lap.py::test_the_car_drives_a_whole_lap[pink]` | On the pink board the car loses the road after about 10 s, in a tight U-turn | Strict: if it starts to pass, the suite fails until the mark is removed |
+| `test_full_lap.py::test_the_car_drives_a_whole_lap[pink]` | On the pink board the simulated car swings wide in the right-hand U-turn and leaves the board | Strict: if it starts to pass, the suite fails until the mark is removed |
 | `test_replay.py::test_replayed_commands_stay_near_the_real_path` | 74 % of the 3 s pieces end within 5 cm of the real car; the target is 80 % | Fails normally below 70 %. The car model was fitted on this same drive |
 
 Tests in `test_rtsp.py` that need to encode video are skipped if ffmpeg cannot do it.
@@ -129,7 +131,7 @@ Tests in `test_rtsp.py` that need to encode video are skipped if ffmpeg cannot d
 | Phone use | the page is tested through the API, not in a phone browser |
 | Page behaviour in a browser (touch pads, keys, focus loss) | only the server side is tested |
 | Speed per picture (NFR-1) | measured by hand, see SRS |
-| Center-line accuracy (NFR-6) | no labeled pictures |
+| Center-line error (NFR-6) | the marked pictures only check that the middle is on the dashes |
 | Training and benchmarking (FR-9) | not built |
 | Windows and Linux | no recorded run |
 
@@ -173,11 +175,11 @@ Files are in `tests/unit/` or `tests/integration/`; the names are unique.
 | FR-1.3 | `test_car_bridge.py`, `test_rtsp.py`, `test_car_loopback.py` |
 | FR-1.4 | `test_pipeline_video.py`, `test_sim_checks.py` |
 | FR-1.5 | `test_car_bridge.py`, `test_room_track.py` |
-| FR-2.1 – 2.3 | `test_road_detector.py`, `test_road_steadying.py`, `test_gate2a_video.py` |
-| FR-2.4 | no test for one visible line alone |
-| FR-2.5 | `test_road_detector.py` |
-| FR-2.6 | `test_config.py`, `test_road_tilt.py`, `test_off_board.py` |
-| FR-2.7 | `test_road_detector.py` |
+| FR-2.1 – 2.3 | `test_road_detector.py`, `test_road_steadying.py`, `test_marked_pictures.py`, `test_gate2a_video.py` |
+| FR-2.4 | `test_road_steadying.py` (solid lines only) |
+| FR-2.5 | `test_road_steadying.py`, `test_road_detector.py` |
+| FR-2.6 | `test_config.py` |
+| FR-2.7 | `test_paint.py`, `test_road_detector.py` |
 | FR-2.8 | `test_overlay.py`, `test_gate2a_video.py` |
 | FR-2.9 | `test_lap_counter.py`, `test_web_app.py` |
 | FR-3.1, 3.2 | `test_controller.py`, `test_contracts.py`, `test_gate2a_video.py` |
@@ -206,7 +208,7 @@ Files are in `tests/unit/` or `tests/integration/`; the names are unique.
 | NFR-2 | `test_pipeline_video.py`, `test_gate2a_video.py`, `test_car_loopback.py` |
 | NFR-3, NFR-4 | FT-08, FT-05, FT-06 |
 | NFR-5 | `test_gate2a_video.py` |
-| NFR-6 | none |
+| NFR-6 | `test_marked_pictures.py` (partly) |
 | NFR-7 | `test_controller.py`, `test_car_bridge.py`, `test_web_app.py`; FT-01, FT-04 |
 | NFR-8, NFR-9 | US-01, US-02 |
 | NFR-10 | none |
@@ -238,8 +240,8 @@ Each fix adds a regression test.
 ## 8. Test Report
 | Field | Value |
 |---|---|
-| Date of last full run | 2026-12-24 |
-| Result | 168 passed, 2 expected failures, 0 failed |
+| Date of last full run | 2026-12-25 |
+| Result | 195 passed, 2 expected failures, 0 failed |
 | Coverage | not measured |
 | Field results (FT-01 to FT-08) | not done yet |
 | Known open problems | pink lap, replay target (§4.3); see [SRS](SRS.md) §8 |

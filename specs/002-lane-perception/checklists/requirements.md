@@ -2,7 +2,7 @@
 
 **Purpose**: Validate specification completeness and quality
 **Created**: 2026-12-13
-**Updated**: 2026-12-24
+**Updated**: 2026-12-25
 **Feature**: [spec.md](../spec.md)
 
 ## Content Quality
@@ -27,5 +27,5 @@
 
 - [x] All functional requirements have clear acceptance criteria
 - [x] User scenarios cover primary flows
-- [ ] Feature meets measurable outcomes in all tested situations (open: tight U-turns, see [tasks.md](../tasks.md))
+- [ ] Feature meets measurable outcomes in all tested situations (open: the pink U-turn in simulation, and no drive on the real car yet, see [tasks.md](../tasks.md))
 - [x] No implementation details leak into specification

@@ -1,5 +1,5 @@
 # Experiment Design Document (EDD)
-**Project:** The Amazing Race · **Version:** 2.0 · **Updated:** 2026-12-24
+**Project:** The Amazing Race · **Version:** 2.0 · **Updated:** 2026-12-25
 **Covers assignment To-Do:** #4 (sim fidelity), #7 (training mechanism & benchmark), #9 (races & recording), #10 (demo)
 **Related:** [SRS](SRS.md) · [ALGORITHMS](ALGORITHMS.md) · [STD](STD.md) · [RESULTS](RESULTS.md)
 
@@ -47,7 +47,7 @@ The program runs in the project's Docker container (Python 3.11, OpenCV). Every 
 | ID | Dataset | Content | Use |
 |---|---|---|---|
 | D-1 | Recorded FPV video | `data/videos/4.mp4`, 818 pictures | perception development and B-1 |
-| D-2 | Labeled frames | none yet | needed for the pixel error in B-1 |
+| D-2 | Hand-marked pictures and clips | `tests/data/road_marks`: dashes and edge lines marked by hand | lane perception tests; the pixel error in B-1 is not computed yet |
 | D-3 | Simulator tracks | `white`, `white_reverse`, `pink`, `pink_reverse` (two boards, both directions) | B-2 |
 | D-4 | Run recordings | folders under `runs/` | B-3, analysis |
 | D-5 | Replay path | `tests/data/replay/092756.csv`: commands and measured path of one real drive | E-5 |
@@ -77,7 +77,7 @@ A direct measurement (driven circles with a measured diameter) is not done yet.
 
 ### E-3 End-to-end latency
 **Goal:** time from the picture to the car's reaction.
-**Result:** about 0.2 s from command to motion (from the recordings). The controller plans with 0.20 s; the simulator draws 0.10 to 0.20 s. Processing takes a median of about 16 ms per picture ([RESULTS](RESULTS.md)). Camera and stream delay alone: not measured yet.
+**Result:** about 0.2 s from command to motion (from the recordings). The controller plans with 0.20 s; the simulator draws 0.10 to 0.20 s. Processing takes a median of about 16 ms per picture ([RESULTS](RESULTS.md), earlier detector). Camera and stream delay alone: not measured yet.
 
 ### E-4 Camera calibration
 **How:** a camera model (focal length, image center, lens distortion, horizon) fitted on recordings from the car, using the 90 degree corner of the mat. The simulator has its own fit of the camera and floor on recordings of 2026-12-23.
@@ -124,9 +124,8 @@ docker compose exec app pytest tests/unit/test_replay.py -s -rxs
 Find controller settings automatically in the simulator, so the car completes laps reliably, without line exits, and then faster. See [ALGORITHMS](ALGORITHMS.md) for how the controller works.
 
 ### 6.2 Benchmark it must beat
-The hand-set program in B-2 (values and conditions in [RESULTS](RESULTS.md)):
-* default seed 42: clean laps on `white` (33.5 s), `white_reverse` (30.0 s) and `pink_reverse` (32.2 s); no lap on `pink`;
-* other seeds: several runs with no lap or with exits.
+The hand-set program in B-2, measured 2026-12-25 ([002 research §15](../specs/002-lane-perception/research.md#15-results)), seeds 1, 2, 3, 7 and 42, at most 45 s. Finished laps / laps finished without leaving the road:
+* `white` 5 / 5, `white_reverse` 5 / 4, `pink` 3 / 2, `pink_reverse` 5 / 5.
 
 A trained setting is better only if it has more clean laps over the same tracks and seeds, and then shorter lap times. It must be judged on seeds that were not used for training.
 

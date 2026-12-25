@@ -1,6 +1,6 @@
 # Software Requirements Specification (SRS)
 **Project:** The Amazing Race — Real-time Autonomous Control of an FPV RC Car
-**Version:** 2.0 · **Updated:** 2026-12-24 · **Standard:** adapted from IEEE 830 / ISO/IEC/IEEE 29148
+**Version:** 2.0 · **Updated:** 2026-12-25 · **Standard:** adapted from IEEE 830 / ISO/IEC/IEEE 29148
 
 ---
 
@@ -100,13 +100,13 @@ Automatic tuning and benchmarking (FR-9) were removed and will be rebuilt from s
 | CON-2 | **No human in the loop** during a race: after Start, all control is computed by the program. | Kept: the web app refuses manual input and setting changes during an autonomous run |
 | CON-3 | Real-time operation on a standard laptop CPU. | Kept (see NFR-1) |
 | CON-4 | The car protocol is defined by the course "starting point" code and may not be modified. | Kept |
-| CON-5 | The final track may differ from the practice track: no hard-coded track geometry in the driving logic. | Partly: the controller holds no track, but lane perception has the road widths and corner sizes of the home-made mat and the course track built in |
+| CON-5 | The final track may differ from the practice track: no hard-coded track geometry in the driving logic. | Kept: no road widths, corner sizes or board colors are built in (limits on dash size and spacing are). Not proven on another track |
 | CON-6 | No reverse commands in autonomous driving. | Kept. Manual mode can reverse |
 
 ### 2.6 Assumptions & dependencies
 | ID | Assumption |
 |---|---|
-| A-1 | The track is flat, with dark lines (solid edge, dashed center, solid edge) on a lighter floor. To be confirmed for the race track: the first plan expected light lines on a dark mat. |
+| A-1 | The track is flat, with dark lines (solid edge, dashed center, solid edge) on a lighter floor. To be confirmed for the race track: the first plan expected light lines on a dark mat. Light lines on a dark floor are read too. |
 | A-2 | The FPV video reaches the laptop with latency of 150 ms or less (not measured). |
 | A-3 | The car accepts steering and throttle commands at 20 Hz. |
 | A-4 | Indoor lighting is roughly constant during a race. |
@@ -131,13 +131,13 @@ Priority: **M** = Must (needed to pass), **S** = Should (needed to compete well)
 ### FR-2 Lane perception
 | ID | Requirement | Pri | Status |
 |---|---|---|---|
-| FR-2.1 | Detect the lane boundaries in each picture. | M | Partly: works on the provided video; the road can be lost in tight U-turns |
+| FR-2.1 | Detect the lane boundaries in each picture. | M | Partly: works on the provided video and on hand-marked pictures of the boards; not yet tried on the real car |
 | FR-2.2 | Compute the lane center line as a curve in image coordinates and in meters on the floor. | M | Done |
-| FR-2.3 | Output per picture: valid flag, confidence in [0, 1], offset, heading, curvature, the road ahead in meters and the road width. | M | Partly: measured turning is too small and curvature can be 0 in bends |
-| FR-2.4 | If only one boundary is visible, still estimate the center line using the known road width. | M | Partly: can be lost when little more than the outer line is in view; no test for this case alone |
+| FR-2.3 | Output per picture: valid flag, confidence in [0, 1], offset, heading, curvature, the road ahead in meters and the road width. | M | Partly: measured turning is too small |
+| FR-2.4 | If only one boundary is visible, still estimate the center line using the known road width. | M | Done: the middle is kept beside a solid line at its known distance, for at most 8 s without dashes |
 | FR-2.5 | If the lines are out of view, keep the road for a limited distance and time, then report `valid = false` with confidence 0. | M | Done |
-| FR-2.6 | Detection settings can be changed without code changes. | M | Partly: road width, contrast, debug text, board check and tilt search are settings; the camera floor model and track shapes are in the code |
-| FR-2.7 | Handle the marking types of the track: solid edge lines and a dashed center line. | S | Partly: dark lines on a light floor only; white lines on dark ground and red/white curbs are not handled |
+| FR-2.6 | Detection settings can be changed without code changes. | M | Partly: road width, contrast and debug text are settings; the camera model and detector limits are in the code |
+| FR-2.7 | Handle the marking types of the track: solid edge lines and a dashed center line. | S | Partly: dark lines on a light floor, and light lines on a dark floor; red/white curbs are not handled |
 | FR-2.8 | Offer a debug view. | C | Partly: `--debug-overlay` adds a text line (state, confidence, offset, curvature); no mask or top view |
 | FR-2.9 | Count the real car's laps from the camera picture (start line or finish strip, otherwise the start view). | S | Partly: counted in the web app only; tested on made-up pictures, and a last lap can be missed |
 
@@ -152,7 +152,7 @@ Priority: **M** = Must (needed to pass), **S** = Should (needed to compete well)
 | FR-3.6 | The same controller code and settings are used for video, simulator and real car. | M | Done |
 | FR-3.7 | Compensate for the delay from picture to steering. | S | Done: it plans from where the car will be |
 | FR-3.8 | The maximum speed can be changed without code changes. | S | Partly: set in the web app or the config file before a run, not during an autonomous run |
-| FR-3.9 | Choose a line over the road ahead that keeps all four wheels between the solid lines. | M | Partly: met on simulated test tracks and three of the four simulator tracks; not on `pink`; not shown on the real car |
+| FR-3.9 | Choose a line over the road ahead that keeps all four wheels between the solid lines. | M | Partly: met on simulated test tracks and three of the four simulator tracks; not reliably on `pink`; not shown on the real car |
 | FR-3.10 | Start every run from a regular car and learn weak sides, drift and speed while driving. | S | Partly: tested in simulation; no second real car has been tried |
 
 ### FR-4 Overlay & display
@@ -226,12 +226,12 @@ The earlier training was removed and will be rebuilt from scratch.
 
 | ID | Category | Requirement | Measure | Status |
 |---|---|---|---|---|
-| NFR-1 | Performance | Perception + control time per picture | 20 ms mean or less, 33 ms p95 or less on a laptop CPU | Done: 16 ms mean, 27 ms p95 on `4.mp4` (848×478, Docker on a Mac, 2026-12-24); no automated test of this limit |
+| NFR-1 | Performance | Perception + control time per picture | 20 ms mean or less, 33 ms p95 or less on a laptop CPU | Done: 15 ms mean, 16 ms p95 on `4.mp4` (848×478, Docker on a Mac, 2026-12-25); no automated test of this limit |
 | NFR-2 | Performance | Processing rate | At least the source frame rate | Done: a test requires 30 pictures per second or more on `4.mp4` with recording |
 | NFR-3 | Latency | End-to-end latency (picture to command received by the car) | 150 ms or less (target 100 ms) | Open: not measured as stated. About 0.2 s was seen from a command to visible motion, which includes the car's own response |
 | NFR-4 | Reliability | Pass criterion on the class track | 1 lap < 60 s, 0 exits, in at least 4 of 5 attempts | Open: no real-car results recorded |
-| NFR-5 | Robustness | Detection rate on provided videos | At least 95 % of driving pictures with confidence 0.5 or more | Done: 99 % on the driving part of `4.mp4` (measured 2026-12-24; the test requires 90 % at 0.4) |
-| NFR-6 | Accuracy | Center-line error on labeled real pictures | 10 % of lane width or less (mean) | Planned: there are no labeled pictures |
+| NFR-5 | Robustness | Detection rate on provided videos | At least 95 % of driving pictures with confidence 0.5 or more | Done: a road in all of the first 675 pictures of `4.mp4` (2026-12-25; the test requires 90 % at 0.4) |
+| NFR-6 | Accuracy | Center-line error on labeled real pictures | 10 % of lane width or less (mean) | Partly: on hand-marked pictures of the white and pink boards the middle is on the dashes in 100 %; the mean error is not measured |
 | NFR-7 | Safety | Speed cap, E-STOP, watchdog, stop on lost lane | Automated tests (see [STD](STD.md)) | Partly: tested without the car; field tests are not recorded |
 | NFR-8 | Usability | Install and first run by a non-CS student following the README | 15 minutes or less | Open: no usability test yet |
 | NFR-9 | Usability | Steps to start a run | 1 command (`./drive.sh --web`) and at most 2 taps | Done |
@@ -277,7 +277,7 @@ The earlier training was removed and will be rebuilt from scratch.
 | ID | Criterion | Evidence | State |
 |---|---|---|---|
 | AC-1 | **Gate 2a**: on a provided FPV video, the system shows in real time a yellow center line and Wheel/Speed values. | Live demo + `overlay.mp4` + `log.csv` | Works on `data/videos/4.mp4` |
-| AC-2 | **Gate 2b**: the same controller drives the simulated car for at least 1 lap without exit; simulator pictures resemble the real video. | Live demo + simulator run folder | Partly: `white`, `white_reverse`, `pink_reverse` with the default seed; not `pink` |
+| AC-2 | **Gate 2b**: the same controller drives the simulated car for at least 1 lap without exit; simulator pictures resemble the real video. | Live demo + simulator run folder | Partly: `white`, `white_reverse`, `pink_reverse` with the default seed; not `pink` ([new results](../specs/002-lane-perception/research.md#15-results)) |
 | AC-3 | **Pass**: the real car completes 1 lap in < 60 s without leaving the lane, on its own. | Race recording (raw, overlay, CSV) + external video | Open |
 | AC-4 | All races are recorded with original video, overlay video and CSV. | `runs/` folders | Recorder built; no race recorded as evidence yet |
 | AC-5 | A non-CS student can install and run the system from the README. | Usability test US-01 ([STD](STD.md)) | Open |
@@ -307,8 +307,8 @@ The earlier training was removed and will be rebuilt from scratch.
 | OI-2 | The protocol works and `car.steer_trim` is -21 for the car in use. Still to check on the car: a drive with the full steering range and a safe maximum throttle. | Team |
 | OI-3 | The car model comes from recordings of one car; no second car has been measured, nor the end-to-end latency. | Team |
 | OI-4 | Clarify race rules: start position, what counts as an exit, number of attempts. | TA |
-| OI-5 | On the `pink` simulator track the road is lost in a tight U-turn, so the lap is not completed. | Team |
-| OI-6 | Lane perception: measured turning too small, curvature 0 in some bends, a last lap can miss the count. | Team |
+| OI-5 | On the `pink` simulator track the car swings wide in the right-hand U-turn and can leave the board, so not every lap is completed. | Team |
+| OI-6 | Lane perception: measured turning too small, not yet tried on the real car, a last lap can miss the count. | Team |
 | OI-7 | The replay target of the simulator (NFR-13) is not met, and needs a new real drive to prove it. | Team |
 | OI-8 | Rebuild training and benchmarking from scratch (FR-9). | Team |
 | OI-11 | Find out what the race track looks like: line color, road width, corners (CON-5, A-1). | Team → TA |

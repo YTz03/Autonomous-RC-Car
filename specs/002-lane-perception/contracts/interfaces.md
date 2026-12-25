@@ -1,12 +1,12 @@
 # Interface Contracts: `002-lane-perception`
 
-**Updated**: 2026-12-24. Code lives in `src/autonomous_rc_car/lane_perception/`. Fields are in [data-model.md](../data-model.md).
+**Updated**: 2026-12-25. Code lives in `src/autonomous_rc_car/lane_perception/`. Fields are in [data-model.md](../data-model.md).
 
 ## 1. `RoadDetector` (a `PerceptionStage`)
 
 ```python
 class RoadDetector:
-    def __init__(self, cfg: PerceptionConfig | None = None, floors: tuple[Floor, ...] = fp.FLOORS) -> None: ...
+    def __init__(self, cfg: PerceptionConfig | None = None) -> None: ...
     def process(self, frame: Frame) -> LanePerceptionResult: ...
     def reset(self) -> None: ...
 ```
@@ -24,7 +24,8 @@ class LaneOverlayRenderer:
 ```
 
 - Returns a new picture; the input is not changed.
-- When valid: red edge lines and a yellow center line.
+- When valid: a yellow center line, and red edge lines for those in view.
+- In the states `EDGES` and `MEMORY` the center line is remembered and is drawn dashed, in the same yellow.
 - `show_controls`: the `Wheel`/`Speed` box (see [003-driving-controller](../../003-driving-controller/spec.md)).
 - `debug_overlay`: one text line with command state, detector state, confidence, offset and curvature.
 - `source`: `sim`, `car` or `video` adds `SIMULATOR`, `REAL CAR` or `RECORDING`.

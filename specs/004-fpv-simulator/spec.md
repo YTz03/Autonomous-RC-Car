@@ -2,7 +2,7 @@
 
 **Feature Branch**: `004-fpv-simulator`
 **Created**: 2026-12-13
-**Updated**: 2026-12-24
+**Updated**: 2026-12-25
 **Status**: Implemented. Open: replay target (SC-006), full lap on the pink board (SC-007), real-time check over a whole 60 s (SC-002), other seeds, comparison with a new real drive.
 **Input**: User description: "004-fpv-simulator: Realistic low-mounted FPV car and track simulator closely matching physical video and mini RC car behavior, driven in closed loop by 002-lane-perception and 003-driving-controller across multiple changeable tracks with lap/lane-exit telemetry (Gate 2b)." Later: "we need an objective simulator that doesn't depend on the video but where we can test the controller and all the parts working like in real driving"
 
@@ -140,7 +140,16 @@ As a developer, I want laps, lap times and line exits counted by a fixed rule, r
 - **SC-004**: No setting of road detection or controller differs between a simulator run and a real-car run. *Met.*
 - **SC-005**: The same start, seed and commands give an identical command log. *Met.*
 - **SC-006**: Replaying real commands from the same start, the simulated car is within 5 cm (half the road width) after 3 s in at least 80 % of the 3 s pieces. *Not met*: 74 % of 70 pieces on recording 092756; the test fails below 70 %. The car was fitted on this same recording, so a new drive stays unproven.
-- **SC-007**: With the default seed, the car drives a full lap on every track in under 60 s without an exit. *Partly met*: `white` 33.5 s, `white_reverse` 30.0 s, `pink_reverse` 32.2 s, all with no exit. `pink` makes no lap in 45 s, because the detector loses the road in the first tight U-turn (see `002-lane-perception`). With other seeds some cars also fail on other boards.
+- **SC-007**: With the default seed, the car drives a full lap on every track in under 60 s without an exit. *Partly met* (measured 2026-12-25, seeds 1, 2, 3, 7 and 42, at most 45 s):
+
+| Track | Finished laps | Without leaving the road | Lap time |
+|---|---|---|---|
+| `white` | 5 | 5 | 25.4 to 28.4 s |
+| `white_reverse` | 5 | 4 | 23.4 to 29.6 s |
+| `pink` | 3 | 2 | 31.1 to 34.0 s |
+| `pink_reverse` | 5 | 5 | 25.0 to 28.8 s |
+
+On `pink` the simulated car swings wide in the right-hand U-turn and can leave the board, although the detector still has the road on the correct side there. This is a limit of how tightly the car turns. With the default seed the `pink` lap fails.
 
 ## Assumptions
 

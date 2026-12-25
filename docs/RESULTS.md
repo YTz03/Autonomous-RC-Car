@@ -5,6 +5,8 @@
 
 Unless said otherwise, results are from 2026-12-24 with today's code and default settings. "Simulated" means a simulated regular car, not the real one. Test suite: **160 passed, 2 expected failures** (the replay target and the lap on `pink`).
 
+**Note (2026-12-25):** the lane detector was rebuilt after these results, so what is said here about lane detection, simulated laps and tests is out of date. New results: [002 research §15](../specs/002-lane-perception/research.md#15-results).
+
 ---
 
 ## 1. Summary

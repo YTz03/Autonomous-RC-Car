@@ -1,5 +1,5 @@
 # Algorithms
-**Project:** The Amazing Race · **Version:** 2.0 · **Updated:** 2026-12-24 · **Related:** [SDD](SDD.md) · [EDD](EDD.md)
+**Project:** The Amazing Race · **Version:** 2.0 · **Updated:** 2026-12-25 · **Related:** [SDD](SDD.md) · [EDD](EDD.md)
 
 This document explains how the program sees the road, decides the command and simulates the car. Settings named here are in `config/default.yaml`; other numbers are constants in the code.
 
@@ -21,7 +21,6 @@ This document explains how the program sees the road, decides the command and si
 |---|---|
 | Pixels $(u,v)$ | origin top left |
 | Floor points $(x,z)$ | $x$ to the right, $z$ forward, origin below the camera |
-| Heading of a road shape | radians, to the **right** of forward (inside the detector) |
 | Offset, heading, curvature, turn rate in the result | positive means **left** |
 | Wheel | 0 full left, 50 straight, 100 full right |
 | Speed | 0 to 100 %, the controller never reverses (CON-6) |
@@ -30,29 +29,37 @@ This document explains how the program sees the road, decides the command and si
 
 $$1\,\text{H} = \frac{\texttt{lane\_width\_m}}{2.258}$$
 
-where 2.258 is the road width of the home mat in H. These "metres" are a consistent scale, not true sizes: with 0.30, a board road (3.0 H) reads as about 0.40 m, although the real boards are 10 cm wide.
+where 2.258 is a fixed reference number (the road width of the first home mat in H). These "metres" are a consistent scale, not true sizes: with 0.30, a board road (3.0 H) reads as about 0.40 m, although the real boards are 10 cm wide.
 
 ---
 
 ## 2. Lane Detection
 
-The road is three parallel lines: solid left edge, dashed centre, solid right edge. The lines are dark on a light floor. Instead of finding lines one by one, the detector (`RoadDetector`) places a whole road shape on the floor and scores how well it matches all dark marks (FR-2).
+The road has a dashed middle line and a solid line on each side. The detector (`RoadDetector`) finds the painted marks, links the dashes into the middle line, and keeps a small map of the road (FR-2). The lines need not run side by side, and no road width, corner size or board colour is built in.
 
 ### 2.0 Pipeline overview
 ```mermaid
 flowchart LR
-    A["Camera frame"] --> B["Resize to 320x180"]
+    A["Camera frame"] --> B["Painted marks"]
     A --> O["Motion from<br/>floor texture"]
-    B --> C["Dark thin marks"]
-    C --> D["Floor grid"]
-    O --> E["Move the known road"]
-    D --> F["Follow the road<br/>or search for it"]
-    E --> F
-    F --> G["Centre line, blended<br/>with the last one"]
-    G --> H["Result: path, offset,<br/>confidence, pixel lines"]
+    B --> D["Dashes and solid lines<br/>on the floor"]
+    D --> E["Keep marks on<br/>the board"]
+    E --> F["Link the dashes"]
+    F --> G["Edge lines"]
+    O --> H["Remembered map"]
+    G --> H
+    H --> I["Result: path, offset,<br/>confidence, pixel lines"]
 ```
 
-### 2.1 Floor model: lens and horizon
+### 2.1 Painted marks
+1. The picture is resized to 640×360.
+2. A black-hat filter (elliptic, 27 px) keeps dark details thinner than the filter.
+3. A pixel is paint if it is above `contrast_threshold` and above half of the strongest paint next to it.
+4. Touching pixels form one mark. Very small specks and the rows just under the horizon are ignored.
+
+While no road is known, dark paint is tried first and then light paint on a dark floor (top-hat filter).
+
+### 2.2 Floor view: lens and horizon
 The camera is described by a focal length $f = 168.5$ px, a centre column $c_u = 162$, one lens distortion number $k_1 = -0.12$ and the image row of the horizon $v_h$ (all for a 320×180 picture). A floor point $(x,z)$ in H is first projected without the lens:
 
 $$u_0 = \frac{f x}{z}, \qquad v_0 = \frac{f}{z} + v_h - 90$$
@@ -63,103 +70,79 @@ $$g = 1 + k_1\,\frac{u_0^2+v_0^2}{160^2}, \qquad u = c_u + u_0\,g, \qquad v = 90
 
 The reverse direction (pixel to floor) undoes the lens by repeating $u_0 = u_d/g$, $v_0 = v_d/g$ six times and then uses $z = f/(v_0+90-v_h)$, $x = u_0 z / f$.
 
-Three floors are known:
+There is one camera model, with the horizon at 0.51 of the picture height. Drawn roads are found with the horizon from 0.468 to 0.555.
 
-| Floor | Horizon row | Road width (H) | Corner radius (H) | Bends |
-|---|---|---|---|---|
-| `MAT` (home mat) | 0.524 × 180 | 2.258 | 1.269 | no |
-| `COURSE` (boards) | 0.524 × 180 | 3.0 | 2.5 | yes |
-| `COURSE_VIDEO` (course video) | 0.495 × 180 | 3.0 | 2.5 | yes |
+Each mark is placed on the floor and measured there:
 
-### 2.2 Dark thin marks
-1. A black-hat filter (elliptic, 13 px) keeps dark details thinner than the filter.
-2. Threshold at `contrast_threshold`.
-3. Warp to a floor grid: cells of 0.05 H, $x$ from -6 to 6, $z$ from 1.8 to 7.
-4. Two maps: a **tight** one for fitting (a mark is widened a little, and cells right on it count slightly more, so the best fit is centred) and a **wide** one for searching.
-
-### 2.3 Road shapes and score
-| Shape | Meaning |
+| Mark | Size (H) |
 |---|---|
-| Straight | three parallel lines |
-| Left or right corner | a 90 degree corner with straight road before and after |
-| Bend | a chain of 3 arcs, each 11 steps of 0.125 H, each with its own curvature |
+| Dash | 0.10 to 1.95 long, under 0.4 wide, longer than wide (unless the picture cuts it off) |
+| Solid line | longer than a dash (or a shorter, wide bend), and long and thin in the picture |
 
-Each shape gives five curves: the centre line, the two edges, and the two corridors between them. The **coverage** of a curve is the share of its visible points that lie on a mark, reduced when fewer than 14 points are visible. The score is
+### 2.3 Board colour rule
+A dash counts only if the floor on both of its sides has the same colour. Once the board's colour is known (learned from the dashes), one side must also look like it. This refuses the edge of the board and floor seams. The detector also checks whether the floor just in front of the car is still the board.
 
-$$E = \underbrace{(c_{centre}+c_{left}+c_{right})}_{\text{lines present}} - 1.5\,\underbrace{(c_{gap1}+c_{gap2})}_{\text{corridors must be empty}} - 0.5\,\max(0,\ c_{centre}-0.8)$$
+### 2.4 Linking the dashes
+A search links dashes, from near to far, into the best row. In a row:
 
-The last term says that the centre line is dashed. Random speckles on a floor also fill the corridors, so they score low (FR-2.1, FR-2.7: the lines, not curb colours, are used).
+* each dash points at the next one,
+* the gaps change gradually and the bend is gentle,
+* the floor beside each link is blank,
+* no solid line is crossed.
 
-### 2.4 Finding the road
-When no road is known:
-1. Score a coarse grid of straight and corner poses on the wide map (a sparse matrix makes this fast).
-2. Refine the best 4 of each shape on the tight map in three smaller steps.
-3. Subtract a doubt value from corners, because a left corner looks like a right corner driven the other way: $0.12 + 0.4\,|\text{heading}| + 0.5$ if it turns opposite to the last corner.
-4. Accept only a clear road: two edges with the dashed line between them, score minus doubt at least 1.95.
-5. Lock only when the same road is found in **3 pictures in a row**.
+The first links count more than later ones, and dashes on the known middle are preferred.
 
-After a board road was found once, a single bend may also be searched for, so one edge may be out of view.
+A **new** road is stricter: it comes from near the car, needs 3 dashes (2 if a strong pair was seen for several pictures), few loose dashes beside it, and, with fewer than 4 dashes, a solid line beside it. A road found again must have a similar floor colour and dash spacing. A row away from the known road takes its place only after several pictures.
 
-While nothing is found, the floors are tried one after another; the first that shows a clear road is kept until the road has been lost for more than 3 s. With `adapt_tilt`, board roads are also tried with the horizon at 0.47 and 0.55 of the picture height, for cameras mounted with another tilt.
+### 2.5 Edge lines
+On each side, the nearest solid line beside the middle is the edge. Its distance is learned while dashes are in view. Without dashes, an edge line is followed from picture to picture, or recognised by that distance.
 
-### 2.5 Tracking
-Each picture, the known road is first moved by the car's own motion (§2.7), then fitted again in a small neighbourhood.
+### 2.6 Remembered map
+The map holds the middle line and points of the solid lines, and is moved with the car's motion (§2.7).
 
-* **Straight:** also looks for a corner anywhere along it. A new corner must beat the straight by 0.12, score at least 2.05, and show road past the corner. Closer than 2.5 H the corner is certain.
-* **After a corner:** once the car points along the second leg, that leg is treated as a straight.
-* **Bend:** the road is continued as three arcs from where it enters the view. Candidates are penalised for leaving the road known so far, for changing curvature without reason, for missing lines and for jumping sideways. A straight or corner replaces the bend when it scores nearly as well and continues the same road.
-* **One edge only:** in a long turn one clearly seen edge can keep the road alive.
+* With dashes in view, the middle is drawn through them.
+* Without enough dashes, the whole map is shifted and turned until its lines match the solid lines and single dashes in view.
+* Past the last known dash, the middle goes on beside a solid line at its known distance. With no line in view it goes on a short way.
 
-A fit is **sure** from a score of 2.05 (2.3 for a bend). Sure fits reset the memory counters.
-
-### 2.6 Memory limits
-Without a sure fit the road is remembered and moved with the car:
-
-| Limit | Value |
+| The road is dropped after | Time |
 |---|---|
-| Distance driven | 4.5 H, or 7.0 H in a 90 degree corner |
-| Time | 4 s |
-| Weak fits on a board road | correct the road, and count only 0.3 toward the limits |
-| Pictures without a fit before a new search | 5 |
-
-Beyond a limit the road is dropped and the result is invalid (FR-2.5).
+| nothing in view matches it | 0.9 s |
+| the floor in front no longer looks like the board | 0.8 s |
+| no linked dashes (held by solid lines or single dashes only) | 8 s |
 
 ### 2.7 Motion from the floor (odometry)
 The car has no motion sensor. Corner points are picked on the near floor of the last picture, followed into the new picture by optical flow (and checked backwards), converted to floor points, and fitted with a shift plus rotation (RANSAC). This gives (right, forward, left turn). Impossible values are rejected; then the last speed and turning are slowly reduced (×0.9). Speed and turn rate are smoothed (weight 0.35 for the new value).
 
 In simulation the turn rate is only about 75-80 % of the real turning.
 
-### 2.8 Steadying the output
-* The offsets of the painted lines from the ideal shape (up to 0.2 H) are learned and used.
-* The new centre line is pulled sideways toward the last shown one. With support $S$ (how many clear mark points), the weight of the new line is $\text{clip}(S/160,\ 0.4,\ 1)$. If the two differ by more than 0.6 H on average, the new line is taken as it is.
-* The side of the road where the mat lies (blank paper or speckled floor) is learned and reported as `next_corner`.
+### 2.8 Result
+A new road is reported only after 3 pictures.
 
-### 2.9 Board check (optional)
-With `off_board_check`, the floor inside the road near the car is compared with the room. A picture speaks against the board when that floor is darker than the room and grainy, or, on a coloured board, when most of its colour is gone. When 80 % of pictures say so:
+| State | Meaning | Confidence |
+|---|---|---|
+| `TRACKING` | dashes linked in this picture | 0.70 with 2 dashes, +0.07 per further dash, at most 0.98 |
+| `EDGES` | held by solid lines or single dashes | 0.70, falling to 0.65 |
+| `MEMORY` | nothing in view holds it | 0.5 |
+| `LOST` | no road | invalid, 0 |
 
-* for 1.0 s: confidence is capped at 0.3 (the controller then only crawls);
-* for 1.5 s: the road is reported invalid.
+* `path_m`: the smoothed middle line.
+* `offset_m`, `heading_rad`, `curvature`: read 3.5 H ahead. `curvature` is filled in every bend.
+* `next_corner`: -1 or 1 when the path ahead clearly bends left or right, else 0.
+* `road_width_m`: twice the distance to the nearer edge line; `lane_width_m` until one was seen.
+* Also speed, turn rate and pixel lines for the overlay.
 
-It ends when the share over 1 s falls below half.
+The overlay draws the middle in yellow (dashed in `EDGES` and `MEMORY`) and the edge lines in red only when they are in view.
 
-### 2.10 Confidence and outputs
-| State | Confidence |
-|---|---|
-| Tracking | $\text{clip}(0.70 + 0.25\,(E - 1.1),\ 0.70,\ 0.98)$ |
-| Memory | 0.5 |
-| Lost | invalid, 0 |
-
-From the centre line: `path_m` (the path), `road_width_m`, `offset_m` and `heading_rad` read at 3.5 H ahead, `curvature` ($\pm 1/R$ in a corner, 0 on straights and bends), speed, turn rate, and pixel lines for the overlay.
-
-### 2.11 Failure modes
+### 2.9 Failure modes
 | Failure | What happens |
 |---|---|
-| **Tight U-turns** | All lines can leave the view and the road is lost; the car stops. A full simulated lap on the pink board fails for this reason |
-| Odometry reads too little turning or speed | A remembered road slowly drifts; the speed control distrusts very low values |
-| Speckled floor (terrazzo) | Scored low because the corridors are not empty |
-| Left or right corner confusion | Doubt value and the three-picture rule |
-| Camera mounted very differently | Only horizons from about 0.46 to 0.56 of the picture are covered |
-| Light lines on a dark floor | Not supported |
+| **Tight U-turn on `pink`** (simulator) | The car swings wide and can leave the board; the road is then dropped and the car stops |
+| Odometry reads too little turning or speed | A remembered road drifts until lines in view correct it; the speed control distrusts very low values |
+| Speckled floor | No road on ten drawn speckled floors |
+| No dashes from the start | No road is found |
+| Camera mounted very differently | Only horizons from 0.468 to 0.555 of the picture are checked |
+
+The new detector is not yet tried on the real car. Results: [002 research §15](../specs/002-lane-perception/research.md#15-results).
 
 ---
 
@@ -345,8 +328,8 @@ Measured on the development Mac, in Docker, on `data/videos/4.mp4`:
 
 | Stage | Median time |
 |---|---|
-| Road detector | about 12 ms |
+| Road detector | median 12 ms (99 % under 18 ms, one picture 35 ms) |
 | Controller | about 4 ms |
 | Overlay drawing | about 0.3 ms |
 
-The slowest whole picture (detector + controller) took 31 ms. A new picture arrives every 40 ms, so there is room to spare (NFR-1, NFR-2). Video encoding runs in its own thread ([SDD §5.8](SDD.md#58-threading-model)).
+A new picture arrives every 40 ms, so there is room to spare (NFR-1, NFR-2). Video encoding runs in its own thread ([SDD §5.8](SDD.md#58-threading-model)).

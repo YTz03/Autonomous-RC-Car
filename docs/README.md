@@ -37,7 +37,7 @@
 |---|---|
 | FPV | First-Person View – camera mounted on the car |
 | Floor view | the picture mapped onto the floor seen from above |
-| Road detector | the part that finds the whole road in a picture |
+| Road detector | the part that finds the dashed middle line and the edge lines, and remembers the road |
 | Line planner | the part of the controller that chooses the path and speed through the road ahead |
 | Trim | steering correction so this car drives straight |
 | Lane exit | a whole wheel goes completely past a solid line |

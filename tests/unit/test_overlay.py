@@ -56,3 +56,26 @@ def test_overlay_draws_yellow_center_line_and_controls_without_mutating_input() 
         frame, LanePerceptionResult(valid=False, confidence=0.0), stop_cmd
     )
     assert np.array_equal(lost_plain, raw_copy)
+
+
+def test_a_remembered_center_line_is_dashed_and_stays_yellow() -> None:
+    frame = Frame(image=np.zeros((180, 320, 3), dtype=np.uint8), frame_index=0, timestamp_s=0.0)
+    pts = np.array([[160, 175], [160, 20]], dtype=np.int32)
+    cmd = DrivingCommand(wheel=50.0, speed=0.0, state="DRIVING")
+
+    def painted_rows(state: str) -> np.ndarray:
+        perc = LanePerceptionResult(
+            valid=True,
+            confidence=0.9,
+            center_line_px=pts,
+            debug_info={"state": state, "left_line_px": None, "right_line_px": None},
+        )
+        out = LaneOverlayRenderer(show_controls=False).render(frame, perc, cmd)
+        assert not np.any((out[:, :, 0] == 0) & (out[:, :, 1] == 0) & (out[:, :, 2] == 255))  # no edges in view
+        return ((out[20:176, 160] == (0, 255, 255)).all(axis=1)).astype(int)
+
+    assert painted_rows("TRACKING").all()
+    for state in ("EDGES", "MEMORY"):
+        rows = painted_rows(state)
+        assert 0.3 < rows.mean() < 0.75
+        assert (np.diff(rows) == 1).sum() >= 4  # several dashes
