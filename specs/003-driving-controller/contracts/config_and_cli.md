@@ -10,12 +10,20 @@ control:
   max_decel_rate_per_s: 250.0
   min_confidence: 0.30
   caution_confidence: 0.65
+  straight_speed: 6.0
+  corner_speed: 2.1
+  line_distance: 0.30
+  line_weight: 12.0
+  full_speed_room: 0.14
+  corner_ease: 1.25
+  brake_distance: 1.6
 ```
 
 The car model also reads these `car:` settings (defaults in `default.yaml`): `steer_invert: false`, `steer_trim: -21`, `steer_center: 128`, `steer_half_range: 127`, `steer_min_byte: 0`, `steer_max_byte: 255`.
 
 - Unknown keys and invalid values raise `ConfigError` before a run folder is created (see `001-core-pipeline`).
-- The constants of the planner and car model are not settings; they stand at the top of their modules.
+- The seven settings after `caution_confidence` were constants in the code until 2026-12-25. They are settings now, with the limits in [data-model.md](../data-model.md) of this feature. The training of [007](../../007-training-benchmark/contracts/interfaces_and_cli.md) may change them.
+- The other constants of the planner and car model are not settings; they stand at the top of their modules.
 
 ## 2. CLI (`python -m autonomous_rc_car`)
 

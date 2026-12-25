@@ -122,6 +122,7 @@ As a developer, I want laps, lap times and line exits counted by a fixed rule, r
 - **FR-012**: Every view and saved run MUST name its source. The raw camera video stays unmarked, because road detection reads that picture; its folder name and run information name the source.
 - **FR-013**: A recorded simulator run MUST save the camera video, overlay video, video from above, command log and run information with the race results.
 - **FR-014**: Invalid simulator settings MUST be rejected before a run folder is created.
+- **FR-015** (later; tried on 2026-12-25 and left out for now, see [007 research, section 3](../007-training-benchmark/research.md)): A fast mode MUST let the car drive without making any picture, map or video and without waiting for the clock. The controller is then given the road ahead from the track itself instead of from the camera (an exception to FR-003), only as far as the camera would see it and with errors like those of the road detection. The car MUST move exactly as in normal mode. Fast mode MUST only be used for training, and MUST be named as such in its results.
 
 ### Key Entities
 

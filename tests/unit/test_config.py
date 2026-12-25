@@ -6,19 +6,18 @@ from pathlib import Path
 
 import pytest
 
-from autonomous_rc_car.core_pipeline.config import ConfigError, load_config
+from autonomous_rc_car.core_pipeline.config import TRAINED_LIMITS, ConfigError, ControlConfig, RunConfig, load_config
 
 
 def test_load_default_config() -> None:
+    # the owner changes config/default.yaml (and 'accept' does): only check that it is valid
     cfg = load_config()
     assert cfg.run.source == "video"
     assert cfg.run.video_path == "data/videos/4.mp4"
-    assert cfg.run.record is True
     assert cfg.run.max_duration_s is None
     assert cfg.run.default_fps == 30.0
     assert cfg.perception.lane_width_m == 0.30
     assert cfg.perception.debug_overlay is False
-    assert cfg.control.max_speed == 70.0
     assert cfg.control.max_steer_rate_per_s == 220.0
     assert cfg.sim.track == "white"
     assert cfg.sim.realism is True
@@ -26,6 +25,9 @@ def test_load_default_config() -> None:
     assert cfg.car.manual_idle_timeout_s == 0.45
     assert cfg.car.port == 23458
     assert cfg.car.camera_fps == 25.0
+    # the values in the code, used when the file does not say
+    assert RunConfig().record is True
+    assert ControlConfig().max_speed == 70.0
 
 
 def test_override_deep_merge_and_extras_preserved(tmp_path: Path) -> None:
@@ -180,3 +182,38 @@ def test_invalid_car_configs_fail_fast(tmp_path: Path, yaml_body: str, match: st
     p.write_text(yaml_body, encoding="utf-8")
     with pytest.raises(ConfigError, match=match):
         load_config(override_path=p)
+
+
+# data-model.md section 1 of specs/007: default, lowest and highest value of each driving number
+DRIVING_SETTINGS = {
+    "straight_speed": (6.0, 4.0, 16.0),
+    "corner_speed": (2.1, 1.4, 3.4),
+    "line_distance": (0.30, 0.15, 0.42),
+    "line_weight": (12.0, 4.0, 40.0),
+    "full_speed_room": (0.14, 0.06, 0.30),
+    "corner_ease": (1.25, 0.8, 2.2),
+    "brake_distance": (1.6, 1.0, 3.0),
+}
+
+
+def test_driving_setting_defaults_and_limits() -> None:
+    for name, (default, low, high) in DRIVING_SETTINGS.items():
+        assert getattr(ControlConfig(), name) == default
+        assert ControlConfig().to_dict()[name] == default
+        assert TRAINED_LIMITS[name] == (low, high)
+    assert TRAINED_LIMITS == {"max_speed": (20.0, 100.0)} | {k: v[1:] for k, v in DRIVING_SETTINGS.items()}
+    # the training limits do not narrow what a run may use
+    assert load_config(control_overrides={"max_speed": 0}).control.max_speed == 0.0
+
+
+@pytest.mark.parametrize("name", DRIVING_SETTINGS)
+def test_driving_setting_is_taken_inside_its_limits_only(name: str) -> None:
+    default, low, high = DRIVING_SETTINGS[name]
+    for value in (low, high):
+        assert getattr(load_config(control_overrides={name: value}).control, name) == value
+    for bad in (low - 0.01, high + 0.01, "fast", True, float("nan")):
+        with pytest.raises(ConfigError, match=name):
+            load_config(control_overrides={name: bad})
+    # a misspelled name is refused
+    with pytest.raises(ConfigError, match="Unknown key"):
+        load_config(control_overrides={f"{name}_x": default})

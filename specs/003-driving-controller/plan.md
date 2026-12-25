@@ -2,6 +2,7 @@
 
 **Branch**: `003-driving-controller` | **Date**: 2026-12-13 | **Updated**: 2026-12-24 | **Spec**: [spec.md](./spec.md)
 **Input**: Feature specification from `specs/003-driving-controller/spec.md`
+**Later**: seven constants became `control:` settings for the training of [007](../007-training-benchmark/plan.md). Their defaults are the old values.
 
 ## Summary
 
@@ -33,7 +34,7 @@ Moving outside before a corner, turning in early and running out wide are not ru
 - **II. Source-agnostic**: PASS. The controller sees only `LanePerceptionResult` and the picture time. The car model comes from the configuration.
 - **III. Assignment contracts**: PASS. Wheel and Speed percentages, no reverse.
 - **IV. Safety**: PASS. `FAILSAFE_STOP` on a bad road or bad numbers, crawl speed when unsure.
-- **V. KISS**: PASS. Modules with one job each. The driver's settings are in `config/default.yaml`; the constants of the planner and the car model stand at the top of their modules.
+- **V. KISS**: PASS. Modules with one job each. The driver's settings are in `config/default.yaml`, including seven numbers that were constants in the code until 2026-12-25 (`straight_speed`, `corner_speed`, `line_distance`, `line_weight`, `full_speed_room`, `corner_ease`, `brake_distance`). The other constants of the planner and the car model stand at the top of their modules.
 - **VI. Generalizable tuning**: PASS. Tuned with several kinds of car in both directions, checked with cars not used for tuning.
 - **VII. Verified**: PASS for tests and simulation; the drive on the real car is open (`tasks.md`).
 

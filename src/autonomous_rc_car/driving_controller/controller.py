@@ -15,7 +15,7 @@ from autonomous_rc_car.core_pipeline.config import ControlConfig
 from autonomous_rc_car.core_pipeline.contracts import DrivingCommand, LanePerceptionResult, clamp_command
 from autonomous_rc_car.driving_controller.line_planner import LinePlanner
 from autonomous_rc_car.driving_controller.speed_planner import SpeedControl, safe_speed
-from autonomous_rc_car.driving_controller.vehicle import TurnLearner, VehicleModel, predict
+from autonomous_rc_car.driving_controller.vehicle import TurnLearner, VehicleModel, predict, with_speeds
 
 _NOMINAL_DT_S = 1.0 / 30.0
 _MAX_DT_S = 0.25
@@ -97,13 +97,13 @@ class LineDriver:
 
     def __init__(self, cfg: ControlConfig, vehicle: VehicleModel) -> None:
         self.cfg = cfg
-        self._sound = vehicle
+        self._sound = with_speeds(vehicle, cfg)
         self.reset()
 
     def reset(self) -> None:
         self.vehicle = self._sound
         self._learner = TurnLearner(self._sound)
-        self._planner = LinePlanner(self._sound)
+        self._planner = LinePlanner(self._sound, self.cfg)
         self._speed = SpeedControl(self._sound)
         self._sent: list[tuple[float, float, float]] = []  # time, curvature, the same for a sound car
         self._curvature = self._asked = 0.0  # at the time of the picture
@@ -157,7 +157,7 @@ class LineDriver:
         wheel = max(last_wheel - most, min(last_wheel + most, car.wheel(target)))
 
         sure = seen.confidence >= cfg.caution_confidence
-        wanted = safe_speed(plan, car, width)
+        wanted = safe_speed(plan, car, width, cfg)
         if not sure:
             wanted = min(wanted, car.crawl_mps)
         gas = min(cfg.max_speed, self._speed.throttle(wanted, target))

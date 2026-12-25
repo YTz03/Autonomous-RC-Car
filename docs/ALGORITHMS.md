@@ -215,7 +215,9 @@ That is about **1450 plans per picture**. A map of the floor gives, for each spo
 ### 3.5 Cost
 With $m$ = margin / road width per step, the cost of a plan is
 
-$$J = \overline{12\,\max(0,0.30-m)^2 + 60\,\max(0,-m)^2} + J_{path} + J_{smooth}$$
+$$J = \overline{\text{line\_weight}\,\max(0,\text{line\_distance}-m)^2 + 60\,\max(0,-m)^2} + J_{path} + J_{smooth}$$
+
+`line_weight` (12) and `line_distance` (0.30) are settings in `control:`; the 60 is fixed in the code.
 
 | Term | Weight | Penalises |
 |---|---|---|
@@ -233,13 +235,13 @@ The wheel command aims at the mean curvature of the first steps of the best plan
 ### 3.6 Speed planning
 For each step of the chosen plan:
 
-$$\text{ease} = \min\Big(\text{clip}\big(1.25(1-\tfrac{\lvert\kappa\rvert}{\kappa_{max}}),0,1\big),\ \text{clip}\big(\tfrac{\text{margin}}{0.14\,W},0,1\big)\Big)$$
+$$\text{ease} = \min\Big(\text{clip}\big(\text{corner\_ease}\,(1-\tfrac{\lvert\kappa\rvert}{\kappa_{max}}),0,1\big),\ \text{clip}\big(\tfrac{\text{margin}}{\text{full\_speed\_room}\,W},0,1\big)\Big)$$
 
 $$v_i = v_{corner} + \text{ease}\,(v_{straight}-v_{corner})$$
 
-$$v_{now} = \min_i\Big(v_i + \frac{d_i}{1.6\,\tau_v}\Big)$$
+$$v_{now} = \min_i\Big(v_i + \frac{d_i}{\text{brake\_distance}\,\tau_v}\Big)$$
 
-($W$ road width, $d_i$ distance to step $i$, $\tau_v$ speed lag.) So the car slows down before a tight turn (FR-3.3). In `CAUTION` the speed is at most the crawl speed. The throttle comes from the speed model, pushed up a little (at most +20 %) or eased (at most -60 %) while the speed is still wrong, and is capped at `max_speed`.
+($W$ road width, $d_i$ distance to step $i$, $\tau_v$ speed lag.) The settings are `corner_ease` (1.25), `full_speed_room` (0.14) and `brake_distance` (1.6). The speeds are `corner_speed` (2.1) and `straight_speed` (6.0), in camera heights per second. All of them are in `control:`, and the training can change them (§5). So the car slows down before a tight turn (FR-3.3). In `CAUTION` the speed is at most the crawl speed. The throttle comes from the speed model, pushed up a little (at most +20 %) or eased (at most -60 %) while the speed is still wrong, and is capped at `max_speed`.
 
 ### 3.7 Rate limits
 Per second: wheel at most `max_steer_rate_per_s` (220), speed up at most `max_accel_rate_per_s` (120), down at most `max_decel_rate_per_s` (250) (FR-3.5). The fail-safe stop is not limited.
@@ -319,7 +321,26 @@ A test (`tests/unit/test_replay.py`) feeds the commands recorded on a real drive
 
 ## 5. Training (Parameter Tuning)
 
-**Planned: to be rebuilt from scratch.** The program currently has no automatic tuning; only the online learning of §3.2 adapts to the car.
+**Status: built and tested with a short trial only** (6.5 minutes on the owner's Mac, 2026-12-25). A long training is not run yet, so it is not yet shown that it finds better settings. No trained settings are in use. The search changes 8 numbers in `control:`: `max_speed`, `straight_speed`, `corner_speed`, `line_distance`, `line_weight`, `full_speed_room`, `corner_ease` and `brake_distance`. The road detector, the car model and the online learning of §3.2 are not changed.
+
+How the search works, in plain words:
+
+1. **Start.** It begins with the settings in use. Every number stays inside its lowest and highest sensible value.
+2. **Round.** One setting is the current middle. The other 11 are random variations around it, so 12 in all. Each one drives 8 starts: 2 on each track. Every round uses new starts, and all 12 settings of a round drive the same ones. A drive ends after one lap, after 2 line exits, when the car makes almost no progress for 6 s, or after 60 s.
+3. **Ranking.** Settings are sorted by safer before faster: more clean laps (no line exit), then more finished laps, then shorter mean lap time on the starts that were finished. A setting with no finished lap counts as 60 s. If all of these are equal, the lower `max_speed` is kept.
+4. **New middle.** The middle moves to the weighted average of the best 4 (weights 4, 3, 2 and 1). The spread of the variations shrinks as the search settles, but never to zero, so it keeps looking. Numbers are varied as ratios, so a 10 % change is the same at both ends of a range.
+5. **Save.** After every round the progress is written to disk. A stop, or a restart of the computer, loses at most the round in progress, and `train --continue` goes on.
+6. **Last choice.** At the end, three candidates are compared: the last middle and the two best middles of earlier rounds. Each drives 40 new starts (10 per track). The best of them goes to the exam. A single lucky variation is never used directly, because luck is large: 20 drives of the same settings can differ by several clean laps.
+7. **Exam.** The exam uses 20 starts per track that no training has used before, so 80 starts. The old settings (in use before the training) and the new ones drive the same starts, 160 drives in all. The new settings are recommended only if they are better by the rule, with never fewer clean laps in total and at most 1 clean lap fewer on any one track.
+8. **Report.** `report.md` lists every changed number with its old and new value, the exam table and the recommendation. The owner decides with `accept` or `undo`.
+
+A short trial (`train --trial`) runs the same steps with fewer drives, in a few minutes. It never recommends settings.
+
+The budget is set with `--hours` (8 by default). It includes the last choice and the exam. A new round starts only if it and those two still fit. The estimate in the plan phase was about 31 rounds in 8 hours at 2 drives at once. That is an estimate from measured drive speed, not a measured full run.
+
+Limits of the search:
+* The simulator knows speeds only up to about 35 % throttle. Above that it drives as at 35 %, so of equally good settings the lower `max_speed` is kept. The top speed must be checked on the real car.
+* A small test in the plan phase (throwaway scripts, not the training code) started from slower settings and raised the speed again. It did not show more clean laps, so whether the search also finds more clean laps is not shown yet ([007 research §5](../specs/007-training-benchmark/research.md#5-how-to-search)).
 
 ---
 

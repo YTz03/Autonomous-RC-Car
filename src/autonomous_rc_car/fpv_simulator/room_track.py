@@ -105,6 +105,11 @@ class RoomTrackSimulator:
         return _CAMERA_FPS
 
     @property
+    def lap_share(self) -> float:
+        """How much of a lap has been driven along the road since the start."""
+        return self._progress / self._length
+
+    @property
     def size(self) -> tuple[int, int]:
         return int(self.cfg.width), int(self.cfg.height)
 

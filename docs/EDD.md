@@ -22,7 +22,7 @@ flowchart LR
     SIM --> E5["E-5 Sim-to-real check"]
     VID["data/videos/4.mp4"] --> B1["B-1 Perception benchmark"]
     SIM --> B2["B-2 Simulator laps"]
-    B1 --> T["Training (planned)"]
+    B1 --> T["Training (built, long run not yet done)"]
     B2 --> T
     B2 --> B3["B-3 Real-car races"]
     B3 --> DEMO["Class demo"]
@@ -118,26 +118,55 @@ docker compose exec app pytest tests/unit/test_replay.py -s -rxs
 
 ## 6. Training Mechanism
 
-**Status: planned. The training mechanism is to be rebuilt from scratch; there is no training code now.** Settings are changed by hand.
+**Status: built and tested with a short trial only.** The trial went through every step in 6.5 minutes on the owner's Mac on 2026-12-25. A long training has not been run yet, so it is not yet shown that it finds better settings. No trained settings are in use: the car drives with the settings in `config/default.yaml`, as before.
 
 ### 6.1 Goal
-Find controller settings automatically in the simulator, so the car completes laps reliably, without line exits, and then faster. See [ALGORITHMS](ALGORITHMS.md) for how the controller works.
+Find controller settings automatically in the simulator, so the car completes laps reliably, without line exits, and then faster. The training changes 8 numbers in `control:` of `config/default.yaml`: `max_speed`, and 7 numbers that were fixed in the code until now (`straight_speed`, `corner_speed`, `line_distance`, `line_weight`, `full_speed_room`, `corner_ease`, `brake_distance`). It does not change the road detector, the simulator or any safety limit, and it uses no neural network. See [ALGORITHMS](ALGORITHMS.md) section 5 for how the search works, and [specs/007-training-benchmark](../specs/007-training-benchmark/spec.md) for the full specification.
 
-### 6.2 Benchmark it must beat
-The hand-set program in B-2, measured 2026-12-25 ([002 research §15](../specs/002-lane-perception/research.md#15-results)), seeds 1, 2, 3, 7 and 42, at most 45 s. Finished laps / laps finished without leaving the road:
+In short:
+1. It starts from the settings in use and drives laps in the simulator on all four tracks. Every round uses new starts.
+2. Each round tries 12 variations around its middle, with 8 starts each. The new middle is the weighted average of the best 4.
+3. At the end, the last middle and the two best earlier ones drive 40 more starts each. The best of them goes to the exam.
+4. The exam uses 20 starts per track that the training never used, 80 in all. Old and new settings drive the same starts.
+
+Run it inside Docker:
+```bash
+docker compose exec app python -m autonomous_rc_car.training_benchmark measure
+docker compose exec app python -m autonomous_rc_car.training_benchmark train --trial
+docker compose exec app python -m autonomous_rc_car.training_benchmark train --hours 8
+docker compose exec app python -m autonomous_rc_car.training_benchmark train --continue
+docker compose exec app python -m autonomous_rc_car.training_benchmark accept
+docker compose exec app python -m autonomous_rc_car.training_benchmark undo
+```
+* `measure` drives all tracks and prints a table of finished laps, clean laps and lap times.
+* `train --trial` goes through every step in a few minutes. It never recommends settings.
+* `train --hours 8` is a full training with its exam, about one night. `Ctrl+C` stops it; `train --continue` goes on later.
+* `accept` writes the trained numbers into `config/default.yaml` after a yes from the owner. `undo` puts the numbers from before back. Nothing changes until the owner accepts.
+
+Each training gets a folder in `trainings/` (not in git) with a `report.md`. The long training is meant to run in GitHub Codespaces, so the owner's Mac stays free. The same commands also work on the Mac. Two drives run at once by default (`--at-once`).
+
+### 6.2 Rule and benchmark it must beat
+Settings are better in this order, safer before faster:
+1. more laps without leaving the road (clean laps);
+2. more finished laps;
+3. shorter lap times, on the starts that both settings finished.
+
+Speed never makes up for a lap that left the road. Settings with fewer clean laps in total are never recommended. The exam recommends new settings only if they are better in this order, and have at most 1 clean lap fewer on any one track. A short trial never recommends settings.
+
+The hand-set program in B-2 is the starting point to beat. It was measured 2026-12-25 ([002 research §15](../specs/002-lane-perception/research.md#15-results)), seeds 1, 2, 3, 7 and 42, at most 45 s. Finished laps / laps finished without leaving the road:
 * `white` 5 / 5, `white_reverse` 5 / 4, `pink` 3 / 2, `pink_reverse` 5 / 5.
 
-A trained setting is better only if it has more clean laps over the same tracks and seeds, and then shorter lap times. It must be judged on seeds that were not used for training.
+The benchmark (`measure`) uses seeds 1 to 10 on all tracks. The exam uses starts that the training never used.
 
 ### 6.3 Data
 Simulator tracks (D-3) and the recorded video (D-1).
 
 ### 6.4 Stage 3 — real-car fine-tuning
-Done by hand, before or without training:
+Done by hand. With trained settings accepted, the first drives are careful ones:
 1. Set `car.steer_trim` so the car drives straight in Manual mode at `Wheel` 50 %.
-2. Start with a low `control.max_speed` (default 70).
+2. Start with a low `control.max_speed` and drive both boards with E-STOP ready. The simulator cannot tell speeds above about 35 % throttle apart, so the top speed must be checked on the real car.
 3. Raise it in small steps while laps stay clean; on the first exit go back one step.
-4. Save the file and note the git commit.
+4. Save the file and note the git commit and the training folder the settings came from.
 
 ---
 

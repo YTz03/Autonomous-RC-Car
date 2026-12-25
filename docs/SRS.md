@@ -212,12 +212,12 @@ Recording can be switched off (`run.record`, `--no-record`).
 | FR-8.7 | List recorded runs and allow downloading their files. | C | Done |
 
 ### FR-9 Training, benchmark & tools
-The earlier training was removed and will be rebuilt from scratch.
+The earlier training was removed on 2026-12-24. The new one is built as feature 007 ([spec](../specs/007-training-benchmark/spec.md)). It has been run only as a short trial so far.
 
 | ID | Requirement | Pri | Status |
 |---|---|---|---|
-| FR-9.1 | A tool tunes controller settings automatically in the simulator (training). | S | Planned: to be rebuilt from scratch |
-| FR-9.2 | A tool benchmarks closed-loop performance in the simulator (laps/min, exits, offset statistics). | M | Planned: each simulator run reports laps, exits and offset, and tests drive whole laps, but there is no benchmark tool |
+| FR-9.1 | A tool tunes controller settings automatically in the simulator (training). | S | Built (`train`, see [EDD §6](EDD.md#6-training-mechanism)). A short trial ran on 2026-12-25 (6.5 min). A long training is not run yet, so it is not shown that it finds better settings. No trained settings are in use |
+| FR-9.2 | A tool benchmarks closed-loop performance in the simulator (laps/min, exits, offset statistics). | M | Built as `measure`: per track and in total, finished laps, clean laps, lap times, exits and distance from the middle. Laps per minute are not reported |
 | FR-9.3 | A tool benchmarks perception on real videos. | S | Planned: one test checks detection rate and steadiness on `data/videos/4.mp4`, but there is no benchmark tool |
 
 ---
@@ -292,12 +292,12 @@ The earlier training was removed and will be rebuilt from scratch.
 | Guideline 1 – full lap < 1 min, stay in lane | FR-2, FR-3, FR-7, NFR-4, AC-3 | Open on the real car |
 | Guideline 2a – real-time middle line in yellow + controls | FR-1.1, FR-2, FR-3, FR-4, AC-1 | Done |
 | Guideline 2b – FPV simulation close to the real video | FR-6, NFR-13, AC-2 | Partly |
-| Guideline 3 – maximize laps | FR-3.3, FR-3.7, FR-3.9, FR-9.1 | Partly; training planned |
+| Guideline 3 – maximize laps | FR-3.3, FR-3.7, FR-3.9, FR-9.1 | Partly; training built, long run not done yet |
 | Guideline 4 – no human in the loop | CON-2, FR-3.6, FR-7 | Done |
 | Guideline 5 – KISS & fun | CON-1, FR-8, NFR-8, NFR-9 | Partly: usability not tested |
 | Requirement 2 – simple smartphone web app | FR-8 | Done; phone check not recorded |
 | To-Do 9 – record original, overlay, CSV | FR-5 | Recorder done; no race recorded yet |
-| To-Do 7 – training & benchmark | FR-9, [EDD](EDD.md) | Planned |
+| To-Do 7 – training & benchmark | FR-9, [EDD](EDD.md) | Partly: training and benchmark built; long training and FR-9.3 not done |
 | To-Do 8 – testing strategy | [STD](STD.md) | Done |
 
 ## 8. Open Issues
@@ -310,5 +310,5 @@ The earlier training was removed and will be rebuilt from scratch.
 | OI-5 | On the `pink` simulator track the car swings wide in the right-hand U-turn and can leave the board, so not every lap is completed. | Team |
 | OI-6 | Lane perception: measured turning too small, not yet tried on the real car, a last lap can miss the count. | Team |
 | OI-7 | The replay target of the simulator (NFR-13) is not met, and needs a new real drive to prove it. | Team |
-| OI-8 | Rebuild training and benchmarking from scratch (FR-9). | Team |
+| OI-8 | Run the first long training (in Codespaces), check its exam, and decide whether to accept it (FR-9.1). FR-9.3 (perception benchmark on real videos) is still planned. | Team |
 | OI-11 | Find out what the race track looks like: line color, road width, corners (CON-5, A-1). | Team → TA |

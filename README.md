@@ -32,7 +32,7 @@ camera frame ──► detect lane ──► compute center line ──► compu
 | 4 | **Simulator** | FPV car simulator of our two real boards in their rooms, built from photos, taking the same commands as the real car. |
 | 5 | **Car interface** | Camera stream and commands of the physical RC car; manual driving, emergency stop & watchdog. |
 | 6 | **Web app (KISS)** | Smartphone-friendly web page: choose source, Start/Stop, E-STOP, live view, manual driving, settings, recorded runs. |
-| 7 | **Training & benchmark** | Benchmarks on the simulator and real video. Automatic training is planned, to be rebuilt from scratch. |
+| 7 | **Training & benchmark** | Measures the controller on the simulator and trains its settings overnight. Built; only a short trial has run so far. Benchmark on real video is planned. |
 | 8 | **Testing** | Automated unit and integration tests; system, performance and field tests. |
 
 ### Out of scope
@@ -125,7 +125,30 @@ Run the test suite:
 docker compose exec app pytest
 ```
 
-### E. Stop Docker & Reclaim Resources
+### E. Measure and Train the Controller Settings
+
+Measure the settings in `config/default.yaml` on all tracks (a table of finished laps, clean laps and lap times):
+```bash
+docker compose exec app python -m autonomous_rc_car.training_benchmark measure
+```
+
+Check that the training works (a few minutes; it never recommends settings):
+```bash
+docker compose exec app python -m autonomous_rc_car.training_benchmark train --trial
+```
+
+Full training with its exam (up to about 8 hours; `Ctrl+C` stops it, `train --continue` goes on):
+```bash
+docker compose exec app python -m autonomous_rc_car.training_benchmark train --hours 8
+```
+
+Read `report.md` in the newest folder of `trainings/`. Then, only if you agree:
+```bash
+docker compose exec app python -m autonomous_rc_car.training_benchmark accept
+```
+`accept` asks for a yes and writes the 8 trained numbers into `control:`. `undo` puts the numbers from before back. Nothing changes until you accept. Long trainings are meant to run in GitHub Codespaces; see [EDD §6](docs/EDD.md#6-training-mechanism).
+
+### F. Stop Docker & Reclaim Resources
 
 Stop the container:
 ```powershell
@@ -165,12 +188,14 @@ autonomous-rc-car/
 │   ├── core_pipeline/        ← real-time loop, configuration, frame sources, recorder
 │   ├── lane_perception/      ← road detection, lap counting, overlay drawing
 │   ├── driving_controller/   ← line and speed planning, fail-safe
+│   ├── training_benchmark/   ← measure and train the controller settings
 │   ├── fpv_simulator/        ← FPV simulator of the two real boards in their rooms
 │   ├── car_bridge/           ← car camera, command sender, manual driving
 │   └── web_app/              ← web server + phone UI
 ├── data/videos/4.mp4         ← recorded FPV video
 ├── tests/                    ← pytest test-suite
-└── runs/                     ← generated run recordings (not in git)
+├── runs/                     ← generated run recordings (not in git)
+└── trainings/                ← training folders (not in git)
 ```
 
 ## 5. Documentation
@@ -181,7 +206,7 @@ autonomous-rc-car/
 | [docs/SRS.md](docs/SRS.md) | **Software Requirements Specification** – what the system must do |
 | [docs/SDD.md](docs/SDD.md) | **Software Design Document** – architecture, modules, interfaces |
 | [docs/ALGORITHMS.md](docs/ALGORITHMS.md) | Lane detection, control and simulator algorithms (with math) |
-| [docs/EDD.md](docs/EDD.md) | **Experiment Design Document** – measurements, benchmarks, race protocol, planned training |
+| [docs/EDD.md](docs/EDD.md) | **Experiment Design Document** – measurements, benchmarks, race protocol, training of the controller settings |
 | [docs/STD.md](docs/STD.md) | **Software Test Document** – test strategy, test cases, traceability |
 | [docs/SIM_REVIEW.md](docs/SIM_REVIEW.md) | Technical review of related simulators |
 | [docs/RESULTS.md](docs/RESULTS.md) | Race results & conclusions |
@@ -196,8 +221,8 @@ autonomous-rc-car/
 | 4. Optimal simulation | ✅ built; replay target not yet met | `src/autonomous_rc_car/fpv_simulator/`, [SIM_REVIEW](docs/SIM_REVIEW.md) |
 | 5. Control loop in simulation | 🟡 lap on 3 of 4 tracks in the tests (default seed) | `src/autonomous_rc_car/driving_controller/` |
 | 6. Overlay on real video | ✅ | `src/autonomous_rc_car/lane_perception/overlay.py` |
-| 7. Training mechanism & benchmark | ⬜ training planned (to be rebuilt from scratch); 🟡 benchmarks partly measured | [EDD](docs/EDD.md) |
-| 8. Testing strategy | ✅ (195 tests pass, 2 expected failures) | [STD](docs/STD.md) |
+| 7. Training mechanism & benchmark | 🟡 training built, short trial only; first long training not run yet; benchmarks partly measured | [EDD](docs/EDD.md) |
+| 8. Testing strategy | ✅ (247 tests pass, 2 expected failures) | [STD](docs/STD.md) |
 | 9. Races recorded (raw, overlay, CSV) | ⬜ no real races yet | `runs/`, [RESULTS](docs/RESULTS.md) |
 | 10. Live demo in class | ⬜ | [EDD](docs/EDD.md) |
 | 11. Conclusions | 🟡 interim | [RESULTS](docs/RESULTS.md) |
@@ -206,7 +231,7 @@ Preliminary gates (needed to receive the car):
 - [x] **Gate 2a** – yellow center line + Wheel/Speed on a recorded FPV video, in real time (our tests)
 - [ ] **Gate 2b** – same controller driving in a simulator that resembles the real video (built; laps on `pink` are not reliable yet)
 
-**Roadmap:** get through the tight U-turn on `pink`, try today's lane detection and controller on the real car, rebuild the training, race and record.
+**Roadmap:** get through the tight U-turn on `pink`, try today's lane detection and controller on the real car, run the first long training, race and record.
 
 ## 7. Team
 

@@ -124,7 +124,8 @@ To study an old run, replay its `raw.mp4` in `video` mode.
 ├── tests/                    # unit/, integration/, data/replay/
 ├── data/videos/              # recordings to replay
 ├── runs/                     # saved runs
-├── specs/                    # feature specifications 001-006
+├── trainings/                # training folders, not in git
+├── specs/                    # feature specifications 001-007
 └── docs/
 ```
 
@@ -185,6 +186,7 @@ Details: [ALGORITHMS §2](ALGORITHMS.md#2-lane-detection).
 ### 5.3 `driving_controller` — control (FR-3)
 * **`DrivingController(cfg, vehicle)`** is the control stage. `real_car(car_config)` builds the car model it plans with.
 * Inside: the car model (`vehicle.py`) with `TurnLearner`, which learns a weak side or a drift of this car; `LinePlanner`, which compares many steering plans; `speed_planner` with `safe_speed` and `SpeedControl`.
+* Seven of its numbers come from `control:` and are no longer constants: `with_speeds(vehicle, cfg)` sets `straight_speed` and `corner_speed`; `LinePlanner(vehicle, cfg)` uses `line_distance` and `line_weight`; `safe_speed(plan, vehicle, width, cfg)` uses `full_speed_room`, `corner_ease` and `brake_distance`. Defaults are today's values, so the car drives as before until settings are changed.
 * States in the command: `DRIVING`, `CAUTION` (confidence below `caution_confidence`), `FAILSAFE_STOP` (wheel 50, speed 0; see §9).
 * It gets the same information from a recording, the simulator and the car.
 
@@ -257,6 +259,17 @@ Tracks: `white`, `white_reverse`, `pink`, `pink_reverse`. `make_simulator()` cre
 
 The command line runs the pipeline in the main thread.
 
+### 5.9 `training_benchmark` — measuring and training the settings (FR-9)
+| Part | Job |
+|---|---|
+| `drives.py` | One drive of one start, with the normal detector and controller and no video. `measure` runs many drives in worker processes (`--at-once`, default 2). `rank` and `better` apply the rule of safer before faster |
+| `training.py` | Rounds of variations, saved after every round, so a training can be stopped and continued. Last choice and exam. Each training keeps its own copy of the settings in `trainings/<date>_<time>/` |
+| `report.py` | `report.md` with the changes, the exam table and the recommendation, and a progress chart |
+| `accept.py` | `accept` writes the 8 numbers into `control:` of `config/default.yaml` and leaves the rest of the file as it is. `undo` puts back the numbers from before |
+| `__main__.py` | Commands `measure`, `train [--trial] [--hours] [--continue]`, `accept`, `undo` |
+
+Details: [ALGORITHMS §5](ALGORITHMS.md#5-training-parameter-tuning). Design: [specs/007-training-benchmark](../specs/007-training-benchmark/plan.md).
+
 ---
 
 ## 6. Simulator ↔ Real-World Calibration Design
@@ -281,7 +294,7 @@ The file [config/default.yaml](../config/default.yaml) is the single place for s
 |---|---|
 | `run` | `source` video, `video_path` data/videos/4.mp4, `realtime` false, `max_duration_s` null, `record` true, `runs_dir` runs, `default_fps` 30 |
 | `perception` | `lane_width_m` 0.30, `contrast_threshold` 25, `debug_overlay` false |
-| `control` | `max_speed` 70, `max_steer_rate_per_s` 220, `max_accel_rate_per_s` 120, `max_decel_rate_per_s` 250, `min_confidence` 0.30, `caution_confidence` 0.65 |
+| `control` | `max_speed` 70, `max_steer_rate_per_s` 220, `max_accel_rate_per_s` 120, `max_decel_rate_per_s` 250, `min_confidence` 0.30, `caution_confidence` 0.65, `straight_speed` 6.0, `corner_speed` 2.1, `line_distance` 0.30, `line_weight` 12, `full_speed_room` 0.14, `corner_ease` 1.25, `brake_distance` 1.6 (the last seven are trained, see [EDD §6](EDD.md#6-training-mechanism)) |
 | `sim` | `track` white, `width` 640, `height` 360, `fps` 25, `lane_width_m` 0.30, `realism` true, `camera_tilt_spread_deg` 1.5, `seed` 42, `max_duration_s` 60 |
 | `car` link | `stream_url` rtsp://172.16.11.1/live/ch00_1, `host` 172.16.11.1, `port` 23458, `send_hz` 20, `watchdog_timeout_s` 0.30, `stream_timeout_s` 1.50, `camera_fps` 25, `stop_burst_count` 10, `stop_burst_interval_s` 0.05, `packet_base_hex` |
 | `car` steering | `steer_invert` false, `steer_trim` -21, `steer_center` 128, `steer_half_range` 127, `steer_min_byte` 0, `steer_max_byte` 255 |

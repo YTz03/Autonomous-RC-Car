@@ -11,7 +11,7 @@ import pytest
 from autonomous_rc_car.core_pipeline.config import CarConfig, ControlConfig
 from autonomous_rc_car.core_pipeline.contracts import LanePerceptionResult
 from autonomous_rc_car.driving_controller import DrivingController
-from autonomous_rc_car.driving_controller.line_planner import LinePlanner
+from autonomous_rc_car.driving_controller.line_planner import LinePlanner, Plan
 from autonomous_rc_car.driving_controller.speed_planner import SpeedControl, safe_speed
 from autonomous_rc_car.driving_controller.vehicle import TurnLearner, predict, real_car
 
@@ -102,7 +102,7 @@ def test_prediction_follows_commands_that_are_still_on_their_way() -> None:
 
 def test_straight_road_is_driven_straight() -> None:
     v = car()
-    plan = LinePlanner(v).plan(road((3.0, 0.0)), WIDTH, rear(v), 0.0)
+    plan = LinePlanner(v, ControlConfig()).plan(road((3.0, 0.0)), WIDTH, rear(v), 0.0)
     assert np.abs(plan.curvature[:4]).max() < 0.15 * v.full_left
     assert plan.margin.min() > 0.2 * WIDTH
 
@@ -111,7 +111,7 @@ def test_straight_road_is_driven_straight() -> None:
 def test_moves_outside_before_a_tight_corner(side: int) -> None:
     v = car()
     path = road((6.0 * H, 0.0), (1.5 * math.pi / 2 * H, side * math.pi / 2), (4.0 * H, 0.0))
-    plan = LinePlanner(v).plan(path, WIDTH, rear(v), 0.0)
+    plan = LinePlanner(v, ControlConfig()).plan(path, WIDTH, rear(v), 0.0)
     assert plan.corner == -side
     turned = np.cumsum(plan.curvature * plan.step_m)
     assert (side * turned).min() < -0.03  # first away from the corner
@@ -122,7 +122,7 @@ def test_never_plans_to_turn_back() -> None:
     """Facing the outer line at the start of a right hand bend, the way back is not an option."""
     v = car()
     path = road((2.0 * H, 0.0), (4.0 * H, -math.pi / 2), (4.0 * H, 0.0))
-    plan = LinePlanner(v).plan(path, WIDTH, (-0.2 * WIDTH, 0.5 * H, 0.9), 0.0)
+    plan = LinePlanner(v, ControlConfig()).plan(path, WIDTH, (-0.2 * WIDTH, 0.5 * H, 0.9), 0.0)
     assert np.cumsum(plan.curvature * plan.step_m)[8] < 0.0
 
 
@@ -131,11 +131,11 @@ def test_never_plans_to_turn_back() -> None:
 
 def test_slows_down_before_the_corner_not_in_it() -> None:
     v = car()
-    planner = LinePlanner(v)
+    planner = LinePlanner(v, ControlConfig())
 
     def speed(before: float) -> float:
         path = road((before + 2.0 * H, 0.0), (2.0 * math.pi / 2 * H, math.pi / 2), (4.0 * H, 0.0))
-        return safe_speed(planner.plan(path, WIDTH, rear(v), 0.0), v, WIDTH)
+        return safe_speed(planner.plan(path, WIDTH, rear(v), 0.0), v, WIDTH, ControlConfig())
 
     far, near = speed(9.0 * H), speed(0.0)
     assert near < 0.75 * far
@@ -167,6 +167,80 @@ def test_blind_speed_measurement_does_not_make_the_car_race() -> None:
     """On plain paper the camera may see almost no motion."""
     top, _ = _drive_straight(1.5, seen_share=0.1)
     assert top < 1.8
+
+
+# ---- the settings -----------------------------------------------------------------------
+
+
+def _offset_margins(**settings) -> list[np.ndarray]:
+    """Margins (share of the road width) of plans that start beside the middle of the road."""
+    v = car()
+    bend = (1.5 * math.pi / 2 * H, math.pi / 2)
+    paths = [road((3.0, 0.0))]
+    paths += [road((4.0 * H, 0.0), (bend[0], side * bend[1]), (4.0 * H, 0.0)) for side in (-1, 1)]
+    return [
+        LinePlanner(v, ControlConfig(**settings)).plan(path, WIDTH, rear(v, aside * WIDTH), 0.0).margin / WIDTH
+        for path in paths
+        for aside in (-0.25, -0.15, 0.15, 0.25)
+    ]
+
+
+def test_larger_line_distance_keeps_the_wheels_further_inside() -> None:
+    near, far = (np.mean(_offset_margins(line_distance=d)[:4]) for d in (0.15, 0.42))
+    assert far > near + 0.03
+    # and it moves less far to the outside before a corner
+    path, v = road((3.0, 0.0)), car()
+    near, far = (LinePlanner(v, ControlConfig(line_distance=d))._outside(path, 20, WIDTH, 1)[0] for d in (0.15, 0.42))
+    assert abs(far) < abs(near)
+
+
+def test_larger_line_weight_comes_less_close_to_the_lines() -> None:
+    def shortfall(weight: float) -> float:
+        margins = _offset_margins(line_weight=weight)
+        return sum(float((np.maximum(0.0, ControlConfig.line_distance - m) ** 2).mean()) for m in margins)
+
+    assert shortfall(40.0) < 0.95 * shortfall(4.0)
+
+
+@pytest.mark.parametrize(
+    ("name", "low", "high", "faster"),
+    [
+        ("corner_ease", 0.8, 2.2, True),
+        ("full_speed_room", 0.06, 0.30, False),
+        ("brake_distance", 1.0, 3.0, False),
+    ],
+)
+def test_setting_changes_the_safe_speed(name: str, low: float, high: float, faster: bool) -> None:
+    v = car()
+    # half over full steering on the way, wheels close to a line, and a corner further ahead
+    curvature = np.r_[np.full(5, 0.6 * v.full_left), np.full(5, v.full_left)]
+    margin = np.full(10, 0.1 * WIDTH)
+    if name == "brake_distance":
+        curvature, margin = np.r_[np.zeros(5), np.full(5, v.full_left)], np.full(10, WIDTH)
+    elif name == "corner_ease":
+        margin = np.full(10, WIDTH)
+    plan = Plan(curvature, margin, v.step_m, 1)
+    at_low, at_high = (safe_speed(plan, v, WIDTH, ControlConfig(**{name: value})) for value in (low, high))
+    assert at_high > at_low if faster else at_high < at_low
+
+
+@pytest.mark.parametrize(
+    ("name", "low", "high", "turn"),
+    [("straight_speed", 4.0, 16.0, 0.0), ("corner_speed", 1.4, 3.4, math.pi)],
+)
+def test_set_speed_is_driven(name: str, low: float, high: float, turn: float) -> None:
+    seen = LanePerceptionResult(
+        valid=True, confidence=0.95, path_m=road((2.0 * H, 0.0), (8.0 * H, turn), (4.0 * H, 0.0)),
+        road_width_m=WIDTH, speed_mps=0.0, turn_rate_rad_s=0.0,
+    )
+
+    def throttle(value: float) -> float:
+        ctl = DrivingController(ControlConfig(max_speed=100.0, **{name: value}), car())
+        for i in range(30):
+            cmd = ctl.update(seen, i * DT)
+        return cmd.speed
+
+    assert throttle(high) > throttle(low) + 3.0
 
 
 # ---- the whole controller ---------------------------------------------------------------

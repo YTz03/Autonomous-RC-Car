@@ -19,6 +19,7 @@ class DrivingController:
 
 ```python
 real_car(car: CarConfig | None = None) -> VehicleModel
+with_speeds(vehicle, cfg: ControlConfig) -> VehicleModel    # sets corner and straight speed from cfg; vehicle.py
 TurnLearner(vehicle).update(asked, turn_rate, speed, dt) -> VehicleModel
 predict(vehicle, commands, now, speed, curvature) -> (x, z, heading, curvature)
 ```
@@ -26,8 +27,8 @@ predict(vehicle, commands, now, speed, curvature) -> (x, z, heading, curvature)
 ## 3. Line and speed
 
 ```python
-LinePlanner(vehicle).plan(path, width, pose, curvature, next_corner=0) -> Plan   # line_planner.py
-safe_speed(plan, vehicle, width) -> float                                        # speed_planner.py
+LinePlanner(vehicle, cfg).plan(path, width, pose, curvature, next_corner=0) -> Plan   # line_planner.py; cfg: line_distance, line_weight
+safe_speed(plan, vehicle, width, cfg) -> float                                        # speed_planner.py; cfg: full_speed_room, corner_ease, brake_distance
 SpeedControl(vehicle).measure(measured, now, dt) -> float
 SpeedControl(vehicle).throttle(wanted, curvature) -> float
 SpeedControl(vehicle).sent(now, throttle, curvature) -> None

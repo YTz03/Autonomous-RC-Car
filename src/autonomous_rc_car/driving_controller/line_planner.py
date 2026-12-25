@@ -14,6 +14,7 @@ from dataclasses import dataclass
 import cv2
 import numpy as np
 
+from autonomous_rc_car.core_pipeline.config import ControlConfig
 from autonomous_rc_car.driving_controller.vehicle import VehicleModel
 
 _SEGMENTS = (1, 2, 4, 6, 7)  # steps driven with each steering choice of a plan
@@ -24,8 +25,7 @@ _ROUNDS = ((0.30, 160), (0.12, 160))  # spread and number of variations around t
 _KEEP = 8
 
 # Costs. Distances are shares of the road width.
-_COMFORT = 0.30  # wheels should stay at least this far inside the lines
-_OVER_COST, _NEAR_COST = 60.0, 12.0
+_OVER_COST = 60.0
 _STEER_COST, _CHANGE_COST, _JERK_COST = 0.010, 0.012, 0.010
 _PREPARE_COST = 0.10
 _SKIP_COST, _BACK_COST = 0.5, 300.0  # cutting across to a later part of the road, driving the wrong way
@@ -99,8 +99,9 @@ def _straight_on(path: np.ndarray, extra: float) -> np.ndarray:
 class LinePlanner:
     """Finds the steering that keeps all wheels furthest inside the road ahead."""
 
-    def __init__(self, vehicle: VehicleModel) -> None:
+    def __init__(self, vehicle: VehicleModel, cfg: ControlConfig) -> None:
         self.vehicle = vehicle
+        self.cfg = cfg
         # 1 is the tightest left turn, -1 the tightest right turn
         first, later = (1.0, 0.6, 0.3, 0.1, 0.0, -0.1, -0.3, -0.6, -1.0), (1.0, 0.5, 0.0, -0.5, -1.0)
         fan = np.array(np.meshgrid(first, later, later, later, indexing="ij"), dtype=np.float32).reshape(4, -1).T
@@ -136,7 +137,7 @@ class LinePlanner:
         car = self.vehicle
         if side == 0 and abs(car.max_left - car.max_right) > 0.15 * max(car.max_left, car.max_right):
             side = -1 if car.max_left < car.max_right else 1  # be ready for the harder one
-        room = max(0.0, 0.5 * width - car.half_width_m - _COMFORT * width)
+        room = max(0.0, 0.5 * width - car.half_width_m - self.cfg.line_distance * width)
         arc = float(np.hypot(*np.diff(path[: begins + 1], axis=0).T).sum()) + 1.5 * width
         return -side * room, arc
 
@@ -160,9 +161,9 @@ class LinePlanner:
                 np.maximum(out, np.abs(road.aside[spots]), out=out)
         margin = 0.5 * width - out
         inside = margin / width
-        near = np.maximum(0.0, _COMFORT - inside)
+        near = np.maximum(0.0, self.cfg.line_distance - inside)
         over = np.maximum(0.0, -inside)
-        cost = (_NEAR_COST * near**2 + _OVER_COST * over**2).mean(axis=1)
+        cost = (self.cfg.line_weight * near**2 + _OVER_COST * over**2).mean(axis=1)
 
         spots = road.spots(x, z)
         arc = road.arc[spots]

@@ -55,6 +55,13 @@ ALLOWED_CONTROL_KEYS = frozenset(
         "max_decel_rate_per_s",
         "min_confidence",
         "caution_confidence",
+        "straight_speed",
+        "corner_speed",
+        "line_distance",
+        "line_weight",
+        "full_speed_room",
+        "corner_ease",
+        "brake_distance",
     }
 )
 ALLOWED_SIM_KEYS = frozenset(
@@ -78,6 +85,19 @@ ALLOWED_SIM_TRACKS = frozenset(
         "pink_reverse",
     }
 )
+
+
+# lowest and highest value of the numbers a training may change; a run may set max_speed from 0
+TRAINED_LIMITS = {
+    "max_speed": (20.0, 100.0),
+    "straight_speed": (4.0, 16.0),
+    "corner_speed": (1.4, 3.4),
+    "line_distance": (0.15, 0.42),
+    "line_weight": (4.0, 40.0),
+    "full_speed_room": (0.06, 0.30),
+    "corner_ease": (0.8, 2.2),
+    "brake_distance": (1.0, 3.0),
+}
 
 
 class ConfigError(ValueError):
@@ -134,6 +154,14 @@ class ControlConfig:
     max_decel_rate_per_s: float = 250.0
     min_confidence: float = 0.30
     caution_confidence: float = 0.65
+    # speeds are in camera heights per second, distances in shares of the road width
+    straight_speed: float = 6.0  # on a free straight
+    corner_speed: float = 2.1  # in the tightest turn
+    line_distance: float = 0.30  # wheels should stay at least this far inside the lines
+    line_weight: float = 12.0  # how much it minds coming closer than that
+    full_speed_room: float = 0.14  # free room beside the wheels that allows full speed
+    corner_ease: float = 1.25  # how soon it speeds up when a turn gets less tight
+    brake_distance: float = 1.6  # how early it slows down before a corner
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -143,6 +171,13 @@ class ControlConfig:
             "max_decel_rate_per_s": self.max_decel_rate_per_s,
             "min_confidence": self.min_confidence,
             "caution_confidence": self.caution_confidence,
+            "straight_speed": self.straight_speed,
+            "corner_speed": self.corner_speed,
+            "line_distance": self.line_distance,
+            "line_weight": self.line_weight,
+            "full_speed_room": self.full_speed_room,
+            "corner_ease": self.corner_ease,
+            "brake_distance": self.brake_distance,
         }
 
 
@@ -392,6 +427,11 @@ def _parse_control_config(raw_section: Any) -> ControlConfig:
         raise ConfigError(
             "Invalid config 'control.min_confidence': must be < caution_confidence"
         )
+    driving = {
+        name: _validate_float_range(raw_section.get(name, getattr(ControlConfig, name)), f"control.{name}", *limits)
+        for name, limits in TRAINED_LIMITS.items()
+        if name != "max_speed"
+    }
 
     return ControlConfig(
         max_speed=max_speed,
@@ -400,6 +440,7 @@ def _parse_control_config(raw_section: Any) -> ControlConfig:
         max_decel_rate_per_s=max_decel_rate_per_s,
         min_confidence=min_confidence,
         caution_confidence=caution_confidence,
+        **driving,
     )
 
 

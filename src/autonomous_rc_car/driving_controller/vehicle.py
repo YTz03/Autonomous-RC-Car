@@ -12,7 +12,7 @@ from dataclasses import dataclass, replace
 
 import numpy as np
 
-from autonomous_rc_car.core_pipeline.config import CarConfig
+from autonomous_rc_car.core_pipeline.config import CarConfig, ControlConfig
 
 _H = 0.30 / 2.258  # camera height of the real car in path metres
 _PER_BYTE = 0.0026 / _H  # curvature per steering byte away from straight on
@@ -105,8 +105,14 @@ def real_car(car: CarConfig | None = None) -> VehicleModel:
         axle_m=0.95 * _H, wheelbase_m=0.95 * _H, half_width_m=0.435 * _H,
         delay_s=0.20, steer_lag_s=0.18, speed_lag_s=0.22,
         speed_at_full=33.7 * _H, speed_power=1.34, turn_slowdown=0.56, slow_curvature=0.135 / _H,
-        step_m=0.5 * _H, corner_mps=2.1 * _H, straight_mps=6.0 * _H, crawl_mps=1.2 * _H, min_throttle=7.0,
+        step_m=0.5 * _H, crawl_mps=1.2 * _H, min_throttle=7.0,
+        corner_mps=ControlConfig.corner_speed * _H, straight_mps=ControlConfig.straight_speed * _H,
     )
+
+
+def with_speeds(vehicle: VehicleModel, cfg: ControlConfig) -> VehicleModel:
+    """The car asked to drive at the set speeds, which are in camera heights per second."""
+    return replace(vehicle, corner_mps=cfg.corner_speed * _H, straight_mps=cfg.straight_speed * _H)
 
 
 class TurnLearner:

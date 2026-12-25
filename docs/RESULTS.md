@@ -85,6 +85,15 @@ Of these six runs, three finished a lap and one did so without an exit. 10 seeds
 
 So a car that does not need the trim drives worse with it. The normal simulator gives the simulated car no trim.
 
+**Today's settings against faster settings** (normal drives, 8 starts on each of the 4 tracks, `max_speed` 70). Measured 2026-12-25 in the plan phase of feature 007 with throwaway scripts, not with the training code ([research §2](../specs/007-training-benchmark/research.md#2-todays-settings-can-be-beaten)):
+
+| Settings | Clean | Finished | Mean lap time |
+|---|---|---|---|
+| Today's | 25 of 32 | 28 of 32 | 27.2 s |
+| Quick (corner 2.8, straight 8.5, line distance 0.18) | 26 of 32 | 28 of 32 | about 18.3 s |
+
+The quick settings are just as clean and about 9 s faster. Almost all failures are on `pink`. The one clean lap of difference is within luck.
+
 Baselines and ablations: not implemented yet.
 
 ## 6. B-3 Real-car Races
@@ -116,5 +125,5 @@ These are interim: they come from simulation and one recorded video.
 
 ## 9. Lessons Learned & Future Work
 * Next: try E-STOP on the real car; keep the road in tight U-turns; drive today's controller on the real car; compare a new real drive with the simulator.
-* Rebuild the training from scratch ([EDD §6](EDD.md#6-training-mechanism)).
+* Run the first long training in GitHub Codespaces and check its exam ([EDD §6](EDD.md#6-training-mechanism)).
 * Measure the camera delay, visual similarity and a second car.

@@ -77,12 +77,12 @@ RC car, charged battery, the board, laptop, phone, camera on a tripod, tape meas
 
 ## 4. Test Cases
 
-197 tests are collected: 170 unit and 27 integration. A test with several parameter values counts once per value.
+249 tests are collected: 221 unit and 28 integration. A test with several parameter values counts once per value.
 
 ### 4.1 Unit tests (`tests/unit/`)
 | File | Tests | What it checks |
 |---|---|---|
-| `test_config.py` | 26 | default settings, override files, rejection of unknown keys and bad values |
+| `test_config.py` | 34 | default settings, override files, rejection of unknown keys and bad values |
 | `test_contracts.py` | 2 | commands limited to 0–100, non-numbers become a safe stop, neutral default stages |
 | `test_recorder.py` | 2 | unique run folders; videos, CSV rows (also for skipped pictures) and `meta.json` |
 | `test_overlay.py` | 2 | yellow center line (dashed while remembered), red edge lines, Wheel/Speed box, debug text, input not changed |
@@ -92,13 +92,14 @@ RC car, charged battery, the board, laptop, phone, camera on a tripod, tape meas
 | `test_road_tilt.py` | 5 | the road is found at other camera tilts |
 | `test_lap_counter.py` | 11 | start view and start line counting on made-up pictures, no double or false laps |
 | `test_controller.py` | 5 | safe stop, caution, unusable path, smooth steering, odd time steps, reset |
-| `test_line_driving.py` | 21 | car model, learning a weak side, line before a corner, speed planning and adaptation, laps inside the lines on a small closed track |
+| `test_line_driving.py` | 28 | car model, learning a weak side, line before a corner, speed planning and adaptation, laps inside the lines on a small closed track |
 | `test_room_track.py` | 21 | detector finds the road at the start of all four tracks; seed and tilt; no trim in the simulator; lap and exit rules; late pictures |
 | `test_replay.py` | 1 | simulated car against a measured real drive |
 | `test_sim_checks.py` | 2 | simulator works without recordings; simulator and car get the same perception and controller settings |
 | `test_car_bridge.py` | 10 | packet bytes and checksum, heartbeat, watchdog, stop burst, no driving command after a stop (50 stops at different moments), dry run, camera newest picture and timeout, car videos keep real time with uneven and missing pictures, connection check, manual driving |
 | `test_rtsp.py` | 8 | the low-delay camera receiver against a stand-in camera (H264 and H265); stream measurement |
 | `test_web_app.py` | 8 | video stream, settings save and reset, run list and unsafe paths, mode lock, E-STOP, also when an old run ends late, manual auto-stop, lap count |
+| `test_training_benchmark.py` | 36 | safer before faster (clean laps, then finished laps, then lap time); a lap off the road is not clean; a failed drive counts as not finished; a killed drive process is replaced; same result alone and beside another; search stays inside the limits; stop and continue; exam starts never overlap; changed code refused; recommendation rule; accept and undo keep the rest of the file |
 
 ### 4.2 Integration tests (`tests/integration/`)
 | File | Tests | What it checks |
@@ -111,6 +112,7 @@ RC car, charged battery, the board, laptop, phone, camera on a tripod, tape meas
 | `test_full_lap.py` | 4 | the real car's detector and controller drive a whole simulated lap on each track (45 s limit, at most 1 exit) |
 | `test_car_loopback.py` | 4 | camera to UDP packets and recording on this computer; car recordings as long as the drive, autonomous and manual; dry run sends nothing; `--manual`, `--stream-url`, `--check` |
 | `test_web_api.py` | 3 | web pages and API: start, streams, mode lock, E-STOP, manual input, settings, run downloads |
+| `test_training_trial.py` | 1 | a tiny training is stopped and continued |
 
 ### 4.3 Expected failures
 Two tests are marked as expected to fail. They show work that is not finished.
@@ -132,7 +134,7 @@ Tests in `test_rtsp.py` that need to encode video are skipped if ffmpeg cannot d
 | Page behaviour in a browser (touch pads, keys, focus loss) | only the server side is tested |
 | Speed per picture (NFR-1) | measured by hand, see SRS |
 | Center-line error (NFR-6) | the marked pictures only check that the middle is on the dashes |
-| Training and benchmarking (FR-9) | not built |
+| Training and benchmarking (FR-9) | Unit tests in `tests/unit/test_training_benchmark.py`, and one short training in `tests/integration/test_training_trial.py`. A full-length training with its exam is not tested automatically |
 | Windows and Linux | no recorded run |
 
 ### 4.5 Manual and field tests (real car)
@@ -203,7 +205,8 @@ Files are in `tests/unit/` or `tests/integration/`; the names are unique.
 | FR-7.2 | `test_car_bridge.py`, `test_web_app.py`, `test_web_api.py` |
 | FR-7.5 – 7.7 | `test_car_bridge.py`, `test_car_loopback.py`, `test_rtsp.py`, `test_web_app.py` |
 | FR-8.1 – 8.7 | `test_web_app.py`, `test_web_api.py` (FR-8.1 also US-02) |
-| FR-9.1 – 9.3 | none (planned) |
+| FR-9.1, FR-9.2 | `test_training_benchmark.py`, `test_training_trial.py` |
+| FR-9.3 | none (planned) |
 | NFR-1 | none (measured by hand) |
 | NFR-2 | `test_pipeline_video.py`, `test_gate2a_video.py`, `test_car_loopback.py` |
 | NFR-3, NFR-4 | FT-08, FT-05, FT-06 |
@@ -241,7 +244,7 @@ Each fix adds a regression test.
 | Field | Value |
 |---|---|
 | Date of last full run | 2026-12-25 |
-| Result | 195 passed, 2 expected failures, 0 failed |
+| Result | 247 passed, 2 expected failures, 0 failed (with the committed `config/default.yaml`; some tests expect `record: true`) |
 | Coverage | not measured |
 | Field results (FT-01 to FT-08) | not done yet |
 | Known open problems | pink lap, replay target (§4.3); see [SRS](SRS.md) §8 |

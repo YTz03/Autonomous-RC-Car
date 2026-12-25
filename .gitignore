@@ -47,6 +47,7 @@ compose.override.yml
 runs/*
 !runs/.gitkeep
 !runs/race_log.csv
+trainings/
 bench/
 tmp/
 *.tmp

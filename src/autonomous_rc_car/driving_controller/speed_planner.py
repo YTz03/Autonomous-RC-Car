@@ -7,10 +7,10 @@ from collections import deque
 
 import numpy as np
 
+from autonomous_rc_car.core_pipeline.config import ControlConfig
 from autonomous_rc_car.driving_controller.line_planner import Plan
 from autonomous_rc_car.driving_controller.vehicle import VehicleModel
 
-_ROOM = 0.14  # share of the road width between wheel and line that allows full speed
 # Too fast is worse than too slow, and on plain paper the camera often measures far too little
 # speed.  So a car starts out as a fast one, is quickly believed to be faster still, only slowly
 # to be weaker, and a speed that is far too low is not believed at all.
@@ -21,18 +21,18 @@ _PUSH, _PUSH_MAX, _EASE_MAX = 0.9, 0.2, 0.6  # throttle change while the speed i
 _BELIEVE, _DOUBT = 0.25, 0.02  # weight of one measurement, and of one that is far too low
 
 
-def safe_speed(plan: Plan, vehicle: VehicleModel, width: float) -> float:
+def safe_speed(plan: Plan, vehicle: VehicleModel, width: float, cfg: ControlConfig) -> float:
     """Fastest speed now that still allows slowing down in time for everything on the plan.
 
     Tight steering and wheels close to a line both ask for corner speed.
     """
     limit = np.where(plan.curvature > 0, vehicle.max_left, vehicle.max_right)
     steering = np.abs(plan.curvature) / limit
-    room = np.clip(plan.margin / (_ROOM * width), 0.0, 1.0)
-    ease = np.minimum(np.clip(1.25 * (1.0 - steering), 0.0, 1.0), room)
+    room = np.clip(plan.margin / (cfg.full_speed_room * width), 0.0, 1.0)
+    ease = np.minimum(np.clip(cfg.corner_ease * (1.0 - steering), 0.0, 1.0), room)
     wanted = vehicle.corner_mps + ease * (vehicle.straight_mps - vehicle.corner_mps)
     # letting go of the throttle takes off this much speed per metre
-    per_metre = 1.0 / (1.6 * vehicle.speed_lag_s)
+    per_metre = 1.0 / (cfg.brake_distance * vehicle.speed_lag_s)
     ahead = plan.step_m * np.arange(len(wanted))
     return float((wanted + per_metre * ahead).min())
 
