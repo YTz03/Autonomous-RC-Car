@@ -92,6 +92,11 @@ def accept(folder: Path, config_path: Path, ask=input) -> None:
         raise TrainingError(f"The training in {folder} is not finished.")
     if state["trial"]:
         raise TrainingError(f"{folder} was a short trial. Its settings cannot be accepted.")
+    if not state["exam"]:
+        raise TrainingError(
+            f"No settings passed the confirmation of {folder}, so there is nothing to accept. "
+            "The settings in use are kept."
+        )
     exam = load_exam(state)
     old = _texts(config_path)
     # an unchanged number keeps the way it is written

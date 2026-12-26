@@ -10,7 +10,7 @@ from autonomous_rc_car.training_benchmark import training
 from autonomous_rc_car.training_benchmark.drives import measure, workers
 
 PLAN = training.Plan(
-    variations=2, seeds=1, weights=(1,), rounds=2, choice_seeds=0, exam_seeds=1, tracks=("white", "pink_reverse")
+    variations=2, seeds=1, rounds=2, confirm_seeds=0, exam_seeds=1, tracks=("white", "pink_reverse")
 )
 
 

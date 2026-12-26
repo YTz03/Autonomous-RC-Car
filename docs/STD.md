@@ -77,7 +77,7 @@ RC car, charged battery, the board, laptop, phone, camera on a tripod, tape meas
 
 ## 4. Test Cases
 
-249 tests are collected: 221 unit and 28 integration. A test with several parameter values counts once per value.
+266 tests are collected: 238 unit and 28 integration. A test with several parameter values counts once per value.
 
 ### 4.1 Unit tests (`tests/unit/`)
 | File | Tests | What it checks |
@@ -99,7 +99,7 @@ RC car, charged battery, the board, laptop, phone, camera on a tripod, tape meas
 | `test_car_bridge.py` | 10 | packet bytes and checksum, heartbeat, watchdog, stop burst, no driving command after a stop (50 stops at different moments), dry run, camera newest picture and timeout, car videos keep real time with uneven and missing pictures, connection check, manual driving |
 | `test_rtsp.py` | 8 | the low-delay camera receiver against a stand-in camera (H264 and H265); stream measurement |
 | `test_web_app.py` | 8 | video stream, settings save and reset, run list and unsafe paths, mode lock, E-STOP, also when an old run ends late, manual auto-stop, lap count |
-| `test_training_benchmark.py` | 36 | safer before faster (clean laps, then finished laps, then lap time); a lap off the road is not clean; a failed drive counts as not finished; a killed drive process is replaced; same result alone and beside another; search stays inside the limits; stop and continue; exam starts never overlap; changed code refused; recommendation rule; accept and undo keep the rest of the file |
+| `test_training_benchmark.py` | 53 | safer before faster (clean laps, then finished laps, then lap time); a lap off the road is not clean; a failed drive counts as not finished; a killed drive process is replaced; same result alone and beside another; search stays inside the limits and only goes where no clean laps are lost against the start; a setting without a finished lap does not break the fits; made-up worlds where speed is free or costs clean laps; settings made worse on purpose are improved; stop and continue; 2.5 hours give five rounds; too little time starts nothing; no exam when nothing is confirmed; the fastest allowed settings go to the exam; exam starts never overlap; changed code refused; the recommendation rule and its limits; settings good only on practice starts are not recommended; accept and undo keep the rest of the file |
 
 ### 4.2 Integration tests (`tests/integration/`)
 | File | Tests | What it checks |
@@ -243,8 +243,8 @@ Each fix adds a regression test.
 ## 8. Test Report
 | Field | Value |
 |---|---|
-| Date of last full run | 2026-12-25 |
-| Result | 247 passed, 2 expected failures, 0 failed (with the committed `config/default.yaml`; some tests expect `record: true`) |
+| Date of last full run | 2026-12-26 |
+| Result | 264 passed, 2 expected failures, 0 failed (with `record: true` in `config/default.yaml`, which some tests expect) |
 | Coverage | not measured |
 | Field results (FT-01 to FT-08) | not done yet |
 | Known open problems | pink lap, replay target (§4.3); see [SRS](SRS.md) §8 |

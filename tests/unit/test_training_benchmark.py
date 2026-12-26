@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import io
 import json
 import math
@@ -9,9 +10,11 @@ import os
 import re
 import shutil
 import signal
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 
+import numpy as np
 import pytest
 import yaml
 
@@ -20,7 +23,7 @@ from autonomous_rc_car.core_pipeline.config import TRAINED_LIMITS, load_config
 from autonomous_rc_car.training_benchmark import drives, training
 from autonomous_rc_car.training_benchmark.__main__ import main as training_command
 from autonomous_rc_car.training_benchmark.accept import accept, set_control, undo
-from autonomous_rc_car.training_benchmark.drives import DriveResult, Start, better, drive, measure, rank, table
+from autonomous_rc_car.training_benchmark.drives import DriveResult, Start, better, drive, measure, table
 
 DEFAULT = Path("config/default.yaml")
 
@@ -38,7 +41,6 @@ def laps(clean: int, finished: int, seconds: float, track: str = "white", starts
 def test_one_clean_lap_more_wins_although_slower() -> None:
     safe, fast = laps(9, 10, 35.0), laps(8, 10, 25.0)
     assert better(safe, fast) and not better(fast, safe)
-    assert rank(safe) > rank(fast)
 
 
 def test_more_finished_laps_count_before_speed() -> None:
@@ -163,19 +165,131 @@ def test_workers_that_always_die_end_with_a_message(monkeypatch, capsys, no_hang
     assert capsys.readouterr().out.count("Repeating") == 2
 
 
+# ---- made-up worlds with luck (research.md section 8) --------------------------------------
+
+_PACE = {"straight_speed": 0.32, "corner_speed": 0.45, "line_distance": -0.16, "line_weight": -0.05, "corner_ease": 0.12}
+_EASE = (2.0, 1.9, 1.0, -0.7)  # how easy each track is
+_SLOWER = (0.0, -0.8, 1.2, 1.8)  # seconds each track adds to a lap
+_SHARED = 0.8  # how much of the luck belongs to the start, the same for all settings
+
+
+class World:
+    """Made-up drives in which speed is free, has a price, or is free up to a point.
+
+    Pace 0 is the settings of config/default.yaml and pace 1 the fastest numbers, a third quicker.
+    """
+
+    def __init__(self, kind: str, salt: int = 0) -> None:
+        control = load_config(default_path=DEFAULT, cli_overrides={"source": "sim"}).control
+        self.kind, self.salt = kind, salt
+        self.weight = np.array(list(_PACE.values())) / sum(map(abs, _PACE.values()))
+        self.zero = self.scaled(control)
+        self.full = np.abs(self.weight) @ np.where(self.weight > 0, 1 - self.zero, self.zero)
+
+    @staticmethod
+    def scaled(control) -> np.ndarray:
+        low, high = (np.log([TRAINED_LIMITS[n][i] for n in _PACE]) for i in (0, 1))
+        return (np.log([getattr(control, n) for n in _PACE]) - low) / (high - low)
+
+    def pace(self, control) -> float:
+        return float((self.scaled(control) - self.zero) @ self.weight / self.full)
+
+    def lap(self, control) -> float:
+        return 27.0 * (1 - 0.33 * self.pace(control))
+
+    def loss(self, control) -> float:
+        pace = max(self.pace(control), 0.0)
+        return {"free": 0.0, "price": 1.6 * pace, "edge": 4 * max(pace - 0.45, 0.0)}[self.kind]
+
+    def clean_share(self, control) -> float:
+        """The true share of clean laps."""
+        return sum(0.5 * (1 + math.erf((ease - self.loss(control)) / math.sqrt(2))) for ease in _EASE) / len(_EASE)
+
+    def __call__(self, cfg, settings, starts):
+        return [[self.one(c, s) for s in starts] for c in settings]
+
+    def one(self, control, start) -> DriveResult:
+        track = drives.TRACKS.index(start.track)
+        shared = np.random.default_rng([self.salt, start.seed, track]).standard_normal(2)
+        digest = hashlib.sha256(repr((self.salt, start.seed, track, self.scaled(control).tolist())).encode()).digest()
+        own = np.random.default_rng(int.from_bytes(digest[:8], "big")).standard_normal(2)
+        clean = bool(
+            _EASE[track] + _SHARED**0.5 * shared[0] + (1 - _SHARED) ** 0.5 * own[0] > self.loss(control)
+        )
+        seconds = self.lap(control) + _SLOWER[track] + 1.5 * (shared[1] + own[1])
+        return DriveResult(start.track, start.seed, clean, clean, float(seconds) if clean else None, int(not clean), 0.01)
+
+
+def ten_trainings(root: Path, kind: str) -> list[tuple[World, dict]]:
+    """10 trainings of 5 rounds from the settings in use, each with its own luck."""
+    done = []
+    for i in range(10):
+        world = World(kind, salt=i)
+        folder = root / str(i) / "a"
+        done.append((world, run(folder, DEFAULT, training.Plan(rounds=5), world, seed=i)))
+    return done
+
+
+def chosen_control(state: dict):
+    control = load_config(default_path=DEFAULT, cli_overrides={"source": "sim"}).control
+    return replace(control, **state["chosen"]) if state["chosen"] else control
+
+
+def recommended_but_less_clean(trainings_done: list[tuple[World, dict]]) -> int:
+    start = load_config(default_path=DEFAULT, cli_overrides={"source": "sim"}).control
+    return sum(
+        bool(state["exam"]) and state["exam"]["recommended"]
+        and world.clean_share(chosen_control(state)) < world.clean_share(start) - 0.03
+        for world, state in trainings_done
+    )
+
+
+def test_free_speed_is_found(tmp_path: Path) -> None:
+    done = ten_trainings(tmp_path, "free")
+    laps_chosen = [world.lap(chosen_control(state)) for world, state in done]
+    print("free: chosen laps", [round(t, 1) for t in laps_chosen],
+          "recommended", sum(bool(s["exam"]) and s["exam"]["recommended"] for _, s in done))
+    assert sum(t <= 24.0 for t in laps_chosen) >= 9
+
+
+@pytest.mark.parametrize("kind", ["price", "edge"])
+def test_speed_that_costs_clean_laps_is_rarely_recommended(tmp_path: Path, kind: str) -> None:
+    done = ten_trainings(tmp_path, kind)
+    worse = recommended_but_less_clean(done)
+    print(f"{kind}: chosen laps", [round(w.lap(chosen_control(s)), 1) for w, s in done],
+          "recommended", sum(bool(s["exam"]) and s["exam"]["recommended"] for _, s in done), "of them worse", worse)
+    assert worse <= 1
+
+
+def test_settings_made_worse_on_purpose_are_improved(tmp_path: Path) -> None:
+    worse = tmp_path / "worse.yaml"
+    slower = {"corner_speed": "1.5", "straight_speed": "4.3", "line_distance": "0.4"}
+    worse.write_text(set_control(DEFAULT.read_text(encoding="utf-8"), slower), encoding="utf-8")
+    world = World("free")
+    state = run(tmp_path / "t" / "a", worse, training.Plan(rounds=5), world)
+    start = load_config(default_path=worse, cli_overrides={"source": "sim"}).control
+    assert state["exam"]["recommended"] and world.lap(chosen_control(state)) < world.lap(start) - 3.0
+
+
 # ---- the search -------------------------------------------------------------------------
 
-TARGET = {
-    "max_speed": 50.0, "straight_speed": 9.0, "corner_speed": 2.6, "line_distance": 0.22,
-    "line_weight": 20.0, "full_speed_room": 0.10, "corner_ease": 1.6, "brake_distance": 1.3,
-}
+# what one full range of each number does to the made-up lap time, in seconds
+EFFECT = {"straight_speed": -6.0, "corner_speed": -8.0, "line_distance": 5.0, "corner_ease": -3.0}
+
+
+def made_lap(values: dict) -> float:
+    """Faster the further each number goes its way, so the best lies at the limits."""
+    return 40.0 + sum(
+        seconds * math.log(values[n] / TRAINED_LIMITS[n][0]) / math.log(TRAINED_LIMITS[n][1] / TRAINED_LIMITS[n][0])
+        for n, seconds in EFFECT.items()
+    )
 
 
 class Made:
-    """A made-up car: always clean, and faster the closer the numbers are to the target."""
+    """A made-up car: always clean, and its lap time follows ``made_lap``."""
 
-    def __init__(self, target: dict = TARGET, stop_after: int | None = None) -> None:
-        self.target, self.stop_after, self.calls = target, stop_after, []
+    def __init__(self, stop_after: int | None = None) -> None:
+        self.stop_after, self.calls = stop_after, []
 
     def __call__(self, cfg, settings, starts):
         if len(self.calls) == self.stop_after:
@@ -184,12 +298,18 @@ class Made:
         return [[self.one(c, s) for s in starts] for c in settings]
 
     def one(self, control, start) -> DriveResult:
-        away = math.hypot(*(math.log(getattr(control, n) / v) for n, v in self.target.items()))
-        return DriveResult(start.track, start.seed, True, True, 20.0 + 10.0 * away + start.seed % 7 / 100, 0, 0.01)
+        seconds = made_lap(control.to_dict()) + start.seed % 7 / 100
+        return DriveResult(start.track, start.seed, True, True, seconds, 0, 0.01)
 
 
-def away(values: dict) -> float:
-    return math.hypot(*(math.log(values[n] / v) for n, v in TARGET.items()))
+class Costly(Made):
+    """Every setting but the one the training starts from loses all its laps."""
+
+    def one(self, control, start) -> DriveResult:
+        result = super().one(control, start)
+        if (control.corner_speed, control.straight_speed, control.line_distance) == (1.5, 6.0, 0.3):
+            return result
+        return DriveResult(start.track, start.seed, False, False, None, 1, 0.01)
 
 
 @pytest.fixture
@@ -201,7 +321,7 @@ def config(tmp_path: Path) -> Path:
 
 
 def small(**changes) -> training.Plan:
-    return training.Plan(**{"rounds": 4, "choice_seeds": 2, "exam_seeds": 3, **changes})
+    return training.Plan(**{"rounds": 4, "confirm_seeds": 2, "exam_seeds": 3, **changes})
 
 
 def run(folder: Path, config: Path, plan: training.Plan, made, trial: bool = False, seed: int = 5) -> dict:
@@ -212,26 +332,116 @@ def run(folder: Path, config: Path, plan: training.Plan, made, trial: bool = Fal
 def test_the_search_finds_a_known_best_and_changes_nothing_else(tmp_path: Path, config: Path) -> None:
     before, made = config.read_bytes(), Made()
     state = run(tmp_path / "t" / "a", config, small(rounds=20), made)
-    old = state["exam"]["old"]
-    assert away(state["chosen"]) < 0.4 * away(old)
+    old, chosen = state["exam"]["old"], state["chosen"]
+    assert made_lap(chosen) < made_lap(old) - 8.0
+    assert chosen["straight_speed"] > old["straight_speed"] and chosen["corner_speed"] > old["corner_speed"]
+    assert chosen["line_distance"] < old["line_distance"]
     assert state["exam"]["recommended"]
     start = load_config(default_path=config, cli_overrides={"source": "sim"})
+    for cfg, settings, starts in made.calls[:20]:
+        assert len(settings) == 16 and [s.track for s in starts] == list(drives.TRACKS)
+        assert settings[1] == start.control  # the start settings drive in every round
     for cfg, settings, _ in made.calls:
         for control in settings:
             rest = {k: v for k, v in control.to_dict().items() if k not in TRAINED_LIMITS}
             assert rest == {k: v for k, v in start.control.to_dict().items() if k not in TRAINED_LIMITS}
             assert all(low <= getattr(control, n) <= high for n, (low, high) in TRAINED_LIMITS.items())
+            assert control.max_speed == start.control.max_speed == 70  # never varied
     # the first variation of the first round is the settings in use
     assert made.calls[0][1][0] == start.control
+    # best.yaml is what all drives point to, not the best of one round
+    best = yaml.safe_load((tmp_path / "t" / "a" / "best.yaml").read_text())["control"]
+    assert best == state["chosen"] and state["expected"]["lap_change_s"] < -5.0
+    report = (tmp_path / "t" / "a" / "report.md").read_text()
+    assert "`max_speed` stayed at 70" in report and "What each number did" in report and "Confirmation" in report
     assert config.read_bytes() == before  # a training changes no settings file
 
 
 def test_the_search_stays_inside_the_limits(tmp_path: Path, config: Path) -> None:
-    beyond = {**TARGET, "straight_speed": 100.0, "line_distance": 0.01}
-    state = run(tmp_path / "t" / "a", config, small(rounds=15), Made(beyond))
-    assert state["chosen"]["straight_speed"] == pytest.approx(16.0, rel=0.1)
+    state = run(tmp_path / "t" / "a", config, small(rounds=20), Made())
+    assert state["chosen"]["straight_speed"] == pytest.approx(16.0, rel=0.15)
+    assert state["chosen"]["line_distance"] == pytest.approx(0.15, rel=0.15)
     for row in state["rows"]:
         assert all(low <= row[n] <= high for n, (low, high) in TRAINED_LIMITS.items())
+
+
+def test_a_setting_without_a_finished_lap_does_not_break_the_fits() -> None:
+    values = load_config(cli_overrides={"source": "sim"}).control.to_dict()
+    rows = [
+        {"round": 1, **values, "clean": 4, "lap_time_s": 30.0},
+        {"round": 1, **values, "corner_speed": 3.0, "clean": 0, "lap_time_s": ""},
+        {"round": 2, **values, "clean": 0, "lap_time_s": ""},
+        {"round": 2, **values, "corner_speed": 3.0, "clean": 0, "lap_time_s": ""},
+    ]
+    clean, lap = training.learn(rows, 4)
+    corner = training.VARIED.index("corner_speed")
+    assert clean[corner] < 0 and np.all(lap == 0) and "max_speed" not in training.VARIED
+
+
+def test_the_search_only_goes_where_no_clean_laps_are_lost_against_the_start() -> None:
+    size, corner = len(training.VARIED), training.VARIED.index("corner_speed")
+    clean, lap = np.zeros(size), np.zeros(size)
+    clean[corner], lap[corner] = -1.0, -10.0  # faster corners cost clean laps
+    start = np.full(size, 0.5)
+
+    def corner_after(middle: float, effects) -> float:
+        point = start.copy()
+        point[corner] = middle
+        return training._next_middle(np.random.default_rng(1), point, 0.2, start, effects)[corner]
+
+    assert corner_after(0.5, (0 * clean, lap)) > 0.6  # speed is free: faster
+    assert corner_after(0.5, (clean, lap)) <= 0.5  # speed costs clean laps: not faster
+    # already too fast: back towards the start, although staying would lose nothing against this middle
+    assert corner_after(0.7, (clean, lap)) < 0.62
+    assert corner_after(1.0, (clean, lap)) < 0.9  # nothing near is clean enough: the smallest loss
+
+
+def test_two_and_a_half_hours_give_five_rounds(tmp_path: Path, config: Path, monkeypatch) -> None:
+    clock, made = [0.0], Made()
+
+    def slow(cfg, settings, starts):  # 11 s per drive, as in Codespaces
+        clock[0] += 11.0 * len(settings) * len(starts)
+        return made(cfg, settings, starts)
+
+    monkeypatch.setattr(training, "time", SimpleNamespace(monotonic=lambda: clock[0]))
+    folder = tmp_path / "t" / "a"
+    training.train(folder, hours=2.5, config_path=config, seed=5, measure=slow)
+    state = training.read_state(folder)
+    assert training.FULL.round_drives() == 64 and training.FULL.end_drives() == 480
+    assert state["round"] >= 5 and state["exam"] and state["hours_used"] <= 2.5
+
+
+def test_no_exam_and_nothing_to_accept_when_nothing_is_confirmed(tmp_path: Path, config: Path, capsys) -> None:
+    before, root = config.read_bytes(), tmp_path / "t"
+    whole = run(root / "a", config, small(), Costly())
+    assert whole["phase"] == "done" and whole["chosen"] is None and whole["exam"] is None
+    assert len(whole["confirm_results"]) == 4 and not whole["exam_results"]
+    assert not any(row["allowed"] for row in whole["confirmation"])
+    best = yaml.safe_load((root / "a" / "best.yaml").read_text())["control"]
+    assert best == whole["confirmation"][0]["values"]  # the settings in use
+    report = (root / "a" / "report.md").read_text()
+    assert "keep the old settings" in report and "there was no exam" in report and "## Exam" not in report
+    assert " accept " not in report
+    # also stopped before the last piece of the confirmation and continued
+    stopped = root / "b"
+    with pytest.raises(KeyboardInterrupt):
+        run(stopped, config, small(), Costly(stop_after=7))
+    rest = Costly()
+    training.train(stopped, measure=rest)
+    assert len(rest.calls) == 1 and training.read_state(stopped)["confirmation"] == whole["confirmation"]
+    training.train(stopped, measure=rest)  # asking again only writes the report
+    assert len(rest.calls) == 1
+
+    assert training_command(["accept", "--root", str(root), "--config", str(config)]) == 1
+    assert "nothing to accept" in capsys.readouterr().err and config.read_bytes() == before
+
+
+def test_the_fastest_allowed_settings_go_to_the_exam(tmp_path: Path, config: Path) -> None:
+    state = run(tmp_path / "t" / "a", config, small(), Made())
+    start, *steps = state["confirmation"]
+    assert not start["allowed"] and all(row["allowed"] for row in steps)
+    assert [row["share"] for row in steps] == pytest.approx([1 / 3, 2 / 3, 1])
+    assert state["chosen"] == max(steps, key=lambda row: row["faster_s"])["values"] == steps[-1]["values"]
 
 
 def test_starts_do_not_overlap_and_every_training_has_its_own_exam(tmp_path: Path, config: Path) -> None:
@@ -240,9 +450,9 @@ def test_starts_do_not_overlap_and_every_training_has_its_own_exam(tmp_path: Pat
         made = Made()
         state = run(tmp_path / "t" / name, config, small(exam_seeds=20), made)
         practice = [{(s.track, s.seed) for s in starts} for _, _, starts in made.calls[:-2]]
-        practice = [p for i, p in enumerate(practice) if p not in practice[:i]]  # the last choice repeats its starts
+        practice = [p for i, p in enumerate(practice) if p not in practice[:i]]  # the confirmation repeats its starts
         exam = made.calls[-1][2]
-        assert len(practice) == 5  # 4 rounds and the last choice
+        assert len(practice) == 5  # 4 rounds and the confirmation
         assert set(state["exam_seeds"]) == {s.seed for s in exam}
         assert len(exam) == 80 and {s.track for s in exam} == set(drives.TRACKS)
         assert made.calls[-2][2] == exam  # old and new on the same starts
@@ -254,8 +464,8 @@ def test_starts_do_not_overlap_and_every_training_has_its_own_exam(tmp_path: Pat
     assert not exams[0] & exams[1]
 
 
-# 4 rounds, then 3 pieces of the last choice and 2 of the exam: stop in a round and before each piece
-@pytest.mark.parametrize("stop_after", [2, 4, 5, 6, 7, 8])
+# 4 rounds, then 4 pieces of the confirmation and 2 of the exam: stop in a round and before each piece
+@pytest.mark.parametrize("stop_after", [2, 4, 5, 6, 7, 8, 9])
 def test_stopping_and_continuing_gives_the_same(tmp_path: Path, config: Path, stop_after: int) -> None:
     whole = run(tmp_path / "whole" / "a", config, small(), Made())
     folder = tmp_path / "stopped" / "a"
@@ -265,8 +475,9 @@ def test_stopping_and_continuing_gives_the_same(tmp_path: Path, config: Path, st
     rest = Made()
     training.train(folder, measure=rest)
     state = training.read_state(folder)
-    assert len(rest.calls) == 9 - stop_after  # nothing that was finished is driven again
-    for key in ("phase", "rows", "history", "chosen", "exam", "drives", "exam_seeds"):
+    assert len(rest.calls) == 10 - stop_after  # nothing that was finished is driven again
+    for key in ("phase", "rows", "history", "middle", "expected", "confirmation", "chosen", "exam", "drives",
+                "exam_seeds"):
         assert state[key] == whole[key], key
 
 
@@ -324,14 +535,44 @@ def four_tracks(clean: list[int], seconds: float) -> list[DriveResult]:
     [
         ([8, 8, 8, 8], [8, 8, 8, 8], False, True, "faster"),
         ([8, 8, 8, 8], [7, 9, 9, 8], False, True, "more clean"),
-        ([8, 8, 8, 8], [8, 8, 8, 7], False, False, "fewer clean laps in total"),
-        ([8, 8, 8, 8], [6, 10, 9, 9], False, False, "on white"),
+        ([8, 8, 8, 8], [8, 8, 8, 5], False, False, "fewer clean laps in total"),
+        ([8, 8, 8, 8], [5, 10, 9, 9], False, False, "on white"),
         ([8, 8, 8, 8], [9, 9, 9, 9], True, False, "trial"),
     ],
 )
 def test_recommendation(old_clean, new_clean, trial, recommended, why) -> None:
     got, reason = training.judge(four_tracks(old_clean, 30.0), four_tracks(new_clean, 15.0), 70.0, 70.0, trial)
     assert got is recommended and why in reason
+
+
+def eighty(clean: list[int], finished: list[int], seconds: float) -> list[DriveResult]:
+    """20 drives per track, as in the exam."""
+    return [
+        r for track, c, f in zip(drives.TRACKS, clean, finished) for r in laps(c, f, seconds, track, starts=20)
+    ]
+
+
+@pytest.mark.parametrize(
+    ("new_clean", "new_finished", "seconds", "recommended", "why"),
+    [
+        ([15, 15, 16, 16], [18, 18, 18, 18], 27.0, True, "3.0 s faster"),
+        ([15, 15, 16, 16], [18, 18, 18, 18], 27.1, False, "less than 3 s"),
+        ([15, 15, 15, 16], [18, 18, 18, 18], 27.0, False, "more than 2 fewer clean"),
+        ([16, 16, 16, 16], [17, 17, 18, 18], 27.0, True, "3.0 s faster"),
+        ([16, 16, 16, 16], [17, 17, 17, 18], 27.0, False, "more than 2 fewer finished"),
+        ([14, 18, 16, 16], [18, 18, 18, 18], 27.0, True, "faster"),
+        ([13, 18, 17, 16], [18, 18, 18, 18], 27.0, False, "3 clean laps fewer on white"),
+    ],
+)
+def test_the_exam_rule_at_its_limits(new_clean, new_finished, seconds, recommended, why) -> None:
+    old = eighty([16] * 4, [18] * 4, 30.0)
+    new = eighty(new_clean, new_finished, seconds)
+    got, reason = training.judge(old, new, 70.0, 70.0, False)
+    assert got is recommended and why in reason
+    for key, counts, before in (("clean", new_clean, 64), ("finished", new_finished, 72)):
+        if sum(counts) < before:  # lost laps are always named with their numbers
+            assert f"{before - sum(counts)} {key} lap" in reason and f"{sum(counts)} instead of {before} of 80" in reason
+    assert not training.judge(old, new, 70.0, 70.0, True)[0]
 
 
 def test_equal_results_are_not_recommended() -> None:
@@ -404,6 +645,7 @@ def test_a_trial_cannot_be_accepted(tmp_path: Path, config: Path, capsys) -> Non
     root, before = tmp_path / "t", config.read_bytes()
     state = run(root / "a", config, training.TRIAL, Made(), trial=True)
     assert state["round"] == 2 and state["drives"] == 40 and not state["exam"]["recommended"]
+    assert state["chosen"] and not state["confirm_results"]  # a trial skips the confirmation
     assert training_command(["accept", "--root", str(root), "--config", str(config)]) == 1
     assert "trial" in capsys.readouterr().err and config.read_bytes() == before
 

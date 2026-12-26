@@ -123,7 +123,26 @@ These are interim: they come from simulation and one recorded video.
 * **Sim-to-real gap:** the replay reaches 74 % against a target of 80 %, on the drive the car was fitted on. Nothing is proven for a new drive.
 * **Important parameters:** how tight the car can turn and how right the steering trim is. A speed result on the real car is missing.
 
-## 9. Lessons Learned & Future Work
+## 9. Training of 2026-12-25 (8 hours)
+Simulator only. No settings were taken, and nothing was driven on the real car.
+
+| Exam: old and new settings, same 80 starts | Old | New |
+|---|---|---|
+| Clean laps | 59 of 80 | 61 of 80 |
+| Finished laps | 62 of 80 | 67 of 80 |
+| Mean lap time, on the 60 starts both finished | 27.4 s | 26.4 s |
+
+The training ran 23 rounds and 2,488 drives in 7.8 hours, with the scoring of that time (12 variations of 8 starts each). Its report recommended keeping the old settings: the new ones had 2 clean laps fewer on `white_reverse`, and the rule then allowed 1 on one track.
+
+What it taught:
+* Sorted by `corner_speed`, 75 % to 81 % of the 2,208 practice drives were clean in every group, from the slowest corners to the fastest. The mean lap time fell from 29 s to 20 s. The slowest and the fastest group are small (32 and 40 drives).
+* So the search had driven much faster settings that were about as clean, but it judged each one on 8 drives with clean laps first. One lucky lap decided, and speed almost never counted.
+* The old rule refused the new settings over 2 clean laps lost on one track, a loss that luck can cause with 20 starts.
+* On 2026-12-26 the scoring and this rule were changed ([ALGORITHMS §5](ALGORITHMS.md#5-training-parameter-tuning)).
+
+Caution: the same exam numbers under the new rule would recommend the new settings (61 clean laps against 59, and at most 2 lost on one track). That is a calculation on the same drives, after the rule was changed with them in view, so it does not show that the new settings are better. The new scoring has only been tested with made-up results and unit tests. It has not yet been used in a real long training.
+
+## 10. Lessons Learned & Future Work
 * Next: try E-STOP on the real car; keep the road in tight U-turns; drive today's controller on the real car; compare a new real drive with the simulator.
-* Run the first long training in GitHub Codespaces and check its exam ([EDD §6](EDD.md#6-training-mechanism)).
+* Run a long training with the new scoring in GitHub Codespaces (`train --hours 2.5`), and check its exam ([EDD §6](EDD.md#6-training-mechanism)).
 * Measure the camera delay, visual similarity and a second car.

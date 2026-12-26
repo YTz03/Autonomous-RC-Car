@@ -2,7 +2,8 @@
 
 **Feature Branch**: `007-training-benchmark`
 **Created**: 2026-12-25
-**Status**: Built and tried with a short trial. Open: the first long training, and the owner's drives with trained settings.
+**Updated**: 2026-12-26
+**Status**: Built. The first long training (8 hours, 2026-12-25) found no settings worth keeping. A scoring that luck cannot decide (User Story 6) was built on 2026-12-26 and is tested with made-up results. Open: a real training with it (SC-012), and the owner's drives with trained settings.
 **Input**: User description: "lets focus on building the training from scratch"
 
 The training finds better numbers for the driving controller by itself. It drives many laps in the simulator, changes the numbers a little each time, and keeps what works better. The benchmark is the exam: it measures any set of numbers the same way, so that two sets can be compared fairly.
@@ -23,7 +24,18 @@ It replaces the earlier training, which was removed on 2026-12-24 because it tun
 - Q: Where is it started? → A: In the terminal.
 - Q: Fast mode was tried in Plan. It gets lap times right, but not which settings stay on the road. Keep it? → A: Leave it out for now. The training uses normal drives, without video or map and without waiting for the clock. This replaces the two answers about fast mode above.
 - Q: Where do long trainings run? → A: In GitHub Codespaces, so that the owner's Mac stays free. The same command also works on the Mac.
-- Q: How much may speed count against clean laps? → A: Nothing. Clean laps without leaving the road are the priority, speed comes next: slower but safer is preferred. Settings with fewer clean laps in total are never recommended, however fast they are. (This replaces an earlier answer that counted up to 2 of 80 fewer as equal.)
+- Q: How much may speed count against clean laps? → A: Nothing. Clean laps without leaving the road are the priority, speed comes next: slower but safer is preferred. Settings with fewer clean laps in total are never recommended, however fast they are. (This replaces an earlier answer that counted up to 2 of 80 fewer as equal.) *Changed on 2026-12-26, see below.*
+
+### Session 2026-12-26 (the owner)
+
+- Q: What should the exam do with settings that are much faster but have slightly fewer clean laps? → A: Allow a tiny loss: up to 2 of 80 clean laps fewer, only if they are at least 3 seconds faster per lap. The report shows the loss clearly, and the owner still decides. In every other case the rule stays: never fewer clean laps.
+- Q: How many clean laps may be lost on one single track? → A: 2 instead of 1. The limit of 1 refused many settings that were just as safe ([research.md](./research.md), section 8). The total limit stays.
+
+### Decision 2026-12-26 (the owner)
+
+- The scoring of the training is corrected before the detector fix of `002-lane-perception` goes on.
+- Reason: in the 2,208 practice drives, laps without leaving the road stayed at 75 to 81% whatever the corner speed was, while the lap time fell from about 29 to 20 seconds. The training judged each setting on 8 drives and put clean laps first. One lucky or unlucky lap decided, and speed almost never counted.
+- Safer before faster stays the rule. What changes is that a difference luck can explain no longer counts as "safer".
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -53,8 +65,8 @@ As a student, I want to start the training in the evening and find better settin
 
 **Acceptance Scenarios**:
 
-1. **Given** today's settings, **When** a training is started, **Then** it begins with them, tries variations in the simulator, and always remembers the best ones so far.
-2. **Given** a running training, **When** I look at it, **Then** I see how far it is, about how long it still takes, and how the best result compares with the start.
+1. **Given** today's settings, **When** a training is started, **Then** it begins with them, tries variations in the simulator, and always remembers where all drives so far point to.
+2. **Given** a running training, **When** I look at it, **Then** I see how far it is, about how long it still takes, and what the drives so far say about lap time and clean laps against the start.
 3. **Given** a training that was stopped, or a computer that was restarted, **When** I continue it, **Then** it goes on and at most the unfinished round is lost.
 4. **Given** I only want to see that it works, **When** I start a short trial, **Then** it goes through all the steps in a few minutes.
 
@@ -71,9 +83,10 @@ As a student, I want the trained settings to be tested on starts they have never
 **Acceptance Scenarios**:
 
 1. **Given** a finished training, **When** the exam runs, **Then** it uses only starts that the training never used, and compares the trained settings with the ones from before.
-2. **Given** trained settings that are not better in the exam, or clearly worse on one of the tracks (FR-015), **When** the report is written, **Then** it says so and recommends keeping the old ones.
-3. **Given** trained settings that are better, **When** I accept them, **Then** the simulator, web app and real car use them, and I can go back to the old ones in one step.
-4. **Given** I accept nothing, **Then** the car drives exactly as before.
+2. **Given** trained settings that are not better in the exam, or worse than FR-015 allows, **When** the report is written, **Then** it says so and recommends keeping the old ones.
+3. **Given** trained settings that are at least 3 seconds faster per lap with 1 or 2 clean laps fewer of 80, **When** the report is written, **Then** it recommends them and says first how many clean laps they cost. With 3 fewer, or less than 3 seconds faster, it recommends keeping the old ones.
+4. **Given** trained settings that are better, **When** I accept them, **Then** the simulator, web app and real car use them, and I can go back to the old ones in one step.
+5. **Given** I accept nothing, **Then** the car drives exactly as before.
 
 ---
 
@@ -106,7 +119,30 @@ As a student, I want the training to skip everything that is only there to be lo
 2. **Given** the best settings from fast mode, **When** a round ends, **Then** they are checked in normal drives with camera picture and road detection before they count as the best.
 3. **Given** fast mode ranks settings differently from normal drives, **When** this is noticed, **Then** the report says so, and normal drives decide.
 
+### User Story 6 - Judge settings so that luck does not decide (Priority: P1)
+
+As a student, I want the training to notice when settings are just as clean but clearly faster, so that a night of training gives me something worth keeping.
+
+**Why this priority**: Without it, a longer training only collects more luck.
+
+**Independent Test**: Give the training made-up drive results in which some settings are equally clean and much faster, and others are faster but less clean. It must end near the first and stay away from the second.
+
+**Acceptance Scenarios**:
+
+1. **Given** settings that are as clean as the reference as far as the drives can tell, and clearly faster, **When** a round is judged, **Then** they are preferred.
+2. **Given** settings that are faster but clearly less clean, **When** a round is judged, **Then** they are not preferred, however fast they are.
+3. **Given** two settings whose clean laps differ by no more than luck explains, **When** they are compared in practice, **Then** they count as equally clean.
+4. **Given** settings that looked good in one round, **When** they are candidates for the exam, **Then** they have been driven again on more starts first.
+5. **Given** a number whose effect the simulator cannot show, **When** the training ends, **Then** this number keeps its old value and the report says why.
+
+---
+
 ### Edge Cases
+
+- All variations of a round are less clean than the reference: one round alone changes little, because all rounds count together. If they still expect a loss for everything faster, the search moves back towards settings without one.
+- Many small losses in clean laps, each explained by luck, add up over the rounds: they are noticed, because settings are always compared with the ones the training started from and not only with the last round.
+- No candidate passes the confirmation: the settings in use are kept, no exam is driven, and the report says so with the numbers of the confirmation. This is a normal result when speed costs clean laps.
+- On a track where most laps fail whatever the numbers are (such as `pink` today): it still counts, but it cannot hide a clear difference on the other tracks.
 
 - Settings that make the car stand still or crawl: they do not finish a lap, so they lose against settings that do.
 - Settings that are fast but touch the lines: they lose against slower clean ones.
@@ -127,28 +163,35 @@ As a student, I want the training to skip everything that is only there to be lo
 - **FR-002**: It MUST measure every track: both boards in both directions, each from several starts. Every start is a slightly different car, camera and run.
 - **FR-003**: It MUST report for each track and in total: finished laps, laps without leaving the road, lap times, line exits and the distance from the middle.
 - **FR-004**: The same settings, tracks and starts MUST give the same result.
-- **FR-005**: Safer comes before faster. Settings are better in this order: more laps without leaving the road, then more finished laps, then shorter lap times. Every clean lap counts: slower settings with one more clean lap are better, and speed MUST never make up for a lap that left the road. Lap times are compared on the starts that both settings finished. A lap counts as finished within 60 s, as in `004-fpv-simulator`.
+- **FR-005**: Safer comes before faster. Settings are better in this order: more laps without leaving the road, then more finished laps, then shorter lap times. Every clean lap counts: slower settings with one more clean lap are better, and speed MUST never make up for a lap that left the road, with the one exception for the exam in FR-015. Lap times are compared on the starts that both settings finished. A lap counts as finished within 60 s, as in `004-fpv-simulator`.
 
 **Training**
 
 - **FR-006**: The training MUST only change numbers of the driving controller. It MUST NOT change the road detection, the simulator, the simulated car, the real car's calibration, or any safety limit (stopping on a lost road, E-STOP, watchdog).
 - **FR-007**: Every number it may change MUST have a lowest and a highest sensible value, and MUST be a setting outside the code that is checked before a run (see `003-driving-controller`, FR-013).
 - **FR-008**: It MUST practise on all four tracks and judge settings on all of them together, never on one track alone.
-- **FR-009**: It MUST begin with the settings in use, MUST keep using a copy of all settings made at that moment, whatever is changed later, and MUST keep the best ones found so far.
+- **FR-009**: It MUST begin with the settings in use, MUST keep using a copy of all settings made at that moment, whatever is changed later, and MUST save after every round the settings that all drives so far point to. It MUST NOT call settings the best because of the few drives of one round.
 - **FR-010**: It MUST save its progress after every round, and be able to stop and continue.
 - **FR-011**: It MUST show its progress and the time still needed.
 - **FR-012**: It MUST offer a full training and a short trial, and a limit on the time.
-- **FR-022**: It MUST also find the best top speed (`control.max_speed`), up to 100%, whatever value is set now. The trained settings MUST include it, and the owner MUST be able to change it later like any other setting.
+- **FR-022** (later, when the simulator can show higher speeds; until then FR-026): It MUST also find the best top speed (`control.max_speed`), up to 100%, whatever value is set now. The trained settings MUST include it, and the owner MUST be able to change it later like any other setting.
 - **FR-013**: It MUST leave enough of the computer free that the computer stays usable.
 
 - **FR-019** (later): The training MUST be able to practise in the simulator's fast mode (`004-fpv-simulator`, FR-015).
 - **FR-020** (later): Settings found in fast mode MUST be confirmed in normal drives, as in FR-001, before they are kept as the best.
 - **FR-021** (later): It MUST compare fast and normal drives of the same settings before a full training, and MUST use normal drives only if the two do not agree well enough on which settings are better.
 
+**Judging in practice**
+
+- **FR-023**: In practice, clean laps and lap times MUST be judged from all drives of the training together, not from the few drives of one setting. The training MUST move towards the fastest settings for which all these drives together expect no loss of clean laps against the start. FR-005 stays the rule for the exam and the benchmark.
+- **FR-024**: Every round and the confirmation MUST also drive the settings the training started from, on the same starts, so that small losses cannot add up unnoticed.
+- **FR-025**: Before settings go to the exam, they MUST be confirmed on more starts than one round uses, and the number of starts MUST be enough to notice a loss of 1 clean lap in 10. The confirmation MUST use the rule of FR-015, so that it sends nothing to the exam that the exam would refuse with the same result. If no candidate passes, the settings in use MUST be kept without an exam.
+- **FR-026**: A number whose effect the simulator cannot show MUST keep the value it had, and the report MUST say so. Today this is the top speed above about 35% gas, about which the simulator knows nothing. It replaces FR-022 until the simulator can show higher speeds.
+
 **Exam and use**
 
 - **FR-014**: The exam MUST use starts that were never used in the training, and every training MUST have exam starts of its own. The starts of the exam MUST be the same for the old and the new settings.
-- **FR-015**: It MUST recommend new settings only if they are better by FR-005 in the exam, so never with fewer clean laps in total, and with at most 1 clean lap fewer on any single track. A short trial MUST never recommend settings. The report MUST always show the real counts.
+- **FR-015**: It MUST recommend new settings only if they are better by FR-005 in the exam, or if they are at least 3 seconds faster per lap (on the starts both finished) and have at most 2 of 80 clean laps and at most 2 of 80 finished laps fewer in total. In both cases they may have at most 2 clean laps fewer on any single track. If clean or finished laps were lost, the report MUST say so in its first sentence, with the numbers. A short trial MUST never recommend settings. The report MUST always show the real counts.
 - **FR-016**: Trained settings MUST NOT be used by any run until the owner accepts them. Going back to the settings from before MUST take one step.
 - **FR-017**: Every run with trained settings MUST record which settings it used.
 - **FR-018**: The report MUST be understandable without the code: what changed, why the new settings are better or not, and the exam table.
@@ -167,17 +210,21 @@ As a student, I want the training to skip everything that is only there to be lo
 
 - **SC-001**: Two benchmarks of the same settings give identical tables.
 - **SC-002**: The exam covers at least 40 drives: 4 tracks with at least 10 unseen starts each.
-- **SC-003**: Starting from settings that were made worse on purpose, a training of 2 hours finds better ones.
+- **SC-003**: Starting from settings that were made worse on purpose, a training finds better ones. This is checked with made-up results, because a real one would take 2.5 more hours.
 - **SC-004**: A full training with its exam ends within 8 hours on the owner's Mac; the short trial within 10 minutes.
 - **SC-005**: A training that is stopped and continued loses at most one round of work.
-- **SC-006**: After a full training, the exam either shows settings that are recommended by FR-015, or the report clearly recommends keeping the old ones.
+- **SC-006**: After a full training, the report either recommends settings by FR-015, or clearly recommends keeping the old ones, also when no candidate passed the confirmation and no exam was driven.
 - **SC-007**: Without accepting anything, a drive before and after a training gives the same commands.
 - **SC-008**: Trained settings have driven the real car on both boards before they are used in a race.
+- **SC-011**: With made-up results in which faster settings are equally clean, a training of 5 rounds (about 2.5 hours in GitHub Codespaces) chooses settings at least 3 seconds faster per lap in at least 9 of 10 tries. With results in which every faster setting is less clean, at most 1 of 10 trainings recommends settings that lose more than 3 percentage points of clean laps. (Corrected in Plan: the first version asked for more than any method can tell from so few drives, see [research.md](./research.md), section 8.)
+- **SC-012**: Starting from the settings of 2026-12-25, a training of at most 2.5 hours finds settings that are at least 3 seconds faster per lap in the exam and are recommended by FR-015, or the report shows which clean laps the speed cost.
 - **SC-009** (later): In fast mode at least 5 times as many drives are done in the same time as in normal drives without video.
 - **SC-010** (later): Of pairs of settings that clearly differ in normal drives, fast mode picks the same winner in at least 80%.
 
 ## Assumptions
 
+- User Story 6 changes only the training. The detector, the controller and the simulator stay as they are, and the settings must be checked again after the detector fix.
+- The settings that drove about 8 seconds faster in a side test on 2026-12-26 had 14 of 20 clean laps against 17. That is too few laps to say whether the speed costs safety.
 - The starting result to beat is the hand-set controller of 2026-12-25: 18 of 20 laps finished, 16 of them without leaving the road ([002 research, section 15](../002-lane-perception/research.md#15-results)). It is measured again on the exam starts.
 - Only a regular car is simulated. Better in the simulator is not proof for the real car (SC-008): in a comparison with one real drive, the simulated car was close enough in 74% of the pieces, below the goal of 80%.
 - The exam shows how the car does on our two boards, not on a track it has never seen.

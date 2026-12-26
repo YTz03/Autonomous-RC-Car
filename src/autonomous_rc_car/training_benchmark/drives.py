@@ -169,10 +169,24 @@ def summary(results: list[DriveResult]) -> dict:
     }
 
 
-def rank(results: list[DriveResult]) -> tuple:
-    """Order within a round, bigger is better: clean laps, finished laps, then speed."""
-    s = summary(results)
-    return (s["clean"], s["finished"], -(s["lap_time_s"] if s["finished"] else LAP_LIMIT_S))
+def common_lap_times(old: list[DriveResult], new: list[DriveResult]) -> tuple[int, float, float] | None:
+    """On the starts both finished: how many, and the mean lap time of old and of new."""
+    times = {(r.track, r.seed): r.lap_time_s for r in old if r.finished}
+    both = [(times[r.track, r.seed], r.lap_time_s) for r in new if r.finished and (r.track, r.seed) in times]
+    if not both:
+        return None
+    old_time, new_time = (sum(column) / len(both) for column in zip(*both))
+    return len(both), old_time, new_time
+
+
+def lost_laps(old: list[DriveResult], new: list[DriveResult]) -> str:
+    """The clean and finished laps that new has fewer than old, in words; empty if none."""
+    a, b = summary(new), summary(old)
+    return " and ".join(
+        f"{b[key] - a[key]} {key} lap{'s' if b[key] - a[key] > 1 else ''} ({a[key]} instead of {b[key]} of {a['starts']})"
+        for key in ("clean", "finished")
+        if a[key] < b[key]
+    )
 
 
 def better(new: list[DriveResult], old: list[DriveResult], new_max_speed: float = 0.0, old_max_speed: float = 0.0) -> bool:
@@ -181,12 +195,9 @@ def better(new: list[DriveResult], old: list[DriveResult], new_max_speed: float 
     for count in ("clean", "finished"):
         if a[count] != b[count]:
             return a[count] > b[count]
-    times = {(r.track, r.seed): r.lap_time_s for r in old if r.finished}
-    both = [(r.lap_time_s, times[r.track, r.seed]) for r in new if r.finished and (r.track, r.seed) in times]
-    if both:
-        new_time, old_time = (sum(column) / len(both) for column in zip(*both))
-        if new_time != old_time:
-            return new_time < old_time
+    common = common_lap_times(old, new)
+    if common and common[2] != common[1]:
+        return common[2] < common[1]
     return new_max_speed < old_max_speed
 
 

@@ -262,8 +262,8 @@ The command line runs the pipeline in the main thread.
 ### 5.9 `training_benchmark` — measuring and training the settings (FR-9)
 | Part | Job |
 |---|---|
-| `drives.py` | One drive of one start, with the normal detector and controller and no video. `measure` runs many drives in worker processes (`--at-once`, default 2). `rank` and `better` apply the rule of safer before faster |
-| `training.py` | Rounds of variations, saved after every round, so a training can be stopped and continued. Last choice and exam. Each training keeps its own copy of the settings in `trainings/<date>_<time>/` |
+| `drives.py` | One drive of one start, with the normal detector and controller and no video. `measure` runs many drives in worker processes (`--at-once`, default 2). `better` applies the rule of safer before faster |
+| `training.py` | Rounds of 16 variations with 4 starts each, fitted over all drives so far (`learn`), saved after every round, so a training can be stopped and continued. Confirmation of the fastest candidates on 80 starts, then the exam (`judge` applies FR-015). Each training keeps its own copy of the settings in `trainings/<date>_<time>/` |
 | `report.py` | `report.md` with the changes, the exam table and the recommendation, and a progress chart |
 | `accept.py` | `accept` writes the 8 numbers into `control:` of `config/default.yaml` and leaves the rest of the file as it is. `undo` puts back the numbers from before |
 | `__main__.py` | Commands `measure`, `train [--trial] [--hours] [--continue]`, `accept`, `undo` |

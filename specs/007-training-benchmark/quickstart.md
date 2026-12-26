@@ -6,7 +6,7 @@
 docker compose exec app python -m autonomous_rc_car.training_benchmark train --trial
 ```
 
-Expected: a few rounds, an exam, and a new folder in `trainings/` with `report.md`. The settings of the car have not changed.
+Expected: two rounds, an exam, and a new folder in `trainings/` with `report.md`. The settings of the car have not changed.
 
 ## Measure today's settings
 
@@ -32,8 +32,8 @@ Needs the training to be on GitHub, and a sign-in by the owner.
 
 1. On the GitHub page of the repository: **Code** > **Codespaces** > new codespace with options, branch `dev`, machine with 4 cores.
 2. In its terminal: `docker compose up -d --build`, then the trial from the first section. Compare its time with the Mac.
-3. Start the training with `--at-once 4`. It prints a line after every round, which keeps the codespace awake; set its idle timeout to the longest value in the GitHub settings anyway, because a round can take several minutes.
-4. In the morning download the newest folder of `trainings/` into `trainings/` on the Mac, then **stop the codespace**: free hours are limited (120 core hours a month, about 30 hours with 4 cores).
+3. Start the training with `train --hours 2.5 --at-once 4`. It prints a line after every round, which keeps the codespace awake; set its idle timeout to the longest value in the GitHub settings anyway, because a round can take several minutes. At about 11 s per drive, 2.5 hours give about 5 rounds, and 8 hours about 33.
+4. In the morning download the newest folder of `trainings/` into `trainings/` on the Mac, then **stop the codespace**: free hours are limited (the free hours of your plan, see GitHub billing settings).
 
 Start and finish one training on the same machine. Another processor may round differently.
 
@@ -52,7 +52,7 @@ docker compose exec app pytest tests/integration/test_training_trial.py
 
 | Checked by hand or with a longer run | How |
 |---|---|
-| SC-003 | `train --hours 2` (about 5 rounds) from slower settings (`corner_speed` 1.5, `straight_speed` 4.3, `line_distance` 0.40): better in the exam |
+| SC-003 | Made-up results only (test `test_settings_made_worse_on_purpose_are_improved`). A real check would be `train --hours 2.5` from slower settings (`corner_speed` 1.5, `straight_speed` 4.3, `line_distance` 0.40), not done yet |
 | SC-004, SC-006 | One full night |
 | SC-007 | The same seed before and after a training gives the same commands |
 | SC-008 | Drives of the owner on both boards |

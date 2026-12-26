@@ -1,5 +1,5 @@
 # Experiment Design Document (EDD)
-**Project:** The Amazing Race · **Version:** 2.0 · **Updated:** 2026-12-25
+**Project:** The Amazing Race · **Version:** 2.0 · **Updated:** 2026-12-26
 **Covers assignment To-Do:** #4 (sim fidelity), #7 (training mechanism & benchmark), #9 (races & recording), #10 (demo)
 **Related:** [SRS](SRS.md) · [ALGORITHMS](ALGORITHMS.md) · [STD](STD.md) · [RESULTS](RESULTS.md)
 
@@ -22,7 +22,7 @@ flowchart LR
     SIM --> E5["E-5 Sim-to-real check"]
     VID["data/videos/4.mp4"] --> B1["B-1 Perception benchmark"]
     SIM --> B2["B-2 Simulator laps"]
-    B1 --> T["Training (built, long run not yet done)"]
+    B1 --> T["Training (built, one long run done, new scoring not yet run for real)"]
     B2 --> T
     B2 --> B3["B-3 Real-car races"]
     B3 --> DEMO["Class demo"]
@@ -118,15 +118,15 @@ docker compose exec app pytest tests/unit/test_replay.py -s -rxs
 
 ## 6. Training Mechanism
 
-**Status: built and tested with a short trial only.** The trial went through every step in 6.5 minutes on the owner's Mac on 2026-12-25. A long training has not been run yet, so it is not yet shown that it finds better settings. No trained settings are in use: the car drives with the settings in `config/default.yaml`, as before.
+**Status: built. The first long training (8 hours, 2026-12-25) recommended keeping the old settings, so no trained settings are in use.** The trial went through every step in 6.5 minutes on the owner's Mac on 2026-12-25. On 2026-12-26 the scoring was changed (see 6.2, and [RESULTS §9](RESULTS.md#9-training-of-2026-12-25-8-hours)). The new scoring is tested with made-up results only; a real long training with it has not been run yet, so it is not yet shown that it finds better settings. The car drives with the settings in `config/default.yaml`, as before.
 
 ### 6.1 Goal
-Find controller settings automatically in the simulator, so the car completes laps reliably, without line exits, and then faster. The training changes 8 numbers in `control:` of `config/default.yaml`: `max_speed`, and 7 numbers that were fixed in the code until now (`straight_speed`, `corner_speed`, `line_distance`, `line_weight`, `full_speed_room`, `corner_ease`, `brake_distance`). It does not change the road detector, the simulator or any safety limit, and it uses no neural network. See [ALGORITHMS](ALGORITHMS.md) section 5 for how the search works, and [specs/007-training-benchmark](../specs/007-training-benchmark/spec.md) for the full specification.
+Find controller settings automatically in the simulator, so the car completes laps reliably, without line exits, and then faster. The training changes 7 numbers in `control:` of `config/default.yaml`, which were fixed in the code until now (`straight_speed`, `corner_speed`, `line_distance`, `line_weight`, `full_speed_room`, `corner_ease`, `brake_distance`). `max_speed` keeps its value: the simulator cannot show what it does above about 35 % throttle (FR-026). It does not change the road detector, the simulator or any safety limit, and it uses no neural network. See [ALGORITHMS](ALGORITHMS.md) section 5 for how the search works, and [specs/007-training-benchmark](../specs/007-training-benchmark/spec.md) for the full specification.
 
 In short:
 1. It starts from the settings in use and drives laps in the simulator on all four tracks. Every round uses new starts.
-2. Each round tries 12 variations around its middle, with 8 starts each. The new middle is the weighted average of the best 4.
-3. At the end, the last middle and the two best earlier ones drive 40 more starts each. The best of them goes to the exam.
+2. Each round tries 16 variations around its middle, with 4 starts each (one per track). The settings in use drive in every round. Two straight-line fits over all drives so far say how each number changes the lap time and the clean laps. The middle moves towards the fastest settings that the fit expects to be as clean as the settings in use.
+3. At the end, the settings in use and 3 steps towards the last middle drive 80 new starts each (320 drives). The fastest one that the rule allows goes to the exam. If none is allowed, the settings in use are kept and there is no exam.
 4. The exam uses 20 starts per track that the training never used, 80 in all. Old and new settings drive the same starts.
 
 Run it inside Docker:
@@ -140,7 +140,7 @@ docker compose exec app python -m autonomous_rc_car.training_benchmark undo
 ```
 * `measure` drives all tracks and prints a table of finished laps, clean laps and lap times.
 * `train --trial` goes through every step in a few minutes. It never recommends settings.
-* `train --hours 8` is a full training with its exam, about one night. `Ctrl+C` stops it; `train --continue` goes on later.
+* `train --hours 8` is a full training with its exam, about one night. `Ctrl+C` stops it; `train --continue` goes on later. The next training is planned as `train --hours 2.5` in Codespaces (about 5 rounds).
 * `accept` writes the trained numbers into `config/default.yaml` after a yes from the owner. `undo` puts the numbers from before back. Nothing changes until the owner accepts.
 
 Each training gets a folder in `trainings/` (not in git) with a `report.md`. The long training is meant to run in GitHub Codespaces, so the owner's Mac stays free. The same commands also work on the Mac. Two drives run at once by default (`--at-once`).
@@ -151,7 +151,7 @@ Settings are better in this order, safer before faster:
 2. more finished laps;
 3. shorter lap times, on the starts that both settings finished.
 
-Speed never makes up for a lap that left the road. Settings with fewer clean laps in total are never recommended. The exam recommends new settings only if they are better in this order, and have at most 1 clean lap fewer on any one track. A short trial never recommends settings.
+Safer comes first, with one narrow exception. Settings with more than 2 clean laps fewer in total are never recommended. Settings that are at least 3 s faster per lap may have 1 or 2 clean laps fewer, and at most 2 finished laps fewer. The exam recommends new settings only if they are better in this order, or are that much faster, and have at most 2 clean laps fewer on any one track. A short trial never recommends settings.
 
 The hand-set program in B-2 is the starting point to beat. It was measured 2026-12-25 ([002 research §15](../specs/002-lane-perception/research.md#15-results)), seeds 1, 2, 3, 7 and 42, at most 45 s. Finished laps / laps finished without leaving the road:
 * `white` 5 / 5, `white_reverse` 5 / 4, `pink` 3 / 2, `pink_reverse` 5 / 5.

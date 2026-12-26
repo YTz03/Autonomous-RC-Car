@@ -26,9 +26,11 @@
 
 - [x] All functional requirements have clear acceptance criteria
 - [x] User scenarios cover primary flows
-- [ ] Feature meets the measurable outcomes (not built yet)
+- [ ] Feature meets the measurable outcomes (open: SC-012, a real training with the new scoring, and SC-008)
 - [x] No implementation details leak into specification
 
 ## Notes
 
 The open questions were settled in Clarify on 2026-12-25. SC-009 and SC-010 were tried out in Plan; fast mode was then left for later.
+
+User Story 6 was added on 2026-12-26. The exam's rule for much faster settings was settled in Clarify on the same day (FR-015).

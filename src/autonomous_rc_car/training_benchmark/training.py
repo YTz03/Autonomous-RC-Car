@@ -1,4 +1,4 @@
-"""The training: rounds of variations, saving, continuing, the last choice and the exam."""
+"""The training: rounds of variations, saving, continuing, the confirmation and the exam."""
 
 from __future__ import annotations
 
@@ -23,8 +23,9 @@ from autonomous_rc_car.training_benchmark.drives import (
     Start,
     TrainingError,
     better,
+    common_lap_times,
+    lost_laps,
     measure as measure_drives,
-    rank,
     starts_for,
     summary,
     workers,
@@ -32,7 +33,15 @@ from autonomous_rc_car.training_benchmark.drives import (
 from autonomous_rc_car.training_benchmark.report import write_report
 
 NAMES = tuple(TRAINED_LIMITS)
-_LOW, _HIGH = (np.log([TRAINED_LIMITS[n][i] for n in NAMES]) for i in (0, 1))
+VARIED = tuple(n for n in NAMES if n != "max_speed")  # the simulator cannot show what the top speed does
+_LOW, _HIGH = (np.log([TRAINED_LIMITS[n][i] for n in VARIED]) for i in (0, 1))
+# the search (research.md section 8), on numbers scaled from 0 (lowest limit) to 1 (highest)
+_AGE, _PULL = 0.85, 0.15  # weight of each round back in time; pull of the fits towards "no effect"
+_SPREAD, _SHRINK, _MIN_SPREAD = 0.22, 0.93, 0.10
+_CANDIDATES = 1500  # random settings put into the fits for the next middle
+_STEPS = (1 / 3, 2 / 3, 1.0)  # of the way from the start to the last middle, for the confirmation
+# the exam rule (FR-015), in laps of the 80 drives of a full exam
+_FASTER_S, _MAY_LOSE, _MAY_LOSE_ON_A_TRACK = 3.0, 2, 2
 _FIRST_PRACTICE_SEED = 10001
 _EXAM_SEEDS = range(1001, 10000)
 
@@ -41,11 +50,10 @@ _EXAM_SEEDS = range(1001, 10000)
 class Plan:
     """How big a training is."""
 
-    variations: int = 12  # per round, the first one is the middle itself
-    seeds: int = 2  # new starts per track in every round
-    weights: tuple[int, ...] = (4, 3, 2, 1)  # of the best ones, for the new middle
+    variations: int = 16  # per round: the middle, the start settings, and random ones around the middle
+    seeds: int = 1  # new starts per track in every round
     rounds: int | None = None  # None: as many as the time allows
-    choice_seeds: int = 10  # 0: the last middle goes straight to the exam
+    confirm_seeds: int = 20  # 0: the last middle goes straight to the exam
     exam_seeds: int = 20
     tracks: tuple[str, ...] = TRACKS
 
@@ -53,12 +61,12 @@ class Plan:
         return self.variations * self.seeds * len(self.tracks)
 
     def end_drives(self) -> int:
-        """Last choice (3 candidates) and exam (old and new)."""
-        return (3 * self.choice_seeds + 2 * self.exam_seeds) * len(self.tracks)
+        """Confirmation (the start and each step) and exam (old and new)."""
+        return ((1 + len(_STEPS)) * self.confirm_seeds + 2 * self.exam_seeds) * len(self.tracks)
 
 
 FULL = Plan()
-TRIAL = Plan(variations=4, seeds=1, weights=(2, 1), rounds=2, choice_seeds=0, exam_seeds=1)
+TRIAL = Plan(variations=4, rounds=2, confirm_seeds=0, exam_seeds=1)
 
 
 @dataclass
@@ -79,8 +87,55 @@ def numbers(control: ControlConfig) -> dict[str, float]:
     return {name: getattr(control, name) for name in NAMES}
 
 
-def _from_log(x: np.ndarray) -> dict[str, float]:
-    return {n: float(np.clip(round(float(np.exp(v)), 3), *TRAINED_LIMITS[n])) for n, v in zip(NAMES, x)}
+def scale(values: dict) -> np.ndarray:
+    """The varied numbers from 0 (lowest) to 1 (highest limit), as ratios."""
+    return (np.log([values[n] for n in VARIED]) - _LOW) / (_HIGH - _LOW)
+
+
+def _settings(base: ControlConfig, x: np.ndarray) -> ControlConfig:
+    """``base`` with the varied numbers of the scaled point ``x``."""
+    values = np.exp(_LOW + x * (_HIGH - _LOW))
+    return replace(base, **{n: float(np.clip(round(float(v), 3), *TRAINED_LIMITS[n])) for n, v in zip(VARIED, values)})
+
+
+def learn(rows: list[dict], starts: int) -> tuple[np.ndarray, np.ndarray]:
+    """Effect of each varied number on the share of clean laps and on the lap time, from all rounds together.
+
+    Two straight-line fits, per full range of each number. ``starts``: drives behind each row.
+    """
+    rounds = sorted({row["round"] for row in rows})
+    points, clean, lap, weight = [], [], [], []
+    for number in rounds:
+        part = [row for row in rows if row["round"] == number]
+        x = np.array([scale(row) for row in part])
+        share = np.array([row["clean"] for row in part]) / starts
+        times = np.array([np.nan if row["lap_time_s"] == "" else row["lap_time_s"] for row in part], dtype=float)
+        finished = ~np.isnan(times)
+        times[~finished] = times[finished].mean() if finished.any() else 0.0  # no lap: says nothing about speed
+        # without the mean of the round, so a hard round does not count against its settings
+        points.append(x - x.mean(axis=0))
+        clean.append(share - share.mean())
+        lap.append(times - times.mean())
+        weight += [_AGE ** (rounds[-1] - number)] * len(part)
+    a, w = np.vstack(points), np.array(weight)
+    gram = a.T @ (a * w[:, None]) + _PULL * np.eye(len(VARIED))
+    return tuple(np.linalg.solve(gram, a.T @ (w * np.concatenate(y))) for y in (clean, lap))
+
+
+def _next_middle(
+    rng: np.random.Generator, middle: np.ndarray, spread: float, start: np.ndarray, effects: tuple
+) -> np.ndarray:
+    """Half way to the fastest nearby settings that are expected to be as clean as the start."""
+    clean_effect, lap_effect = effects
+    noise = rng.standard_normal((_CANDIDATES, len(VARIED)))
+    near = np.vstack([middle, np.clip(middle + spread * noise, 0.0, 1.0)])
+    clean = (near - start) @ clean_effect
+    as_clean = np.flatnonzero(clean >= 0)
+    if len(as_clean):
+        goal = near[as_clean[np.argmin(((near - start) @ lap_effect)[as_clean])]]
+    else:
+        goal = near[np.argmax(clean)]  # all expect a loss: the smallest one
+    return (middle + goal) / 2
 
 
 def fingerprint(package: Path = Path(__file__).resolve().parents[1]) -> str:
@@ -157,7 +212,6 @@ def _start(folder: Path, config_path: Path, hours: float, trial: bool, at_once: 
     used = {s for _, state in trainings(folder.parent) for s in state["exam_seeds"]}
     rng = np.random.default_rng(seed)
     exam_seeds = rng.choice([s for s in _EXAM_SEEDS if s not in used], plan.exam_seeds, replace=False)
-    start = np.clip(np.log([max(getattr(cfg.control, n), TRAINED_LIMITS[n][0]) for n in NAMES]), _LOW, _HIGH)
 
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "settings.yaml").write_text(yaml.safe_dump(cfg.to_dict(), sort_keys=False), encoding="utf-8")
@@ -172,16 +226,18 @@ def _start(folder: Path, config_path: Path, hours: float, trial: bool, at_once: 
         "round": 0,
         "drives": 0,
         "drive_s": None,
-        "middle": start.tolist(),
-        "spread": (0.22 * (_HIGH - _LOW)).tolist(),
+        "middle": scale(numbers(cfg.control)).tolist(),
+        "spread": _SPREAD,
         "rng": rng.bit_generator.state,
         "next_seed": _FIRST_PRACTICE_SEED,
         "exam_seeds": [int(s) for s in exam_seeds],
-        "history": [],  # the middle of every round and how it did
+        "history": [],  # where all drives pointed to after each round
         "rows": [],
-        "best": None,
-        "chosen": None,
-        "choice_results": [],  # one part per setting driven, so a stop loses little
+        "best": None,  # the settings all drives point to
+        "expected": None,  # their lap time and clean laps against the start, as the fits see them
+        "chosen": None,  # for the exam; stays None if the confirmation allows nothing
+        "confirm_results": [],  # one part per setting driven, so a stop loses little
+        "confirmation": None,
         "exam_results": [],
         "exam": None,
         "errors": {},
@@ -216,13 +272,14 @@ def _in_pieces(
 
 
 def _round(state: dict, plan: Plan, base: ControlConfig, run) -> str:
-    """One round: variations around the middle, then the middle moves to the best of them."""
+    """One round: drive variations around the middle, learn from all drives so far, move the middle."""
     rng = np.random.default_rng()
     rng.bit_generator.state = state["rng"]
-    middle, spread = np.array(state["middle"]), np.array(state["spread"])
-    noise = rng.standard_normal((plan.variations - 1, len(NAMES)))
-    points = np.vstack([middle, np.clip(middle + spread * noise, _LOW, _HIGH)])
-    settings = [replace(base, **_from_log(x)) for x in points]
+    middle, start = np.array(state["middle"]), scale(numbers(base))
+    noise = rng.standard_normal((plan.variations - 2, len(VARIED)))
+    points = np.clip(middle + state["spread"] * noise, 0.0, 1.0)
+    # the start settings drive every round, so that small losses cannot add up unnoticed
+    settings = [_settings(base, middle), base] + [_settings(base, x) for x in points]
     seed = state["next_seed"]
     starts = starts_for(range(seed, seed + plan.seeds), plan.tracks)
 
@@ -230,36 +287,61 @@ def _round(state: dict, plan: Plan, base: ControlConfig, run) -> str:
     results = _drive_all(state, run, settings, starts)
     state["drive_s"] = (state["hours_used"] - before) * 3600.0 / (len(settings) * len(starts))
 
-    keys = [(*rank(r), -c.max_speed) for r, c in zip(results, settings)]
-    best = sorted(range(len(keys)), key=keys.__getitem__, reverse=True)[: len(plan.weights)]
-    weights = np.array(plan.weights, dtype=float) / sum(plan.weights)
-    state["middle"] = (weights @ points[best]).tolist()
-    moved = np.sqrt(weights @ (points[best] - middle) ** 2)
-    state["spread"] = np.maximum(0.5 * spread + 0.5 * moved, 0.04 * (_HIGH - _LOW)).tolist()
-
     state["round"] += 1
     state["next_seed"] = seed + plan.seeds
-    state["rng"] = rng.bit_generator.state
     for r, c in zip(results, settings):
         s = summary(r)
         lap = "" if s["lap_time_s"] is None else round(s["lap_time_s"], 2)
         state["rows"].append(
             {"round": state["round"], **numbers(c), "clean": s["clean"], "finished": s["finished"], "lap_time_s": lap}
         )
-    state["history"].append(
-        {"round": state["round"], "values": numbers(settings[0]), "rank": list(keys[0]), "starts": len(starts)}
+    effects = learn(state["rows"], len(starts))
+    middle = _next_middle(rng, middle, state["spread"], start, effects)
+    state["middle"] = middle.tolist()
+    state["spread"] = max(state["spread"] * _SHRINK, _MIN_SPREAD)
+    state["rng"] = rng.bit_generator.state
+
+    state["best"] = numbers(_settings(base, middle))
+    clean, lap = (float((middle - start) @ effect) for effect in effects)
+    start_laps = [row["lap_time_s"] for row in state["rows"][1 :: plan.variations] if row["lap_time_s"] != ""]
+    start_lap = sum(start_laps) / len(start_laps) if start_laps else None
+    state["expected"] = {"lap_s": start_lap and start_lap + lap, "lap_change_s": lap, "clean_change": clean}
+    state["history"].append({"round": state["round"], "values": state["best"]})
+
+    driven = sum(summary(r)["clean"] for r in results)
+    lap_text = "no lap of the start settings yet" if start_lap is None else (
+        f"lap about {start_lap + lap:.1f} s (start {start_lap:.1f} s)"
     )
-    top = max(state["history"], key=lambda h: h["rank"])
-    state["best"] = top["values"]
+    return (
+        f"round {state['round']}: clean {driven}/{len(settings) * len(starts)} | all drives point to: {lap_text}, "
+        f"clean laps {100 * clean:+.0f} % against the start"
+    )
 
-    def laps(h: dict) -> str:
-        clean, finished, lap_time = h["rank"][:3]
-        return f"clean {clean}/{h['starts']}, finished {finished}/{h['starts']}, " + (
-            f"lap {-lap_time:.1f} s" if finished else "no lap"
-        )
 
-    now, start = state["history"][-1], state["history"][0]
-    return f"round {state['round']}: {laps(now)} | best so far: {laps(top)} (start: {laps(start)})"
+def _confirm(folder: Path, state: dict, plan: Plan, base: ControlConfig, run) -> None:
+    """The start and steps towards the last middle on many new starts: the fastest that is allowed is chosen."""
+    start, middle = scale(numbers(base)), np.array(state["middle"])
+    settings = [base] + [_settings(base, start + share * (middle - start)) for share in _STEPS]
+    starts = starts_for(range(state["next_seed"], state["next_seed"] + plan.confirm_seeds), plan.tracks)
+    print(f"confirmation: {len(settings) * len(starts)} drives", flush=True)
+    results = _in_pieces(folder, state, run, "confirm_results", "confirmation", settings, starts)
+
+    table, fastest, chosen = [], float("-inf"), None
+    for share, control, part in zip((0.0, *_STEPS), settings, results):
+        common = common_lap_times(results[0], part)
+        gain = common[1] - common[2] if common else None
+        allowed = share > 0 and judge(results[0], part, base.max_speed, control.max_speed, False)[0]
+        s = summary(part)
+        table.append({
+            "share": share, "values": numbers(control), "starts": s["starts"], "clean": s["clean"],
+            "finished": s["finished"], "lap_time_s": s["lap_time_s"], "faster_s": gain, "allowed": allowed,
+        })
+        if allowed and (chosen is None or (gain or 0.0) > fastest):
+            fastest, chosen = gain or 0.0, numbers(control)
+    state["confirmation"], state["chosen"] = table, chosen
+    if chosen is None:
+        print("No settings passed the confirmation: the settings in use are kept, and there is no exam.", flush=True)
+        state["expected"] = None
 
 
 def _time_left(state: dict, plan: Plan) -> str:
@@ -269,26 +351,49 @@ def _time_left(state: dict, plan: Plan) -> str:
     return f"about {drives * state['drive_s'] / 60.0:.0f} min left"
 
 
-def judge(old: list[DriveResult], new: list[DriveResult], old_speed: float, new_speed: float, trial: bool) -> tuple[bool, str]:
-    """Whether the exam recommends the new settings (FR-015), and why."""
+def judge(
+    old: list[DriveResult], new: list[DriveResult], old_speed: float, new_speed: float, trial: bool
+) -> tuple[bool, str]:
+    """Whether the new settings are recommended against the old ones (FR-015), and why."""
+    recommended, reason = _verdict(old, new, old_speed, new_speed, trial)
+    lost = lost_laps(old, new)
+    return recommended, f"{reason}; they lose {lost}" if lost else reason
+
+
+def _verdict(
+    old: list[DriveResult], new: list[DriveResult], old_speed: float, new_speed: float, trial: bool
+) -> tuple[bool, str]:
     if trial:
         return False, "this was a short trial, and a trial never recommends settings"
     a, b = summary(new), summary(old)
-    if a["clean"] < b["clean"]:
-        return False, f"they have fewer clean laps in total ({a['clean']} against {b['clean']})"
+    if b["clean"] - a["clean"] > _MAY_LOSE:
+        return False, f"they have more than {_MAY_LOSE} fewer clean laps in total"
     for track in dict.fromkeys(r.track for r in old):
         lost = sum(r.clean for r in old if r.track == track) - sum(r.clean for r in new if r.track == track)
-        if lost > 1:
-            return False, f"they have {lost} clean laps fewer on {track}, and at most 1 is allowed on one track"
-    if not better(new, old, new_speed, old_speed):
-        return False, "they are not better: not more clean or finished laps, and not faster"
-    if a["clean"] > b["clean"]:
-        return True, f"they have more clean laps ({a['clean']} against {b['clean']})"
-    if a["finished"] > b["finished"]:
-        return True, f"they have as many clean laps and finish more ({a['finished']} against {b['finished']})"
-    if better(new, old):
-        return True, "they have as many clean and finished laps and are faster"
-    return True, "they drive as well with a lower top speed"
+        if lost > _MAY_LOSE_ON_A_TRACK:
+            return False, (
+                f"they have {lost} clean laps fewer on {track}, "
+                f"and at most {_MAY_LOSE_ON_A_TRACK} are allowed on one track"
+            )
+    if better(new, old, new_speed, old_speed):
+        if a["clean"] > b["clean"]:
+            return True, f"they have more clean laps ({a['clean']} against {b['clean']})"
+        if a["finished"] > b["finished"]:
+            return True, f"they have as many clean laps and finish more ({a['finished']} against {b['finished']})"
+        if better(new, old):
+            return True, "they have as many clean and finished laps and are faster"
+        return True, "they drive as well with a lower top speed"
+    # not better by the strict rule: much faster settings may still cost very few laps
+    common = common_lap_times(old, new)
+    much_faster = common is not None and common[1] - common[2] >= _FASTER_S - 1e-9
+    if b["finished"] - a["finished"] > _MAY_LOSE:
+        return False, f"they have more than {_MAY_LOSE} fewer finished laps in total"
+    if much_faster:
+        return True, f"they are {common[1] - common[2]:.1f} s faster per lap"
+    for key in ("clean", "finished"):
+        if a[key] < b[key]:
+            return False, f"they have fewer {key} laps in total and are less than {_FASTER_S:g} s faster per lap"
+    return False, "they are not better: not more clean or finished laps, and not faster"
 
 
 def exam(old: ControlConfig, new: ControlConfig, starts: list[Start], run, trial: bool = False) -> ExamResult:
@@ -327,8 +432,8 @@ def train(
             "Its results no longer count: start a new training."
         )
     if state["phase"] == "done":
-        return write_report(folder, load_exam(state))
-    plan = Plan(**{**state["plan"], "weights": tuple(state["plan"]["weights"]), "tracks": tuple(state["plan"]["tracks"])})
+        return write_report(folder, load_exam(state) if state["exam"] else None)
+    plan = Plan(**{**state["plan"], "tracks": tuple(state["plan"]["tracks"])})
     cfg = load_settings(folder / "settings.yaml")
 
     if measure is None:
@@ -346,32 +451,23 @@ def _phases(folder: Path, state: dict, plan: Plan, cfg: PipelineConfig, run, at_
         if time_up and not state["round"]:
             raise _too_short(plan, state["hours"], drive_s)
         if time_up or state["round"] == plan.rounds:
-            state["phase"] = "choice"
+            state["phase"] = "confirmation"
         else:
             line = _round(state, plan, cfg.control, run)
             _save(folder, state)
             print(f"{line} | {_time_left(state, plan)}", flush=True)
 
-    if state["phase"] == "choice":
-        last = _from_log(np.array(state["middle"]))
-        state["chosen"] = last
-        if plan.choice_seeds:
-            earlier = sorted(state["history"], key=lambda h: h["rank"], reverse=True)[:2]
-            candidates = [replace(cfg.control, **v) for v in [last] + [h["values"] for h in earlier]]
-            starts = starts_for(range(state["next_seed"], state["next_seed"] + plan.choice_seeds), plan.tracks)
-            print(f"last choice: {len(candidates) * len(starts)} drives", flush=True)
-            results = _in_pieces(folder, state, run, "choice_results", "last choice", candidates, starts)
-            best = 0
-            for i in range(1, len(candidates)):
-                if better(results[i], results[best], candidates[i].max_speed, candidates[best].max_speed):
-                    best = i
-            state["chosen"] = numbers(candidates[best])
-        state["best"] = state["chosen"]
+    if state["phase"] == "confirmation":
+        if plan.confirm_seeds:
+            _confirm(folder, state, plan, cfg.control, run)
+        else:
+            state["chosen"] = numbers(_settings(cfg.control, np.array(state["middle"])))
+        state["best"] = state["chosen"] or numbers(cfg.control)
         state["phase"] = "exam"
         _save(folder, state)
 
     if state["phase"] == "exam":
-        if not state["exam"]:
+        if state["chosen"] and not state["exam"]:
             starts = starts_for(state["exam_seeds"], plan.tracks)
             print(f"exam: {2 * len(starts)} drives", flush=True)
             new = replace(cfg.control, **state["chosen"])
@@ -379,6 +475,6 @@ def _phases(folder: Path, state: dict, plan: Plan, cfg: PipelineConfig, run, at_
             result = exam(cfg.control, new, starts, pieces, state["trial"])
             state["exam"] = asdict(result)
             _save(folder, state)
-        write_report(folder, load_exam(state))
+        write_report(folder, load_exam(state) if state["exam"] else None)
         state["phase"] = "done"
         _save(folder, state)
