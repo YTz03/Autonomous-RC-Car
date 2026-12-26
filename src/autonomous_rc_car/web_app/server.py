@@ -23,7 +23,7 @@ def create_app(
     session_manager: SessionManager | None = None,
     *,
     runs_dir: Path | str = Path("runs"),
-    videos_dir: Path | str = Path("data/videos"),
+    videos_dir: Path | str = Path("tests/data/videos"),
     config_path: Path | str = Path("config/default.yaml"),
 ) -> Flask:
     """Create and configure the Flask web application."""

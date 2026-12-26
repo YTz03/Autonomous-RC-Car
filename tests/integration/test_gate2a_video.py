@@ -24,7 +24,7 @@ from autonomous_rc_car.lane_perception.overlay import LaneOverlayRenderer
 @pytest.mark.parametrize(
     ("video_path", "expected_frames", "drive_end_frame"),
     [
-        ("data/videos/4.mp4", 818, 675),
+        ("tests/data/videos/4.mp4", 818, 675),
     ],
 )
 def test_gate2a_real_videos_controls_smoothness_and_parity(
@@ -125,7 +125,7 @@ def test_cli_control_override_records_meta_and_respects_max_speed(tmp_path: Path
             "--config",
             str(override),
             "--video",
-            "data/videos/4.mp4",
+            "tests/data/videos/4.mp4",
             "--max-duration",
             "0.5",
             "--runs-dir",
@@ -149,7 +149,7 @@ def test_cli_debug_overlay_flag_records_meta(tmp_path: Path) -> None:
     rc = main(
         [
             "--video",
-            "data/videos/4.mp4",
+            "tests/data/videos/4.mp4",
             "--max-duration",
             "0.5",
             "--debug-overlay",

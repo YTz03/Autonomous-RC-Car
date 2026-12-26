@@ -36,11 +36,11 @@ As a student showing Gate 2a, I want every camera picture analyzed in real time 
 
 **Why this priority**: It is the visible result of perception and the base for steering.
 
-**Independent Test**: Run the pipeline on `data/videos/4.mp4` and watch `overlay.mp4`.
+**Independent Test**: Run the pipeline on `tests/data/videos/4.mp4` and watch `overlay.mp4`.
 
 **Acceptance Scenarios**:
 
-1. **Given** the recorded video `data/videos/4.mp4` and default settings, **When** the pipeline processes it, **Then** at least 90% of the driving pictures have a trusted road and the overlay shows a yellow center line with red edge lines at the original resolution.
+1. **Given** the recorded video `tests/data/videos/4.mp4` and default settings, **When** the pipeline processes it, **Then** at least 90% of the driving pictures have a trusted road and the overlay shows a yellow center line with red edge lines at the original resolution.
 2. **Given** pictures from a video, the simulator or the real car, **When** they reach perception, **Then** they are all handled the same way.
 
 ---

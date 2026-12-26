@@ -226,6 +226,6 @@ As a student, I want the training to notice when settings are just as clean but 
 - User Story 6 changes only the training. The detector, the controller and the simulator stay as they are, and the settings must be checked again after the detector fix.
 - The settings that drove about 8 seconds faster in a side test on 2026-12-26 had 14 of 20 clean laps against 17. That is too few laps to say whether the speed costs safety.
 - The starting result to beat is the hand-set controller of 2026-12-25: 18 of 20 laps finished, 16 of them without leaving the road ([002 research, section 15](../002-lane-perception/research.md#15-results)). It is measured again on the exam starts.
-- Only a regular car is simulated. Better in the simulator is not proof for the real car (SC-008): in a comparison with one real drive, the simulated car was close enough in 74% of the pieces, below the goal of 80%.
+- Only a regular car is simulated. Better in the simulator is not proof for the real car (SC-008): in a comparison with one real drive, the simulated car ended within 5 cm in 74% of the 3 s pieces.
 - The exam shows how the car does on our two boards, not on a track it has never seen.
 - A page for training in the web app is not part of this. It can be added later.

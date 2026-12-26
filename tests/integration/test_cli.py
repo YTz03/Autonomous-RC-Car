@@ -15,7 +15,7 @@ def test_cli_max_duration_with_config_override(tmp_path: Path, capsys) -> None:
     override.write_text(
         f"""
 run:
-  video_path: "data/videos/4.mp4"
+  video_path: "tests/data/videos/4.mp4"
   runs_dir: "{runs_dir}"
   max_duration_s: 0.4
 """.strip(),
@@ -45,16 +45,16 @@ def test_cli_no_record_and_fail_fast_errors(tmp_path: Path, capsys) -> None:
     runs_dir = tmp_path / "runs"
     runs_dir.mkdir()
 
-    rc = main(["--video", "data/videos/4.mp4", "--max-duration", "0.2", "--no-record", "--runs-dir", str(runs_dir)])
+    rc = main(["--video", "tests/data/videos/4.mp4", "--max-duration", "0.2", "--no-record", "--runs-dir", str(runs_dir)])
     assert rc == 0
     assert list(runs_dir.iterdir()) == []
 
-    rc_missing = main(["--video", "data/videos/does_not_exist.mp4", "--runs-dir", str(runs_dir)])
+    rc_missing = main(["--video", "tests/data/videos/does_not_exist.mp4", "--runs-dir", str(runs_dir)])
     assert rc_missing != 0
     assert "Error:" in capsys.readouterr().err
     assert list(runs_dir.iterdir()) == []
 
-    rc_bad_dur = main(["--video", "data/videos/4.mp4", "--max-duration", "-1", "--runs-dir", str(runs_dir)])
+    rc_bad_dur = main(["--video", "tests/data/videos/4.mp4", "--max-duration", "-1", "--runs-dir", str(runs_dir)])
     assert rc_bad_dur != 0
     assert "Error:" in capsys.readouterr().err
     assert list(runs_dir.iterdir()) == []

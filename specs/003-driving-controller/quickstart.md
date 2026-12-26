@@ -9,13 +9,13 @@ docker compose exec app pytest tests/unit/test_controller.py tests/unit/test_lin
 docker compose exec app pytest tests/integration/test_gate2a_video.py tests/integration/test_full_lap.py
 ```
 
-Expected: all pass; the `pink` lap is marked as a known failure.
+Expected: all pass.
 
 ## 2. Gate 2a on the recorded video
 
 ```bash
-docker compose exec app python -m autonomous_rc_car --video data/videos/4.mp4
-docker compose exec app python -m autonomous_rc_car --video data/videos/4.mp4 --debug-overlay
+docker compose exec app python -m autonomous_rc_car --video tests/data/videos/4.mp4
+docker compose exec app python -m autonomous_rc_car --video tests/data/videos/4.mp4 --debug-overlay
 ```
 
 Expected: `overlay.mp4` in the new run folder shows the yellow centre line and the `Wheel`/`Speed` box; `log.csv` has one row per picture. With `--debug-overlay` a line with state, confidence, offset and curvature is added.

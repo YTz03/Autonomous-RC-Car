@@ -12,7 +12,7 @@ docker compose exec app pytest tests/integration/test_pipeline_video.py tests/in
 ## 2. A recorded run
 
 ```bash
-docker compose exec app python -m autonomous_rc_car --video data/videos/4.mp4
+docker compose exec app python -m autonomous_rc_car --video tests/data/videos/4.mp4
 ```
 
 Expected: a summary line and a folder `runs/video/` (or `runs/video_01/`, ...) with `raw.mp4`, `overlay.mp4`, `log.csv` (818 rows) and `meta.json`.
@@ -21,7 +21,7 @@ Expected: a summary line and a folder `runs/video/` (or `runs/video_01/`, ...) w
 
 - `--max-duration 5.0`: stops near 5 s of video time.
 - `--no-record`: no folder is created.
-- `--video data/videos/missing.mp4` or `--max-duration -1`: exits with an error message and no folder.
+- `--video tests/data/videos/missing.mp4` or `--max-duration -1`: exits with an error message and no folder.
 
 ## 4. Car video at real speed
 

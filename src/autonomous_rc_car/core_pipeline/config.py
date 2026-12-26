@@ -109,7 +109,7 @@ class RunConfig:
     """Validated runtime settings for pipeline execution."""
 
     source: str = "video"
-    video_path: str = "data/videos/4.mp4"
+    video_path: str = "tests/data/videos/4.mp4"
     realtime: bool = False
     max_duration_s: float | None = None
     record: bool = True
@@ -689,7 +689,7 @@ def load_config(
         )
 
     video_path = run_raw.get(
-        "video_path", "data/videos/4.mp4" if source in {"sim", "car"} else None
+        "video_path", "tests/data/videos/4.mp4" if source in {"sim", "car"} else None
     )
     if not isinstance(video_path, str) or not video_path.strip():
         raise ConfigError("Invalid config 'run.video_path': must be a non-empty string")

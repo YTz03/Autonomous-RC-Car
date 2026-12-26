@@ -31,7 +31,7 @@ Code: `src/autonomous_rc_car/core_pipeline/`.
 | Key | Default | Rule |
 |---|---|---|
 | `source` | `"video"` | `video`, `sim` or `car` |
-| `video_path` | `"data/videos/4.mp4"` | not empty; must exist when `source` is `video` |
+| `video_path` | `"tests/data/videos/4.mp4"` | not empty; must exist when `source` is `video` |
 | `realtime` | `false` | boolean |
 | `max_duration_s` | `null` | `null` or `> 0` |
 | `record` | `true` | boolean |

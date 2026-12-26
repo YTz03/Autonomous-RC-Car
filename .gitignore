@@ -53,12 +53,12 @@ tmp/
 *.tmp
 *.log
 
-# Large FPV videos (data/videos/labels/ is tracked; small CI clips live in tests/data/)
-data/videos/**/*.mp4
-data/videos/**/*.MP4
-data/videos/**/*.avi
-data/videos/**/*.mov
-data/videos/**/*.MOV
-data/videos/**/*.mkv
+# Large FPV videos (not in git, except the one the tests use)
+tests/data/videos/**/*.mp4
+tests/data/videos/**/*.MP4
+tests/data/videos/**/*.avi
+tests/data/videos/**/*.mov
+tests/data/videos/**/*.MOV
+tests/data/videos/**/*.mkv
 # used by the tests
-!data/videos/4.mp4
+!tests/data/videos/4.mp4

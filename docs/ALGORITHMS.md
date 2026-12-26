@@ -345,7 +345,7 @@ Limits of the search:
 ---
 
 ## 6. Computational Budget
-Measured on the development Mac, in Docker, on `data/videos/4.mp4`:
+Measured on the development Mac, in Docker, on `tests/data/videos/4.mp4`:
 
 | Stage | Median time |
 |---|---|

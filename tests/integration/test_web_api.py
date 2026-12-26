@@ -53,7 +53,7 @@ def _make_test_app(tmp_path: Path):
     app = create_app(
         session_manager=mgr,
         runs_dir=runs_dir,
-        videos_dir=Path("data/videos"),
+        videos_dir=Path("tests/data/videos"),
         config_path=cfg_file,
     )
     return app, mgr, sinks, cfg_file, runs_dir

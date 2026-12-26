@@ -60,7 +60,7 @@ def test_car_bridge_autonomous_loopback_and_dry_run(tmp_path: Path) -> None:
 
     try:
         car_cfg = CarConfig(
-            stream_url="data/videos/4.mp4",
+            stream_url="tests/data/videos/4.mp4",
             host="127.0.0.1",
             port=port,
             send_hz=40.0,
@@ -171,7 +171,7 @@ def _assert_video_lasts_as_long_as_the_drive(run_dir: Path) -> None:
 
 
 def test_autonomous_recording_lasts_as_long_as_the_drive(tmp_path: Path) -> None:
-    car_cfg = CarConfig(stream_url="data/videos/4.mp4")
+    car_cfg = CarConfig(stream_url="tests/data/videos/4.mp4")
     source = CarCameraSource(car_cfg, capture_factory=_LiveCapture)
     sink = RCCarActuator(car_cfg, dry_run=True)
     run_dir = make_unique_run_dir(tmp_path, source.name)
@@ -191,7 +191,7 @@ def test_autonomous_recording_lasts_as_long_as_the_drive(tmp_path: Path) -> None
 def test_manual_recording_lasts_as_long_as_the_drive(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(camera_module, "_default_capture_factory", _LiveCapture)
     cfg = load_config(
-        cli_overrides={"runs_dir": str(tmp_path)}, car_overrides={"stream_url": "data/videos/4.mp4"}
+        cli_overrides={"runs_dir": str(tmp_path)}, car_overrides={"stream_url": "tests/data/videos/4.mp4"}
     )
     assert run_terminal_manual(cfg, dry_run=True, max_duration_s=2.4) == 0
     (run_dir,) = tmp_path.iterdir()
@@ -208,7 +208,7 @@ def test_cli_manual_stream_url_and_check() -> None:
             "car",
             "--dry-run",
             "--stream-url",
-            "data/videos/4.mp4",
+            "tests/data/videos/4.mp4",
             "--max-duration",
             "0.2",
             "--no-record",

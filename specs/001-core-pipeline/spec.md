@@ -114,7 +114,7 @@ As the person next to the car, I want commands to stay in range and the car to b
 
 ### Measurable Outcomes
 
-- **SC-001**: A run of `data/videos/4.mp4` gives 818 pictures in both videos and 818 log rows, at the video's size and rate.
+- **SC-001**: A run of `tests/data/videos/4.mp4` gives 818 pictures in both videos and 818 log rows, at the video's size and rate.
 - **SC-002**: With the neutral stages, unpaced processing and recording of that video runs at least twice as fast as its frame rate.
 - **SC-003**: Every command sent and logged is within 0 to 100.
 - **SC-004**: Every run ended early (time limit, stop request, error) sends a neutral stop and leaves readable files.

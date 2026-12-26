@@ -23,7 +23,7 @@ from autonomous_rc_car.core_pipeline.pipeline import Pipeline
 from autonomous_rc_car.core_pipeline.recorder import RunRecorder, make_unique_run_dir
 from autonomous_rc_car.core_pipeline.sources import VideoFileSource
 
-SAMPLE_VIDEO = Path("data/videos/4.mp4")
+SAMPLE_VIDEO = Path("tests/data/videos/4.mp4")
 
 
 class SyntheticSource:

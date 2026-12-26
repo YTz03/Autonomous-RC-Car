@@ -430,7 +430,7 @@ def test_camera_tcp_probe_and_check_car_connection(monkeypatch: pytest.MonkeyPat
 
 def test_camera_source_real_videocapture_closes_without_deadlock() -> None:
     t0 = time.monotonic()
-    cam = CarCameraSource(CarConfig(stream_url="data/videos/4.mp4", stream_timeout_s=1.0))
+    cam = CarCameraSource(CarConfig(stream_url="tests/data/videos/4.mp4", stream_timeout_s=1.0))
     try:
         frame = cam.read()
         assert frame is not None

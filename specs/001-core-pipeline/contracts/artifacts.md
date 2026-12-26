@@ -23,7 +23,7 @@
 ```yaml
 run:
   source: "video"
-  video_path: "data/videos/4.mp4"
+  video_path: "tests/data/videos/4.mp4"
   realtime: false
   max_duration_s: null
   record: true

@@ -9,7 +9,7 @@ docker compose up -d
 docker compose exec app pytest tests/unit/test_room_track.py tests/unit/test_replay.py tests/unit/test_sim_checks.py tests/integration/test_gate2b_sim.py tests/integration/test_full_lap.py -rxs
 ```
 
-Expected: all pass, except two expected failures (xfail): the replay target (80 %) and the lap on `pink`. Add `-s` to see lap times and the replay share.
+Expected: all pass. Add `-s` to see lap times and the replay share.
 
 ## 2. Watch a drive
 

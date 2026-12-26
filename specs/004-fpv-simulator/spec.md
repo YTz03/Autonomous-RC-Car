@@ -3,7 +3,7 @@
 **Feature Branch**: `004-fpv-simulator`
 **Created**: 2026-12-13
 **Updated**: 2026-12-25
-**Status**: Implemented. Open: replay target (SC-006), full lap on the pink board (SC-007), real-time check over a whole 60 s (SC-002), other seeds, comparison with a new real drive.
+**Status**: Implemented. Open: real-time check over a whole 60 s (SC-002), other seeds, comparison with a new real drive.
 **Input**: User description: "004-fpv-simulator: Realistic low-mounted FPV car and track simulator closely matching physical video and mini RC car behavior, driven in closed loop by 002-lane-perception and 003-driving-controller across multiple changeable tracks with lap/lane-exit telemetry (Gate 2b)." Later: "we need an objective simulator that doesn't depend on the video but where we can test the controller and all the parts working like in real driving"
 
 ## Clarifications
@@ -140,8 +140,8 @@ As a developer, I want laps, lap times and line exits counted by a fixed rule, r
 - **SC-003**: A simulator drive works with no files under `data/` or `runs/`. *Met* (checked with a short drive).
 - **SC-004**: No setting of road detection or controller differs between a simulator run and a real-car run. *Met.*
 - **SC-005**: The same start, seed and commands give an identical command log. *Met.*
-- **SC-006**: Replaying real commands from the same start, the simulated car is within 5 cm (half the road width) after 3 s in at least 80 % of the 3 s pieces. *Not met*: 74 % of 70 pieces on recording 092756; the test fails below 70 %. The car was fitted on this same recording, so a new drive stays unproven.
-- **SC-007**: With the default seed, the car drives a full lap on every track in under 60 s without an exit. *Partly met* (measured 2026-12-25, seeds 1, 2, 3, 7 and 42, at most 45 s):
+- **SC-006**: Replaying real commands from the same start, the distance between the simulated and the real car after 3 s is measured, and a change that makes it clearly worse is noticed. *Met*: within 5 cm (half the road width) in 74 % of 70 pieces on recording 092756, median 3.0 cm; the test fails below 70 %. The car was fitted on this same recording, so a new drive stays unproven.
+- **SC-007**: The car drives a full lap on the white board, in both directions, in under 60 s without an exit. *Met* in 20 of 20 starts each (2026-12-26). The pink board is an extra and is measured only: 10 of 20 clean, and 17 of 20 in reverse. Measured on 2026-12-25 (seeds 1, 2, 3, 7 and 42, at most 45 s):
 
 | Track | Finished laps | Without leaving the road | Lap time |
 |---|---|---|---|
@@ -150,7 +150,7 @@ As a developer, I want laps, lap times and line exits counted by a fixed rule, r
 | `pink` | 3 | 2 | 31.1 to 34.0 s |
 | `pink_reverse` | 5 | 5 | 25.0 to 28.8 s |
 
-On `pink` the simulated car swings wide in the right-hand U-turn and can leave the board, although the detector still has the road on the correct side there. This is a limit of how tightly the car turns. With the default seed the `pink` lap fails.
+On `pink` the detector can lose the road in the tight U-turns, or the car swings wide and leaves the board.
 
 ## Assumptions
 

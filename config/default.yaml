@@ -1,54 +1,50 @@
 run:
-  source: "video"
-  video_path: "data/videos/4.mp4"
+  source: video
+  video_path: tests/data/videos/4.mp4
   realtime: false
   max_duration_s: null
   record: true
-  runs_dir: "runs"
-  default_fps: 30.0
-
+  runs_dir: runs
+  default_fps: 25.0
 perception:
-  lane_width_m: 0.30
+  lane_width_m: 0.3
   contrast_threshold: 25.0
   debug_overlay: false
-
 control:
-  max_speed: 70.0
+  max_speed: 70
   max_steer_rate_per_s: 220.0
   max_accel_rate_per_s: 120.0
   max_decel_rate_per_s: 250.0
-  min_confidence: 0.30
+  min_confidence: 0.3
   caution_confidence: 0.65
   straight_speed: 6.0
   corner_speed: 2.1
-  line_distance: 0.30
+  line_distance: 0.3
   line_weight: 12.0
   full_speed_room: 0.14
   corner_ease: 1.25
   brake_distance: 1.6
-
 sim:
-  track: "white"
+  track: white
   width: 640
   height: 360
   fps: 25.0
-  lane_width_m: 0.30
+  lane_width_m: 0.3
   realism: true
   camera_tilt_spread_deg: 1.5
   seed: 42
   max_duration_s: 60.0
-
 car:
-  stream_url: "rtsp://172.16.11.1/live/ch00_1"
-  host: "172.16.11.1"
+  stream_url: rtsp://172.16.11.1/live/ch00_1
+  host: 172.16.11.1
   port: 23458
   send_hz: 20.0
-  watchdog_timeout_s: 0.30
-  stream_timeout_s: 1.50
-  camera_fps: 25.0  # picture rate of the car's camera, used for its videos
+  watchdog_timeout_s: 0.3
+  stream_timeout_s: 1.5
+  camera_fps: 25.0
   stop_burst_count: 10
   stop_burst_interval_s: 0.05
-  packet_base_hex: "ca 47 d5 00 00 00 00 00 66 80 80 80 00 00 80 99"
+  packet_base_hex: ca 47 d5 00 00 00 00 00 66 80 80 80 00 00 80 99
   steer_invert: false
   steer_trim: -21
   steer_center: 128

@@ -28,7 +28,7 @@
 
 ## 4. Options (`GET /api/options`)
 
-- `videos`: `.mp4`, `.avi`, `.mov` files in `data/videos/`
+- `videos`: `.mp4`, `.avi`, `.mov` files in `tests/data/videos/`
 - `tracks`: the four track names, white first
 - `config`: the tunable settings below
 

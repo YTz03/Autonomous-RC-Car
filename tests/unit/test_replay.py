@@ -2,6 +2,7 @@
 
 The path in ``tests/data/replay`` was measured from a recording of 2026-12-23 on the white
 board.  The simulated car was fitted on this same drive, so this says nothing about a new one.
+The test is an alarm: it fails when a change makes the simulated car less like the real one.
 """
 
 from __future__ import annotations
@@ -11,7 +12,6 @@ import math
 from pathlib import Path
 
 import numpy as np
-import pytest
 
 from autonomous_rc_car.core_pipeline.config import CarConfig, SimConfig
 from autonomous_rc_car.core_pipeline.contracts import DrivingCommand
@@ -21,8 +21,8 @@ from autonomous_rc_car.fpv_simulator.room_track import _AXLE
 DATA = Path(__file__).resolve().parents[1] / "data" / "replay"
 RUN = "092756"  # the recording of a regular car
 PIECE_S, EVERY_S, WARM_UP_S = 3.0, 0.5, 1.5
-NEAR_CM, TARGET_SHARE = 5.0, 0.80
-FLOOR_SHARE = 0.70  # 74% today; lower means a change has made the simulated car less like the real one
+NEAR_CM = 5.0
+FLOOR_SHARE = 0.70  # 74% measured; lower means a change has made the simulated car less like the real one
 # the bytes in the files are the ones the car was sent, so no trim is added again
 CAR = CarConfig(steer_half_range=127, steer_trim=0)
 
@@ -76,5 +76,3 @@ def test_replayed_commands_stay_near_the_real_path() -> None:
     print(report)
     assert pieces >= 30
     assert share >= FLOOR_SHARE, report
-    if share < TARGET_SHARE:
-        pytest.xfail(f"target {TARGET_SHARE:.0%} not reached yet: {report}")

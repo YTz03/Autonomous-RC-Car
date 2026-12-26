@@ -17,8 +17,8 @@ Expected: all pass.
 ## 2. Run on the recorded video
 
 ```bash
-docker compose exec app python -m autonomous_rc_car --video data/videos/4.mp4
-docker compose exec app python -m autonomous_rc_car --video data/videos/4.mp4 --debug-overlay
+docker compose exec app python -m autonomous_rc_car --video tests/data/videos/4.mp4
+docker compose exec app python -m autonomous_rc_car --video tests/data/videos/4.mp4 --debug-overlay
 ```
 
 Expected: `overlay.mp4` in the new run folder shows the yellow center line (dashed while remembered), red edges and `RECORDING`; the second run adds the diagnostic text line.

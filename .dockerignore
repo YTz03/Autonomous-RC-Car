@@ -9,7 +9,7 @@ venv
 htmlcov
 runs
 bench
-data/videos
+tests/data/videos
 docs/media
 .idea
 .vscode

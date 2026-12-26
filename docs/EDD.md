@@ -20,7 +20,7 @@ flowchart LR
     E3 --> SIM
     E4 --> SIM
     SIM --> E5["E-5 Sim-to-real check"]
-    VID["data/videos/4.mp4"] --> B1["B-1 Perception benchmark"]
+    VID["tests/data/videos/4.mp4"] --> B1["B-1 Perception benchmark"]
     SIM --> B2["B-2 Simulator laps"]
     B1 --> T["Training (built, one long run done, new scoring not yet run for real)"]
     B2 --> T
@@ -34,7 +34,7 @@ flowchart LR
 | Item | Value |
 |---|---|
 | RC car | Wi-Fi RC car of the course, 2.5 cm wide; no motion sensors; USB only charges |
-| FPV camera | on the car, about 25 pictures/s; `data/videos/4.mp4` is 848×478 at 25.04 fps |
+| FPV camera | on the car, about 25 pictures/s; `tests/data/videos/4.mp4` is 848×478 at 25.04 fps |
 | Link | the car's own Wi-Fi (`172.16.11.1`): video over RTSP (TCP 554), commands over UDP (port 23458) at 20 Hz |
 | Computer | the owner's Mac, running the program in Docker |
 | Boards | a white and a pink board; 10 cm from solid line to solid line |
@@ -46,7 +46,7 @@ The program runs in the project's Docker container (Python 3.11, OpenCV). Every 
 ### 3.3 Datasets
 | ID | Dataset | Content | Use |
 |---|---|---|---|
-| D-1 | Recorded FPV video | `data/videos/4.mp4`, 818 pictures | perception development and B-1 |
+| D-1 | Recorded FPV video | `tests/data/videos/4.mp4`, 818 pictures | perception development and B-1 |
 | D-2 | Hand-marked pictures and clips | `tests/data/road_marks`: dashes and edge lines marked by hand | lane perception tests; the pixel error in B-1 is not computed yet |
 | D-3 | Simulator tracks | `white`, `white_reverse`, `pink`, `pink_reverse` (two boards, both directions) | B-2 |
 | D-4 | Run recordings | folders under `runs/` | B-3, analysis |
@@ -173,10 +173,10 @@ Done by hand. With trained settings accepted, the first drives are careful ones:
 ## 7. Benchmarks
 
 ### B-1 Perception benchmark (real videos)
-Video: `data/videos/4.mp4`.
+Video: `tests/data/videos/4.mp4`.
 
 ```bash
-docker compose exec app python -m autonomous_rc_car --source video --video data/videos/4.mp4
+docker compose exec app python -m autonomous_rc_car --source video --video tests/data/videos/4.mp4
 docker compose exec app pytest tests/integration/test_gate2a_video.py
 ```
 
@@ -271,7 +271,7 @@ The external video is added by hand. Pictures, overlay pictures and log rows hav
 | Step | Time | Content |
 |---|---|---|
 | 1 | 1 min | Problem and architecture (one slide) |
-| 2 | 1 min | Gate 2a: `./drive.sh --source video --video data/videos/4.mp4`, show `overlay.mp4` |
+| 2 | 1 min | Gate 2a: `./drive.sh --source video --video tests/data/videos/4.mp4`, show `overlay.mp4` |
 | 3 | 1 min | Gate 2b: `./drive.sh --web`, simulator on `white`, camera view and map |
 | 4 | 2 min | **Live race**: web app, **Real RC car**, **Start Autonomous**, 60 s, **Stop** |
 | 5 | 1 min | Recorded files (**Runs** tab) and the results table |

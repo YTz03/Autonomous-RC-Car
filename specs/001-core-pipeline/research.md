@@ -4,7 +4,7 @@
 
 ## 1. Video files
 
-- **Decision**: OpenCV with the `mp4v` codec, keeping the source's size and fractional frame rate (`25.04` for `data/videos/4.mp4`).
+- **Decision**: OpenCV with the `mp4v` codec, keeping the source's size and fractional frame rate (`25.04` for `tests/data/videos/4.mp4`).
 - **Rationale**: checked in the project's ARM64 container (OpenCV 4.14.0): `mp4v` gives exact frame counts and rates; `avc1` does not work there.
 - **Alternatives considered**: `ffmpeg` subprocesses (more to manage, little gain).
 

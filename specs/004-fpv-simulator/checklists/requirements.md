@@ -21,7 +21,7 @@
 ## Feature Readiness
 
 - [x] User scenarios cover the main flows
-- [ ] All success criteria met (open: SC-002 whole 60 s, SC-006 replay, SC-007 pink lap)
+- [ ] All success criteria met (open: SC-002 whole 60 s)
 
 ## Notes
 

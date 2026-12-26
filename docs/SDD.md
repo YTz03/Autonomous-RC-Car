@@ -121,8 +121,7 @@ To study an old run, replay its `raw.mp4` in `video` mode.
 │   ├── car_bridge/           # rtsp, camera, protocol, actuator, manual
 │   └── web_app/              # server, session, broadcaster, config_store, runs_store
 │       └── static/           # index.html, app.js, style.css
-├── tests/                    # unit/, integration/, data/replay/
-├── data/videos/              # recordings to replay
+├── tests/                    # unit/, integration/, data/ (replay/, road_marks/, videos/)
 ├── runs/                     # saved runs
 ├── trainings/                # training folders, not in git
 ├── specs/                    # feature specifications 001-007
@@ -292,7 +291,7 @@ The file [config/default.yaml](../config/default.yaml) is the single place for s
 
 | Section | Settings (value in `default.yaml`) |
 |---|---|
-| `run` | `source` video, `video_path` data/videos/4.mp4, `realtime` false, `max_duration_s` null, `record` true, `runs_dir` runs, `default_fps` 30 |
+| `run` | `source` video, `video_path` tests/data/videos/4.mp4, `realtime` false, `max_duration_s` null, `record` true, `runs_dir` runs, `default_fps` 25 |
 | `perception` | `lane_width_m` 0.30, `contrast_threshold` 25, `debug_overlay` false |
 | `control` | `max_speed` 70, `max_steer_rate_per_s` 220, `max_accel_rate_per_s` 120, `max_decel_rate_per_s` 250, `min_confidence` 0.30, `caution_confidence` 0.65, `straight_speed` 6.0, `corner_speed` 2.1, `line_distance` 0.30, `line_weight` 12, `full_speed_room` 0.14, `corner_ease` 1.25, `brake_distance` 1.6 (the last seven are trained, see [EDD §6](EDD.md#6-training-mechanism)) |
 | `sim` | `track` white, `width` 640, `height` 360, `fps` 25, `lane_width_m` 0.30, `realism` true, `camera_tilt_spread_deg` 1.5, `seed` 42, `max_duration_s` 60 |

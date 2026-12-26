@@ -17,7 +17,7 @@ This document describes how the system is tested: the automated tests that exist
 ### 1.3 Testing principles
 1. **Many fast unit tests**, fewer integration tests, few real-car tests.
 2. **No car needed** for automated tests: a stand-in camera and local network sockets take its place.
-3. **Real data:** the provided video `data/videos/4.mp4` and one measured real drive are used as checks.
+3. **Real data:** the provided video `tests/data/videos/4.mp4` and one measured real drive are used as checks.
 4. **Safety first:** stop, watchdog, lost-road stop and dry run have automated tests.
 5. **Everything runs inside the Docker container.** There is no automatic server that runs the tests; run them by hand before a change is accepted.
 
@@ -61,7 +61,7 @@ docker compose exec app pytest --cov=autonomous_rc_car           # coverage
 ### 3.2 Test data
 | Data | Location | Use |
 |---|---|---|
-| Real FPV video | `data/videos/4.mp4` (818 pictures, 848×478) | Gate 2a, pipeline, car loopback |
+| Real FPV video | `tests/data/videos/4.mp4` (818 pictures, 848×478) | Gate 2a, pipeline, car loopback |
 | Measured real drive | `tests/data/replay/092756.csv` | simulator replay check |
 | Drawn roads and floors | made inside the tests (`tests/unit/road_drawing.py` for the road) | lane perception, lap counter |
 | Hand-marked pictures and clips | `tests/data/road_marks` (floor only) | lane perception on real recordings |
@@ -119,7 +119,7 @@ Two tests are marked as expected to fail. They show work that is not finished.
 
 | Test | Why | Note |
 |---|---|---|
-| `test_full_lap.py::test_the_car_drives_a_whole_lap[pink]` | On the pink board the simulated car swings wide in the right-hand U-turn and leaves the board | Strict: if it starts to pass, the suite fails until the mark is removed |
+| `test_full_lap.py::test_the_car_drives_a_whole_lap[pink]` | On the pink board the simulated car swings wide in the right-hand U-turn and leaves the board | Not strict: the lap may pass or fail, because `pink` is not reliable yet. A pass here does not prove it |
 | `test_replay.py::test_replayed_commands_stay_near_the_real_path` | 74 % of the 3 s pieces end within 5 cm of the real car; the target is 80 % | Fails normally below 70 %. The car model was fitted on this same drive |
 
 Tests in `test_rtsp.py` that need to encode video are skipped if ffmpeg cannot do it.

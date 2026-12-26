@@ -13,9 +13,9 @@ def test_load_default_config() -> None:
     # the owner changes config/default.yaml (and 'accept' does): only check that it is valid
     cfg = load_config()
     assert cfg.run.source == "video"
-    assert cfg.run.video_path == "data/videos/4.mp4"
+    assert cfg.run.video_path == "tests/data/videos/4.mp4"
     assert cfg.run.max_duration_s is None
-    assert cfg.run.default_fps == 30.0
+    assert cfg.run.default_fps > 0
     assert cfg.perception.lane_width_m == 0.30
     assert cfg.perception.debug_overlay is False
     assert cfg.control.max_steer_rate_per_s == 220.0
@@ -52,13 +52,13 @@ app:
     )
     cfg = load_config(
         override_path=override,
-        cli_overrides={"video_path": "data/videos/4.mp4"},
+        cli_overrides={"video_path": "tests/data/videos/4.mp4"},
         perception_overrides={"debug_overlay": True},
         control_overrides={"max_accel_rate_per_s": 90.0},
         sim_overrides={"seed": 7},
         car_overrides={"steer_trim": -10},
     )
-    assert cfg.run.video_path == "data/videos/4.mp4"
+    assert cfg.run.video_path == "tests/data/videos/4.mp4"
     assert cfg.run.max_duration_s == 12.5
     assert cfg.run.record is False
     assert cfg.perception.lane_width_m == 0.25
@@ -109,7 +109,7 @@ def test_invalid_configs_fail_fast(tmp_path: Path) -> None:
         load_config(override_path=bad_fps)
 
     missing_vid = tmp_path / "missing_vid.yaml"
-    missing_vid.write_text("run:\n  video_path: data/videos/does_not_exist.mp4\n", encoding="utf-8")
+    missing_vid.write_text("run:\n  video_path: tests/data/videos/does_not_exist.mp4\n", encoding="utf-8")
     with pytest.raises(ConfigError, match="video_path"):
         load_config(override_path=missing_vid)
 

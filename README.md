@@ -117,7 +117,7 @@ Open `http://localhost:8000` on the computer, or `http://<computer-ip>:8000` fro
 
 Analyze a recorded FPV video:
 ```powershell
-docker compose exec app python -m autonomous_rc_car --source video --video data/videos/4.mp4
+docker compose exec app python -m autonomous_rc_car --source video --video tests/data/videos/4.mp4
 ```
 
 Run the test suite:
@@ -193,8 +193,7 @@ autonomous-rc-car/
 │   ├── fpv_simulator/        ← FPV simulator of the two real boards in their rooms
 │   ├── car_bridge/           ← car camera, command sender, manual driving
 │   └── web_app/              ← web server + phone UI
-├── data/videos/4.mp4         ← recorded FPV video
-├── tests/                    ← pytest test-suite
+├── tests/                    ← pytest test-suite; recorded FPV video in data/videos/4.mp4
 ├── runs/                     ← generated run recordings (not in git)
 └── trainings/                ← training folders (not in git)
 ```

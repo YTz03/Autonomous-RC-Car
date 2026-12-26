@@ -218,7 +218,7 @@ The earlier training was removed on 2026-12-24. The new one is built as feature 
 |---|---|---|---|
 | FR-9.1 | A tool tunes controller settings automatically in the simulator (training). | S | Built (`train`, see [EDD §6](EDD.md#6-training-mechanism)). A short trial ran on 2026-12-25 (6.5 min). The 8-hour training of 2026-12-25 recommended keeping the old settings. Its scoring was changed on 2026-12-26: the search learns from all drives together, and settings at least 3 s faster may lose up to 2 clean laps. The new scoring is tested with made-up results only, so it is not yet shown that it finds better settings. No trained settings are in use |
 | FR-9.2 | A tool benchmarks closed-loop performance in the simulator (laps/min, exits, offset statistics). | M | Built as `measure`: per track and in total, finished laps, clean laps, lap times, exits and distance from the middle. Laps per minute are not reported |
-| FR-9.3 | A tool benchmarks perception on real videos. | S | Planned: one test checks detection rate and steadiness on `data/videos/4.mp4`, but there is no benchmark tool |
+| FR-9.3 | A tool benchmarks perception on real videos. | S | Planned: one test checks detection rate and steadiness on `tests/data/videos/4.mp4`, but there is no benchmark tool |
 
 ---
 
@@ -276,7 +276,7 @@ The earlier training was removed on 2026-12-24. The new one is built as feature 
 
 | ID | Criterion | Evidence | State |
 |---|---|---|---|
-| AC-1 | **Gate 2a**: on a provided FPV video, the system shows in real time a yellow center line and Wheel/Speed values. | Live demo + `overlay.mp4` + `log.csv` | Works on `data/videos/4.mp4` |
+| AC-1 | **Gate 2a**: on a provided FPV video, the system shows in real time a yellow center line and Wheel/Speed values. | Live demo + `overlay.mp4` + `log.csv` | Works on `tests/data/videos/4.mp4` |
 | AC-2 | **Gate 2b**: the same controller drives the simulated car for at least 1 lap without exit; simulator pictures resemble the real video. | Live demo + simulator run folder | Partly: `white`, `white_reverse`, `pink_reverse` with the default seed; not `pink` ([new results](../specs/002-lane-perception/research.md#15-results)) |
 | AC-3 | **Pass**: the real car completes 1 lap in < 60 s without leaving the lane, on its own. | Race recording (raw, overlay, CSV) + external video | Open |
 | AC-4 | All races are recorded with original video, overlay video and CSV. | `runs/` folders | Recorder built; no race recorded as evidence yet |

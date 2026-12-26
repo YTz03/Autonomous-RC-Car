@@ -56,7 +56,7 @@ stop() / estop() / close()
 ## 6. Server
 
 ```python
-create_app(session_manager=None, *, runs_dir="runs", videos_dir="data/videos",
+create_app(session_manager=None, *, runs_dir="runs", videos_dir="tests/data/videos",
            config_path="config/default.yaml") -> Flask
 run_web_server(host="0.0.0.0", port=8000) -> int
 ```

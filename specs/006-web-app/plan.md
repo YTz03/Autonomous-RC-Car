@@ -10,7 +10,7 @@ A small Flask server with a plain HTML page. It starts the pipeline in a backgro
 
 **Language/Version**: Python 3.11; plain HTML, CSS and JavaScript (no build step)
 **Primary Dependencies**: Flask, OpenCV, PyYAML
-**Storage**: session settings in memory, saved to `config/default.yaml`; runs under `runs/`, videos in `data/videos/`
+**Storage**: session settings in memory, saved to `config/default.yaml`; runs under `runs/`, videos in `tests/data/videos/`
 **Testing**: pytest with Flask `test_client()` and stand-ins for the car
 **Target Platform**: `autonomous-rc-car` Docker container, port 8000; desktop and phone browsers
 **Project Type**: web application inside the Python package

@@ -12,7 +12,7 @@ Unless said otherwise, results are from 2026-12-24 with today's code and default
 ## 1. Summary
 | Item | Result |
 |---|---|
-| Gate 2a (overlay on real video) | works on `data/videos/4.mp4` in our tests; official pass not recorded |
+| Gate 2a (overlay on real video) | works on `tests/data/videos/4.mp4` in our tests; official pass not recorded |
 | Gate 2b (simulator) | built; clean lap on 3 of 4 tracks with the default seed; official pass not recorded |
 | Pass criterion (1 lap < 60 s, no exit) | met in simulation on 3 of 4 tracks; **not tried on the real car** |
 | Best race: laps in 60 s | no real races yet |
@@ -42,7 +42,7 @@ The simulated car was fitted on the recording that is replayed.
 **Real time (web app in Docker on the owner's Mac, recording on):** a 51 s simulator drive ran at 24.9 pictures/s on average; no picture had been skipped when checked at 35 s. A whole 60 s was not timed.
 
 ## 4. B-1 Perception Benchmark (real video)
-`data/videos/4.mp4` (848×478, 25.04 fps). There is no train/test split and no hand labels.
+`tests/data/videos/4.mp4` (848×478, 25.04 fps). There is no train/test split and no hand labels.
 
 | Pictures | Detection rate (confidence ≥ 0.5) | Median line change between pictures (px) | Center error (px) |
 |---|---|---|---|
