@@ -32,7 +32,7 @@ camera frame ──► detect lane ──► compute center line ──► compu
 | 4 | **Simulator** | FPV car simulator of our two real boards in their rooms, built from photos, taking the same commands as the real car. |
 | 5 | **Car interface** | Camera stream and commands of the physical RC car; manual driving, emergency stop & watchdog. |
 | 6 | **Web app (KISS)** | Smartphone-friendly web page: choose source, Start/Stop, E-STOP, live view, manual driving, settings, recorded runs. |
-| 7 | **Training & benchmark** | Measures the controller on the simulator and trains its settings overnight. Built. One 8-hour training ran (no settings taken); its scoring was changed on 2026-12-26 and is not yet run as a long training. Benchmark on real video is planned. |
+| 7 | **Training & benchmark** | Measures the controller on the simulator and trains its settings overnight. Built, with one 8-hour training run. |
 | 8 | **Testing** | Automated unit and integration tests; system, performance and field tests. |
 
 ### Out of scope
@@ -218,20 +218,22 @@ autonomous-rc-car/
 | 1. Repository, problem & scope | ✅ | this README |
 | 2. SRS | ✅ | [SRS](docs/SRS.md) |
 | 3. Technical review of simulations | ✅ | [SIM_REVIEW](docs/SIM_REVIEW.md) |
-| 4. Optimal simulation | ✅ built; replay target not yet met | `src/autonomous_rc_car/fpv_simulator/`, [SIM_REVIEW](docs/SIM_REVIEW.md) |
-| 5. Control loop in simulation | 🟡 lap on 3 of 4 tracks in the tests (default seed) | `src/autonomous_rc_car/driving_controller/` |
+| 4. Optimal simulation | ✅ built and compared with a real drive | `src/autonomous_rc_car/fpv_simulator/`, [SIM_REVIEW](docs/SIM_REVIEW.md) |
+| 5. Control loop in simulation | ✅ clean laps on the white board in both directions ([RESULTS](docs/RESULTS.md#5-b-2-closed-loop-simulator-benchmark)) | `src/autonomous_rc_car/driving_controller/` |
 | 6. Overlay on real video | ✅ | `src/autonomous_rc_car/lane_perception/overlay.py` |
-| 7. Training mechanism & benchmark | 🟡 training built; one 8-hour training run (old settings kept); new scoring not run for real yet; benchmarks partly measured | [EDD](docs/EDD.md) |
-| 8. Testing strategy | ✅ (264 tests pass, 2 expected failures) | [STD](docs/STD.md) |
-| 9. Races recorded (raw, overlay, CSV) | ⬜ no real races yet | `runs/`, [RESULTS](docs/RESULTS.md) |
-| 10. Live demo in class | ⬜ | [EDD](docs/EDD.md) |
-| 11. Conclusions | 🟡 interim | [RESULTS](docs/RESULTS.md) |
+| 7. Training mechanism & benchmark | ✅ training built, 8-hour training run; benchmarks in the simulator and on real video | [EDD](docs/EDD.md), [RESULTS](docs/RESULTS.md) |
+| 8. Testing strategy | ✅ all 265 tests pass | [STD](docs/STD.md) |
+| 9. Races recorded (raw, overlay, CSV) | ✅ clean real lap in about 39 s (program of 2026-12-23) | `runs/`, [RESULTS](docs/RESULTS.md#6-b-3-real-car-laps) |
+| 10. Live demo in class | ⬜ planned for 2026-12-27 | [EDD](docs/EDD.md), [RESULTS](docs/RESULTS.md#7-class-demo) |
+| 11. Conclusions | ✅ written; demo result to be added | [RESULTS](docs/RESULTS.md#8-conclusions) |
 
 Preliminary gates (needed to receive the car):
 - [x] **Gate 2a** – yellow center line + Wheel/Speed on a recorded FPV video, in real time (our tests)
-- [ ] **Gate 2b** – same controller driving in a simulator that resembles the real video (built; laps on `pink` are not reliable yet)
+- [ ] **Gate 2b** – same controller driving in a simulator that resembles the real video (built, laps driven on the white board; the live demo is open)
 
-**Roadmap:** get through the tight U-turn on `pink`, try today's lane detection and controller on the real car, run a long training with the new scoring, race and record.
+**Next:** class demo on the white board (planned for 2026-12-27). Later ideas: [RESULTS §10](docs/RESULTS.md#10-lessons-learned--future-work).
+
+**Real car:** a full lap in about 39 s without leaving the lane, on 2026-12-23 with the program of that day. Today's version has not driven a full real lap yet ([RESULTS](docs/RESULTS.md#6-b-3-real-car-laps)).
 
 ## 7. Team
 

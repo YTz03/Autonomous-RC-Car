@@ -100,7 +100,7 @@ The first estimate for our simulator was 4.65. Three scores were lowered after b
 
 **Secondary (optional validation):** running the same controller in the **Donkey Car Simulator** to show it works on different visuals. Not done.
 
-**Fidelity must be shown, not assumed:** experiments E-1…E-5 ([EDD](EDD.md)). So far, replaying the commands of a real drive puts the simulated car within 5 cm after 3 s in 74 % of 70 pieces (target 80 %); the car was fitted on that same drive. The visual mask IoU is not measured yet.
+**Fidelity must be shown, not assumed:** experiments E-1…E-5 ([EDD](EDD.md)). So far, replaying the commands of a real drive puts the simulated car within 5 cm after 3 s in 74 % of 70 pieces (median error 3.0 cm); the car was fitted on that same drive. The visual mask IoU is not measured yet.
 
 ## 5. Known limitations of the chosen simulator & mitigations
 | Limitation | Mitigation |

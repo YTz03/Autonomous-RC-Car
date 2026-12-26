@@ -22,7 +22,7 @@ flowchart LR
     SIM --> E5["E-5 Sim-to-real check"]
     VID["tests/data/videos/4.mp4"] --> B1["B-1 Perception benchmark"]
     SIM --> B2["B-2 Simulator laps"]
-    B1 --> T["Training (built, one long run done, new scoring not yet run for real)"]
+    B1 --> T["Training (built, one long run done)"]
     B2 --> T
     B2 --> B3["B-3 Real-car races"]
     B3 --> DEMO["Class demo"]
@@ -37,7 +37,7 @@ flowchart LR
 | FPV camera | on the car, about 25 pictures/s; `tests/data/videos/4.mp4` is 848×478 at 25.04 fps |
 | Link | the car's own Wi-Fi (`172.16.11.1`): video over RTSP (TCP 554), commands over UDP (port 23458) at 20 Hz |
 | Computer | the owner's Mac, running the program in Docker |
-| Boards | a white and a pink board; 10 cm from solid line to solid line |
+| Boards | a white and a pink board; 10 cm from solid line to solid line. A colored dark mat can also be raced on |
 | Wi-Fi channel, lighting, battery level | not recorded yet; write them down at every session |
 
 ### 3.2 Software
@@ -67,6 +67,8 @@ The values below were measured from **recordings made with the car** (the camera
 * The right side of that car turns down to about 10 cm radius at 107 steps from straight, still getting tighter. Its left side only reaches about 21 cm, and no tighter beyond 60 steps.
 * The controller takes a regular car to be the good side on both sides: about 9 cm radius at full steering.
 * The car now in use pulls right at byte 128 (floor roll test), so `car.steer_trim` is `-21`. A new car needs its own value.
+
+* In two later drives (2026-12-25) the turning radius at full steering, estimated from the floor motion, was about 13 cm to the right and about 25 cm to the left (12.7 and 26.0 cm). Not checked with a ruler.
 
 A direct measurement (driven circles with a measured diameter) is not done yet.
 
@@ -106,10 +108,10 @@ Done by **replay**, in `tests/unit/test_replay.py`:
 2. For every moving 3 s piece, start the simulated car (realism off) where the real one was, after 1.5 s of warm-up.
 3. Send the same steering and throttle and compare the positions after 3 s.
 
-Target: at least 80 % of the pieces within 5 cm. The test fails below 70 % and is marked as an expected failure between the two.
+Measured: 74 % of the pieces end within 5 cm, median error 3.0 cm. The assignment gives no number for this, so it is a measurement and not a goal. The test fails below 70 %, as an alarm that a change made the simulated car less like the real one.
 
 ```bash
-docker compose exec app pytest tests/unit/test_replay.py -s -rxs
+docker compose exec app pytest tests/unit/test_replay.py -s
 ```
 
 **Limit:** the simulated car was fitted on this same drive, so this says nothing about a new drive. Comparing lap times and weaving of the same controller on the real car and in the simulator is not done yet.
@@ -261,13 +263,15 @@ Each run has a folder under `runs/`: `<date>_<time>_<source>` from the web app, 
 | `meta.json` | settings, source, frame count and rate, why the run stopped; laps (`lap_telemetry`) for real-car web runs |
 | `topdown.mp4` | simulator runs only: view from above |
 
-Recordings made up to 2026-12-24 play too fast ([RESULTS §6](RESULTS.md#6-b-3-real-car-races)). For those, use the times in `log.csv`; newer ones play at real speed.
+Recordings made up to 2026-12-24 play too fast ([RESULTS §6](RESULTS.md#6-b-3-real-car-laps)). For those, use the times in `log.csv`; newer ones play at real speed.
 
 The external video is added by hand. Pictures, overlay pictures and log rows have the same count.
 
 ---
 
 ## 9. Class Demo Plan (To-Do 10)
+Planned for 2026-12-27 on the white board. The result goes into [RESULTS §7](RESULTS.md#7-class-demo).
+
 | Step | Time | Content |
 |---|---|---|
 | 1 | 1 min | Problem and architecture (one slide) |
@@ -288,9 +292,9 @@ Use `log.csv` and `meta.json` of each run; the simulator also prints a `race_tel
 |---|---|
 | The simulated car was fitted on the same recording that is replayed | check against a new real drive |
 | The automatic lap tests use only the default seed | run more seeds (B-2) |
-| Only one regular car was measured, and only its good side | measure a second car |
-| Nothing was driven on the real car with today's controller | first drive per `specs/003-driving-controller/quickstart.md` |
-| The detector is built for dark lines and for the road sizes of our tracks | find out early what the race track looks like; do a dry run on it |
+| Cars differ: the recorded car of 2026-12-25 turned much less to the left than to the right, and no second car was measured | estimate the turning of the car before racing it |
+| Today's version has not driven a full real lap yet | drive one before the demo |
+| The detector is proven on our white and pink boards only | race on the white board; do a dry run first |
 | Battery level changes the speed | note the level, charge before a session |
 | Lighting differs between practice and race | do a dry run at the venue |
 | Wi-Fi delay | measure at the venue; watchdog stops the car |

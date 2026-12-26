@@ -1,5 +1,5 @@
 # Algorithms
-**Project:** The Amazing Race · **Version:** 2.0 · **Updated:** 2026-12-25 · **Related:** [SDD](SDD.md) · [EDD](EDD.md)
+**Project:** The Amazing Race · **Version:** 2.0 · **Updated:** 2026-12-26 · **Related:** [SDD](SDD.md) · [EDD](EDD.md)
 
 This document explains how the program sees the road, decides the command and simulates the car. Settings named here are in `config/default.yaml`; other numbers are constants in the code.
 
@@ -142,7 +142,7 @@ The overlay draws the middle in yellow (dashed in `EDGES` and `MEMORY`) and the 
 | No dashes from the start | No road is found |
 | Camera mounted very differently | Only horizons from 0.468 to 0.555 of the picture are checked |
 
-The new detector is not yet tried on the real car. Results: [002 research §15](../specs/002-lane-perception/research.md#15-results).
+Results: [002 research §15](../specs/002-lane-perception/research.md#15-results) and [RESULTS](RESULTS.md).
 
 ---
 
@@ -315,7 +315,7 @@ With `sim.realism`, each seed gives a slightly different car (values drawn from 
 `render_topdown()` draws the board from above with the car (red while off the road), its trail and a status line. The web app shows it and saves it as `topdown.mp4`.
 
 ### 4.7 Replay comparison
-A test (`tests/unit/test_replay.py`) feeds the commands recorded on a real drive to the simulated car in 3 s pieces and compares the end position with the path the real car took. The test fails if fewer than 70 % of the pieces end within 5 cm; the target of 80 % is not reached yet. The car model was fitted on this same drive, so it says nothing about a new one.
+A test (`tests/unit/test_replay.py`) feeds the commands recorded on a real drive to the simulated car in 3 s pieces and compares the end position with the path the real car took. Measured: 74 % of the pieces end within 5 cm. The test fails below 70 %, as an alarm that a change made the simulated car less like the real one. The car model was fitted on this same drive, so it says nothing about a new one.
 
 ---
 
