@@ -141,7 +141,7 @@ As a developer, I want laps, lap times and line exits counted by a fixed rule, r
 - **SC-004**: No setting of road detection or controller differs between a simulator run and a real-car run. *Met.*
 - **SC-005**: The same start, seed and commands give an identical command log. *Met.*
 - **SC-006**: Replaying real commands from the same start, the distance between the simulated and the real car after 3 s is measured, and a change that makes it clearly worse is noticed. *Met*: within 5 cm (half the road width) in 74 % of 70 pieces on recording 092756, median 3.0 cm; the test fails below 70 %. The car was fitted on this same recording, so a new drive stays unproven.
-- **SC-007**: The car drives a full lap on the white board, in both directions, in under 60 s without an exit. *Met* in 20 of 20 starts each with the hand-set settings (2026-12-26), and in 19 and 18 of 20 with the settings now in use, which are about 4 s faster per lap (2026-12-27). Measured on 2026-12-25 (seeds 1, 2, 3, 7 and 42, at most 45 s):
+- **SC-007**: The car drives a full lap on the white board, in both directions, in under 60 s without an exit. *Met* in 20 of 20 starts each with the hand-set settings (2026-12-26), and in 20 and 18 of 20 with the settings now in use, which are about 7 s faster per lap (2026-12-27). Measured on 2026-12-25 (seeds 1, 2, 3, 7 and 42, at most 45 s):
 
 | Track | Finished laps | Without leaving the road | Lap time |
 |---|---|---|---|

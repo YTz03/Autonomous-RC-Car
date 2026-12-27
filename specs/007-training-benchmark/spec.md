@@ -3,7 +3,7 @@
 **Feature Branch**: `007-training-benchmark`
 **Created**: 2026-12-25
 **Updated**: 2026-12-26
-**Status**: Built. The first long training (8 hours, 2026-12-25) found no settings worth keeping. A scoring that luck cannot decide (User Story 6) was built on 2026-12-26. The 2.5-hour training of 2026-12-27 with the new scoring found faster settings, and the owner chose the first step towards them ([RESULTS §9](../../docs/RESULTS.md#9-training)). Open: the owner's drives with trained settings (SC-008).
+**Status**: Built. The first long training (8 hours, 2026-12-25) found no settings worth keeping. A scoring that luck cannot decide (User Story 6) was built on 2026-12-26. The 2.5-hour training of 2026-12-27 with the new scoring found faster settings, and the ones two thirds of the way towards the fastest are in use after a separate exam ([RESULTS §9](../../docs/RESULTS.md#9-training)). Open: the owner's drives with trained settings (SC-008).
 **Input**: User description: "lets focus on building the training from scratch"
 
 The training finds better numbers for the driving controller by itself. It drives many laps in the simulator, changes the numbers a little each time, and keeps what works better. The benchmark is the exam: it measures any set of numbers the same way, so that two sets can be compared fairly.

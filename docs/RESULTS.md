@@ -75,7 +75,7 @@ Lap times on the white board, from 5 other starts in each direction, were about 
 **Results**
 * The real car drove a full lap in about 39 s without leaving the lane.
 * The middle line, Wheel and Speed are computed more than twice as fast as the camera delivers pictures.
-* In the simulator, the settings in use gave a clean lap in 37 of 40 starts on the white board, and trained driving is about 4 s faster per lap than the hand-set one (§9).
+* In the simulator, the settings in use gave a clean lap in 38 of 40 starts on the white board, and trained driving is about 7 s faster per lap than the hand-set one (§9).
 * The same detector and controller, with the same settings, are used for the video, the simulator and the real car.
 
 **Limits.** The real lap was driven before the last rebuild of the program (§6).
@@ -83,16 +83,16 @@ Lap times on the white board, from 5 other starts in each direction, were about 
 ## 9. Training
 **2026-12-25, 8 hours.** 2,488 simulated drives. The best settings found and the hand-set ones then drove the same 80 new starts: 61 against 59 clean laps, and 26.4 s against 27.4 s per lap. They had 2 clean laps fewer on one track, where the rule allowed 1, so the hand-set settings were kept. The scoring was then improved: it learns from all drives together, so that luck decides less ([ALGORITHMS §5](ALGORITHMS.md#5-training-parameter-tuning)).
 
-**2026-12-27, 2.5 hours, new scoring.** 896 simulated drives. It found settings that are 4.7 to 10.1 s faster per lap. The owner chose the first and most careful step towards them. A separate exam compared it with the hand-set settings on the same 60 new starts on `white`, `white_reverse` and `pink_reverse`:
+**2026-12-27, 2.5 hours, new scoring.** 896 simulated drives. It found settings that are 4.7 to 10.1 s faster per lap. Two steps towards the fastest ones, one third and two thirds of the way, were compared in a separate exam with the hand-set settings on the same 60 new starts on `white`, `white_reverse` and `pink_reverse`:
 
-| | Hand-set settings | Settings in use |
-|---|---|---|
-| Clean laps | 56 of 60 | 57 of 60 |
-| Finished laps | 58 of 60 | 59 of 60 |
-| Mean lap time, on the 57 starts both finished | 26.7 s | 22.3 s |
-| Clean laps on `white` / `white_reverse` / `pink_reverse`, 20 starts each | 20 / 18 / 18 | 19 / 18 / 20 |
+| | Hand-set settings | One third | Two thirds, in use |
+|---|---|---|---|
+| Clean laps | 56 of 60 | 57 of 60 | 58 of 60 |
+| Finished laps | 58 of 60 | 59 of 60 | 60 of 60 |
+| Mean lap time, on the starts finished with these and the hand-set ones | 26.7 s | 22.3 s | 19.4 s |
+| Clean laps on `white` / `white_reverse` / `pink_reverse`, 20 starts each | 20 / 18 / 18 | 19 / 18 / 20 | 20 / 18 / 20 |
 
-So they are about 4 s faster per lap and about as safe on these tracks. They are tested in the simulator only, not yet on the real car.
+So the settings in use are about 7 s faster per lap and about as safe on these tracks; a difference of one or two clean laps can be luck. They are tested in the simulator only, not yet on the real car.
 
 ## 10. Lessons Learned & Future Work
 **Lessons**

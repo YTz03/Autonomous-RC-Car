@@ -183,7 +183,7 @@ The model (`real_car`) describes a sound 2.5 cm car, measured on recordings. Its
 | Half width | 0.435 H |
 | Delay, steering lag, speed lag | 0.20 s, 0.18 s, 0.22 s |
 | Speed | $v = 33.7\,\text{H/s}\cdot(\text{throttle}/100)^{1.34}\cdot\big(1-0.56\min(1, \lvert\kappa\rvert/\kappa_s)\big)$, $\kappa_s = 0.135$ per H |
-| Speeds used | crawl 1.2 H/s, corner 2.46 H/s, straight 6.23 H/s |
+| Speeds used | crawl 1.2 H/s, corner 2.89 H/s, straight 6.46 H/s |
 | Smallest throttle that moves | 7 % |
 
 ### 3.2 What it learns about this car
@@ -216,7 +216,7 @@ With $m$ = margin / road width per step, the cost of a plan is
 
 $$J = \overline{\text{line\_weight}\,\max(0,\text{line\_distance}-m)^2 + 60\,\max(0,-m)^2} + J_{path} + J_{smooth}$$
 
-`line_weight` (9.586) and `line_distance` (0.263) are settings in `control:`; the 60 is fixed in the code.
+`line_weight` (7.658) and `line_distance` (0.23) are settings in `control:`; the 60 is fixed in the code.
 
 | Term | Weight | Penalises |
 |---|---|---|
@@ -240,7 +240,7 @@ $$v_i = v_{corner} + \text{ease}\,(v_{straight}-v_{corner})$$
 
 $$v_{now} = \min_i\Big(v_i + \frac{d_i}{\text{brake\_distance}\,\tau_v}\Big)$$
 
-($W$ road width, $d_i$ distance to step $i$, $\tau_v$ speed lag.) The settings are `corner_ease` (1.507), `full_speed_room` (0.12) and `brake_distance` (1.413). The speeds are `corner_speed` (2.463) and `straight_speed` (6.226), in camera heights per second. All of them are in `control:`, and the training can change them (§5). So the car slows down before a tight turn (FR-3.3). In `CAUTION` the speed is at most the crawl speed. The throttle comes from the speed model, pushed up a little (at most +20 %) or eased (at most -60 %) while the speed is still wrong, and is capped at `max_speed`.
+($W$ road width, $d_i$ distance to step $i$, $\tau_v$ speed lag.) The settings are `corner_ease` (1.817), `full_speed_room` (0.103) and `brake_distance` (1.247). The speeds are `corner_speed` (2.89) and `straight_speed` (6.461), in camera heights per second. All of them are in `control:`, and the training can change them (§5). So the car slows down before a tight turn (FR-3.3). In `CAUTION` the speed is at most the crawl speed. The throttle comes from the speed model, pushed up a little (at most +20 %) or eased (at most -60 %) while the speed is still wrong, and is capped at `max_speed`.
 
 ### 3.7 Rate limits
 Per second: wheel at most `max_steer_rate_per_s` (220), speed up at most `max_accel_rate_per_s` (120), down at most `max_decel_rate_per_s` (250) (FR-3.5). The fail-safe stop is not limited.
@@ -320,7 +320,7 @@ A test (`tests/unit/test_replay.py`) feeds the commands recorded on a real drive
 
 ## 5. Training (Parameter Tuning)
 
-**Status: built.** A short trial ran in 6.5 minutes on the owner's Mac, and the first long training (8 hours, 2026-12-25) recommended keeping the old settings. The scoring was changed on 2026-12-26. A 2.5-hour training with it on 2026-12-27 found faster settings; the first step towards them is in use, by the owner's choice ([RESULTS §9](RESULTS.md#9-training)). The search changes 7 numbers in `control:`: `straight_speed`, `corner_speed`, `line_distance`, `line_weight`, `full_speed_room`, `corner_ease` and `brake_distance`. `max_speed` keeps its value (FR-026). The road detector, the car model and the online learning of §3.2 are not changed.
+**Status: built.** A short trial ran in 6.5 minutes on the owner's Mac, and the first long training (8 hours, 2026-12-25) recommended keeping the old settings. The scoring was changed on 2026-12-26. A 2.5-hour training with it on 2026-12-27 found faster settings; the ones two thirds of the way towards the fastest are in use, after a separate exam ([RESULTS §9](RESULTS.md#9-training)). The search changes 7 numbers in `control:`: `straight_speed`, `corner_speed`, `line_distance`, `line_weight`, `full_speed_room`, `corner_ease` and `brake_distance`. `max_speed` keeps its value (FR-026). The road detector, the car model and the online learning of §3.2 are not changed.
 
 How the search works, in plain words:
 

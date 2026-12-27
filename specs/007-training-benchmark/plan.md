@@ -1,7 +1,7 @@
 # Implementation Plan: Training and Benchmark
 
 **Branch**: `dev` | **Date**: 2026-12-25 | **Spec**: [spec.md](./spec.md)
-**Status**: Built. The first long training (8 hours, 2026-12-25) found no settings worth keeping. The new scoring (User Story 6) was built on 2026-12-26. The 2.5-hour training of 2026-12-27 with the new scoring found faster settings, and the owner chose the first step towards them ([RESULTS §9](../../docs/RESULTS.md#9-training)).
+**Status**: Built. The first long training (8 hours, 2026-12-25) found no settings worth keeping. The new scoring (User Story 6) was built on 2026-12-26. The 2.5-hour training of 2026-12-27 with the new scoring found faster settings, and the ones two thirds of the way towards the fastest are in use after a separate exam ([RESULTS §9](../../docs/RESULTS.md#9-training)).
 
 ## Summary
 

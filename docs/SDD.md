@@ -293,7 +293,7 @@ The file [config/default.yaml](../config/default.yaml) is the single place for s
 |---|---|
 | `run` | `source` video, `video_path` tests/data/videos/4.mp4, `realtime` false, `max_duration_s` null, `record` true, `runs_dir` runs, `default_fps` 25 |
 | `perception` | `lane_width_m` 0.30, `contrast_threshold` 25, `debug_overlay` false |
-| `control` | `max_speed` 70, `max_steer_rate_per_s` 220, `max_accel_rate_per_s` 120, `max_decel_rate_per_s` 250, `min_confidence` 0.30, `caution_confidence` 0.65, `straight_speed` 6.226, `corner_speed` 2.463, `line_distance` 0.263, `line_weight` 9.586, `full_speed_room` 0.12, `corner_ease` 1.507, `brake_distance` 1.413 (the last seven are trained, see [EDD §6](EDD.md#6-training-mechanism)) |
+| `control` | `max_speed` 70, `max_steer_rate_per_s` 220, `max_accel_rate_per_s` 120, `max_decel_rate_per_s` 250, `min_confidence` 0.30, `caution_confidence` 0.65, `straight_speed` 6.461, `corner_speed` 2.89, `line_distance` 0.23, `line_weight` 7.658, `full_speed_room` 0.103, `corner_ease` 1.817, `brake_distance` 1.247 (the last seven are trained, see [EDD §6](EDD.md#6-training-mechanism)) |
 | `sim` | `track` white, `width` 640, `height` 360, `fps` 25, `lane_width_m` 0.30, `realism` true, `camera_tilt_spread_deg` 1.5, `seed` 42, `max_duration_s` 60 |
 | `car` link | `stream_url` rtsp://172.16.11.1/live/ch00_1, `host` 172.16.11.1, `port` 23458, `send_hz` 20, `watchdog_timeout_s` 0.30, `stream_timeout_s` 1.50, `camera_fps` 25, `stop_burst_count` 10, `stop_burst_interval_s` 0.05, `packet_base_hex` |
 | `car` steering | `steer_invert` false, `steer_trim` -21, `steer_center` 128, `steer_half_range` 127, `steer_min_byte` 0, `steer_max_byte` 255 |

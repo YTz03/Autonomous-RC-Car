@@ -152,7 +152,7 @@ Priority: **M** = Must (needed to pass), **S** = Should (needed to compete well)
 | FR-3.6 | The same controller code and settings are used for video, simulator and real car. | M | Done |
 | FR-3.7 | Compensate for the delay from picture to steering. | S | Done: it plans from where the car will be |
 | FR-3.8 | The maximum speed can be changed without code changes. | S | Partly: set in the web app or the config file before a run, not during an autonomous run |
-| FR-3.9 | Choose a line over the road ahead that keeps all four wheels between the solid lines. | M | Partly: 37 of 40 starts on the white board in the simulator; real car: see AC-3 |
+| FR-3.9 | Choose a line over the road ahead that keeps all four wheels between the solid lines. | M | Partly: 38 of 40 starts on the white board in the simulator; real car: see AC-3 |
 | FR-3.10 | Start every run from a regular car and learn weak sides, drift and speed while driving. | S | Partly: tested in simulation; today's version has not been tried on a second real car |
 
 ### FR-4 Overlay & display
@@ -216,7 +216,7 @@ The earlier training was removed on 2026-12-24. The new one is built as feature 
 
 | ID | Requirement | Pri | Status |
 |---|---|---|---|
-| FR-9.1 | A tool tunes controller settings automatically in the simulator (training). | S | Built (`train`, see [EDD §6](EDD.md#6-training-mechanism)). A short trial ran on 2026-12-25 (6.5 min). The 8-hour training of 2026-12-25 recommended keeping the old settings. Its scoring was changed on 2026-12-26: the search learns from all drives together, and settings at least 3 s faster may lose up to 2 clean laps. The 2.5-hour training of 2026-12-27 found faster settings. By the owner's choice the first step towards them is in use, after a separate exam on `white`, `white_reverse` and `pink_reverse` (57 against 56 of 60 clean laps, about 4 s faster per lap); not yet driven on the real car |
+| FR-9.1 | A tool tunes controller settings automatically in the simulator (training). | S | Built (`train`, see [EDD §6](EDD.md#6-training-mechanism)). A short trial ran on 2026-12-25 (6.5 min). The 8-hour training of 2026-12-25 recommended keeping the old settings. Its scoring was changed on 2026-12-26: the search learns from all drives together, and settings at least 3 s faster may lose up to 2 clean laps. The 2.5-hour training of 2026-12-27 found faster settings. The ones two thirds of the way towards the fastest are in use, after a separate exam on `white`, `white_reverse` and `pink_reverse` (58 against 56 of 60 clean laps, about 7 s faster per lap); not yet driven on the real car |
 | FR-9.2 | A tool benchmarks closed-loop performance in the simulator (laps/min, exits, offset statistics). | M | Built as `measure`: per track and in total, finished laps, clean laps, lap times, exits and distance from the middle. Laps per minute are not reported |
 | FR-9.3 | A tool benchmarks perception on real videos. | S | Planned: one test checks detection rate and steadiness on `tests/data/videos/4.mp4`, but there is no benchmark tool |
 
@@ -277,7 +277,7 @@ The earlier training was removed on 2026-12-24. The new one is built as feature 
 | ID | Criterion | Evidence | State |
 |---|---|---|---|
 | AC-1 | **Gate 2a**: on a provided FPV video, the system shows in real time a yellow center line and Wheel/Speed values. | Live demo + `overlay.mp4` + `log.csv` | Works on `tests/data/videos/4.mp4` |
-| AC-2 | **Gate 2b**: the same controller drives the simulated car for at least 1 lap without exit; simulator pictures resemble the real video. | Live demo + simulator run folder | Laps without exit driven on the white board in both directions, 37 of 40 starts with the settings in use ([RESULTS](RESULTS.md)); the live demo is open |
+| AC-2 | **Gate 2b**: the same controller drives the simulated car for at least 1 lap without exit; simulator pictures resemble the real video. | Live demo + simulator run folder | Laps without exit driven on the white board in both directions, 38 of 40 starts with the settings in use ([RESULTS](RESULTS.md)); the live demo is open |
 | AC-3 | **Pass**: the real car completes 1 lap in < 60 s without leaving the lane, on its own. | Race recording (raw, overlay, CSV) + external video | Reached once: about 39 s, no exit (2026-12-23, program of that day, [RESULTS](RESULTS.md#6-b-3-real-car-laps)); no external video. Today's version has not driven a full real lap yet |
 | AC-4 | All races are recorded with original video, overlay video and CSV. | `runs/` folders | Done for the clean real lap: `raw.mp4`, `log.csv`, and `overlay.mp4`, which was made afterwards from the raw video |
 | AC-5 | A non-CS student can install and run the system from the README. | Usability test US-01 ([STD](STD.md)) | Open |
