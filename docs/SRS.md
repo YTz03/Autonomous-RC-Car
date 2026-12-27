@@ -204,10 +204,10 @@ Recording can be switched off (`run.record`, `--no-record`).
 | ID | Requirement | Pri | Status |
 |---|---|---|---|
 | FR-8.1 | Serve a web page usable on a phone browser on the same network. | M | Partly: built for phone and desktop; no recorded check on a real phone with the real car |
-| FR-8.2 | Let the user select the source (simulator, recording, real car) and track, and Start/Stop a run. | M | Done |
+| FR-8.2 | Let the user select the source (simulator, recording, real car) and track, set an optional time limit, and Start/Stop a run. | M | Done |
 | FR-8.3 | Show the live overlay stream, and for the simulator the map from above. | S | Done |
 | FR-8.4 | Show a large, always-visible **E-STOP** button. | M | Done |
-| FR-8.5 | Offer settings (maximum speed, debug overlay, recording) with apply for the session, save to `config/default.yaml` and reset; offer steering trim and speed cap for manual driving. | S | Done |
+| FR-8.5 | Offer settings (maximum speed for autonomous and manual driving, steering trim, debug overlay, recording) that apply for the session, with save to `config/default.yaml` and reset. | S | Done |
 | FR-8.6 | Display FPS, Wheel, Speed, confidence, timer, laps and exits. | S | Done |
 | FR-8.7 | List recorded runs and allow downloading their files. | C | Done |
 

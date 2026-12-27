@@ -21,6 +21,6 @@ Laptop: `http://localhost:8000`. Phone on the same Wi-Fi: `http://<your-mac-ip>:
 
 1. **Autonomous**: keep the simulator, pick a track, tap **Start Autonomous**. Check the banner, camera view, map and numbers. Other sources: a recording (nothing is steered) or the real car (**Check Car**, **Dry-Run**).
 2. **E-STOP**: tap it (or press `Space`) during the run.
-3. **Manual**: **Enter Manual Mode**, hold `W`/`A`/`S`/`D` or the pads; adjust trim and speed cap; **Save to Config** to keep them.
-4. **Tuning**: change Max Speed, **Apply (Session)**, **Save to Config** or **Reset**.
+3. **Manual**: **Enter Manual Mode**, hold `W`/`A`/`S`/`D` or the pads.
+4. **Tuning**: change Max Speed or Steering Trim and tap **Apply (Session)** (also in manual mode), **Save to Config** to keep it, or **Reset**.
 5. **Runs**: **Refresh Runs**, download `overlay.mp4`, `raw.mp4`, `topdown.mp4`, `log.csv`, `meta.json`.

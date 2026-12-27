@@ -128,9 +128,6 @@ def test_web_api_manual_config_save_and_runs_downloads(tmp_path: Path) -> None:
         r_trim = client.post("/api/manual/trim", json={"steer_trim": -14})
         assert r_trim.status_code == 200 and r_trim.get_json()["steer_trim"] == -14
 
-        r_cap = client.post("/api/manual/speed-cap", json={"speed_cap_pct": 60.0})
-        assert r_cap.status_code == 200 and r_cap.get_json()["manual_speed_cap"] == 60.0
-
         assert client.post("/api/stop").status_code == 200
         assert sinks[0].closed == 1
 
@@ -176,17 +173,18 @@ def test_web_api_config_reset_syncs_manual_and_saves_toggles(tmp_path: Path) -> 
         assert "KeyW" in js
         assert "updateUI(snap)" in js
 
-        # While in MANUAL, reset restores live trim & speed cap to YAML defaults
+        # While in MANUAL, reset restores live trim & max speed to YAML defaults
         assert client.post("/api/manual/start", json={"dry_run": True, "no_camera": True}).status_code == 200
         assert client.post("/api/manual/input", json={"wheel": 15.0, "speed": 40.0}).status_code == 200
         assert client.post("/api/manual/trim", json={"steer_trim": 10}).status_code == 200
-        assert client.post("/api/manual/speed-cap", json={"speed_cap_pct": 85.0}).status_code == 200
+        assert client.post("/api/config", json={"control.max_speed": 85.0}).status_code == 200
 
         r_reset = client.post("/api/config/reset")
         assert r_reset.status_code == 200
         state = client.get("/api/state").get_json()
         assert state["steer_trim"] == -21
-        assert state["manual_speed_cap"] == 40.0
+        assert state["max_speed"] == 70.0
+        assert client.post("/api/manual/input", json={"speed": 100.0}).get_json()["speed"] == 70.0
         r_stop = client.post("/api/stop")
         assert r_stop.status_code == 200 and r_stop.get_json()["mode"] == "IDLE"
         assert client.post("/api/manual/start", json={"dry_run": True, "no_camera": True}).status_code == 200

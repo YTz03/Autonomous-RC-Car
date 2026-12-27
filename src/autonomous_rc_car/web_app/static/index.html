@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Autonomous RC Car</title>
-  <link rel="stylesheet" href="/static/style.css?v=3" />
+  <link rel="stylesheet" href="/static/style.css?v=4" />
 </head>
 <body>
   <header class="topbar">
@@ -60,6 +60,9 @@
         <label id="wrapVideo" class="hidden">Video File
           <select id="autoVideo"></select>
         </label>
+        <label>Stop after (seconds)
+          <input id="autoMaxDuration" type="number" inputmode="decimal" min="1" step="any" placeholder="Empty: no limit" />
+        </label>
         <label class="check-row"><input id="autoRecord" type="checkbox" checked /> Record Run</label>
         <label class="check-row"><input id="autoDebug" type="checkbox" /> Debug Overlay</label>
         <label id="wrapDryRun" class="check-row hidden"><input id="autoDryRun" type="checkbox" /> Dry-Run (0 UDP)</label>
@@ -90,28 +93,21 @@
         </div>
       </div>
 
-      <div class="sliders">
-        <label>Steering Trim: <strong id="lblTrim">-21</strong>
-          <input id="sliderTrim" type="range" min="-64" max="64" step="1" value="-21" />
-        </label>
-        <label>Manual Speed Cap: <strong id="lblCap">40%</strong>
-          <input id="sliderCap" type="range" min="5" max="100" step="5" value="40" />
-        </label>
-      </div>
-      <div class="btn-row">
-        <button id="btnSaveTrim" class="btn btn-outline" type="button">Save to Config</button>
-      </div>
+      <p class="hint">Speed and steering trim are in <strong>Tuning</strong>. They can be changed while driving by hand.</p>
     </section>
 
     <section id="tab-tuning" class="panel">
-      <p class="hint">Changes are session-only until you click <strong>Save to Config</strong>.</p>
+      <p class="hint"><strong>Apply (Session)</strong> uses the values until the app restarts, <strong>Save to Config</strong> keeps them.</p>
       <div class="sliders">
-        <label>Max Speed (%): <strong id="lblMaxSpeed">70</strong>
+        <label>Max Speed, autonomous and manual: <strong id="lblMaxSpeed">70%</strong>
           <input id="cfgMaxSpeed" type="range" min="15" max="100" step="1" value="70" />
+        </label>
+        <label>Steering Trim: <strong id="lblTrim">0</strong>
+          <input id="sliderTrim" type="range" min="-64" max="64" step="1" value="0" />
         </label>
       </div>
       <div class="btn-row">
-        <button id="btnApplyConfig" class="btn btn-primary" type="button">Apply (Session)</button>
+        <button id="btnApplyConfig" class="btn btn-primary" type="button" disabled>Apply (Session)</button>
         <button id="btnSaveConfig" class="btn btn-outline" type="button">Save to Config</button>
         <button id="btnResetConfig" class="btn btn-secondary" type="button">Reset</button>
       </div>
@@ -125,6 +121,6 @@
     </section>
   </main>
 
-  <script src="/static/app.js?v=5"></script>
+  <script src="/static/app.js?v=8"></script>
 </body>
 </html>

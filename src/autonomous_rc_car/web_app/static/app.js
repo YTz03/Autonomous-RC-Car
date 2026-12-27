@@ -2,7 +2,8 @@
   const $ = (id) => document.getElementById(id);
 
   let currentMode = "IDLE";
-  let manualSpeedCap = 40;
+  let maxSpeed = 0;
+  let tuningEdited = false; // a slider was moved but not applied yet
   const held = { w: false, s: false, a: false, d: false };
   let keepaliveTimer = null;
 
@@ -76,7 +77,7 @@
 
   function updateUI(snap) {
     currentMode = snap.mode || "IDLE";
-    manualSpeedCap = snap.manual_speed_cap ?? 40;
+    maxSpeed = snap.max_speed ?? 0;
     const badge = $("modeBadge");
     badge.textContent = currentMode;
     badge.className = `badge badge-${currentMode.toLowerCase()}`;
@@ -87,15 +88,9 @@
     $("tSpeed").textContent = `${Number(snap.speed ?? 0).toFixed(0)}%`;
     $("tConf").textContent = Number(snap.confidence || 0).toFixed(2);
     $("tTime").textContent = `${Number(snap.elapsed_s || 0).toFixed(1)}s`;
-    $("tLaps").textContent = `${snap.laps_completed || 0} / ${snap.lane_exits || 0}`;
-    if (document.activeElement !== $("sliderTrim")) {
-      $("lblTrim").textContent = String(snap.steer_trim ?? 0);
-      $("sliderTrim").value = String(snap.steer_trim ?? 0);
-    }
-    if (document.activeElement !== $("sliderCap")) {
-      $("lblCap").textContent = `${manualSpeedCap}%`;
-      $("sliderCap").value = String(manualSpeedCap);
-    }
+    $("tLaps").textContent = `${snap.laps_completed || 0} / ${snap.lane_exits ?? "–"}`;
+    if (currentMode === "AUTONOMOUS") tuningEdited = false; // show what the run really uses
+    if (!tuningEdited) showTuning(maxSpeed, snap.steer_trim ?? 0);
 
     showError(snap.error || "");
     showSource(snap);
@@ -108,6 +103,10 @@
     $("btnStopAuto").disabled = !isAuto;
     $("btnStartManual").disabled = locked;
     $("btnStopManual").disabled = !isManual;
+    ["cfgMaxSpeed", "sliderTrim", "btnSaveConfig", "btnResetConfig"].forEach((id) => {
+      $(id).disabled = isAuto;
+    });
+    $("btnApplyConfig").disabled = isAuto || !tuningEdited;
 
     document.querySelectorAll(".tab-btn").forEach((b) => {
       if (isAuto && b.dataset.tab === "manual") b.disabled = true;
@@ -126,9 +125,9 @@
     let speed = 0.0;
     let reverse = false;
     if (held.w && !held.s) {
-      speed = manualSpeedCap;
+      speed = maxSpeed;
     } else if (held.s && !held.w) {
-      speed = manualSpeedCap;
+      speed = maxSpeed;
       reverse = true;
     }
     return { wheel, speed, reverse };
@@ -238,32 +237,28 @@
     }
   }
 
+  function showTuning(speed, trim) {
+    $("cfgMaxSpeed").value = String(speed);
+    $("lblMaxSpeed").textContent = `${speed}%`;
+    $("sliderTrim").value = String(trim);
+    $("lblTrim").textContent = String(trim);
+  }
+
   function collectTuningPayload() {
-    const payload = {
+    return {
+      "control.max_speed": parseFloat($("cfgMaxSpeed").value),
+      "car.steer_trim": parseInt($("sliderTrim").value, 10),
       "perception.debug_overlay": $("autoDebug").checked,
       "run.record": $("autoRecord").checked,
     };
-    if ($("cfgMaxSpeed")) payload["control.max_speed"] = parseFloat($("cfgMaxSpeed").value);
-    return payload;
   }
 
   function applyConfigInputs(cfg) {
-    if ($("cfgMaxSpeed") && $("lblMaxSpeed")) {
-      $("cfgMaxSpeed").value = cfg.control.max_speed;
-      $("lblMaxSpeed").textContent = cfg.control.max_speed;
-    }
+    tuningEdited = false;
+    $("btnApplyConfig").disabled = true;
+    showTuning(cfg.control.max_speed, cfg.car.steer_trim);
     $("autoDebug").checked = Boolean(cfg.perception.debug_overlay);
     $("autoRecord").checked = Boolean(cfg.run.record);
-    if (cfg.car) {
-      if ($("sliderTrim") && $("lblTrim") && document.activeElement !== $("sliderTrim")) {
-        $("sliderTrim").value = String(cfg.car.steer_trim ?? 0);
-        $("lblTrim").textContent = String(cfg.car.steer_trim ?? 0);
-      }
-      if ($("sliderCap") && $("lblCap") && document.activeElement !== $("sliderCap")) {
-        $("sliderCap").value = String(cfg.car.manual_speed_pct ?? 40);
-        $("lblCap").textContent = `${cfg.car.manual_speed_pct ?? 40}%`;
-      }
-    }
   }
 
   async function init() {
@@ -295,6 +290,11 @@
     });
 
     $("btnStartAuto").addEventListener("click", async () => {
+      const limit = $("autoMaxDuration");
+      if (!limit.checkValidity()) {
+        showError("Stop after: enter a number of seconds, at least 1, or leave it empty.");
+        return;
+      }
       try {
         const snap = await api("/api/autonomous/start", "POST", {
           source: $("autoSource").value,
@@ -304,6 +304,7 @@
           debug_overlay: $("autoDebug").checked,
           dry_run: $("autoDryRun").checked,
           realtime: true,
+          max_duration_s: limit.value ? Number(limit.value) : null,
         });
         updateUI(snap);
       } catch (e) {
@@ -327,22 +328,19 @@
     bindTouchPad("padFwd", "w");
     bindTouchPad("padRev", "s");
 
-    $("sliderTrim").addEventListener("input", (e) => {
-      const val = parseInt(e.target.value, 10);
-      $("lblTrim").textContent = String(val);
-      api("/api/manual/trim", "POST", { steer_trim: val }).catch((err) => showError(err.message));
+    ["cfgMaxSpeed", "sliderTrim"].forEach((id) => {
+      $(id).addEventListener("input", () => {
+        tuningEdited = true;
+        $("btnApplyConfig").disabled = false;
+        $("lblMaxSpeed").textContent = `${$("cfgMaxSpeed").value}%`;
+        $("lblTrim").textContent = $("sliderTrim").value;
+      });
     });
 
-    $("sliderCap").addEventListener("input", (e) => {
-      const val = parseFloat(e.target.value);
-      $("lblCap").textContent = `${val}%`;
-      api("/api/manual/speed-cap", "POST", { speed_cap_pct: val }).catch((err) => showError(err.message));
-    });
-
-    $("btnSaveTrim").addEventListener("click", async () => {
+    $("btnApplyConfig").addEventListener("click", async () => {
       try {
-        await api("/api/config/save", "POST");
-        showToast("Saved to config/default.yaml");
+        applyConfigInputs(await api("/api/config", "POST", collectTuningPayload()));
+        showToast("Applied until the app restarts");
       } catch (e) {
         showError(e.message);
       }
@@ -359,16 +357,6 @@
       }
     });
 
-    $("btnApplyConfig").addEventListener("click", async () => {
-      try {
-        const cfg = await api("/api/config", "POST", collectTuningPayload());
-        applyConfigInputs(cfg);
-        showToast("Applied session tuning");
-      } catch (e) {
-        showError(e.message);
-      }
-    });
-
     $("btnResetConfig").addEventListener("click", async () => {
       try {
         const cfg = await api("/api/config/reset", "POST");
@@ -377,10 +365,6 @@
       } catch (e) {
         showError(e.message);
       }
-    });
-
-    $("cfgMaxSpeed").addEventListener("input", (e) => {
-      $("lblMaxSpeed").textContent = e.target.value;
     });
 
     $("btnRefreshRuns").addEventListener("click", loadRuns);

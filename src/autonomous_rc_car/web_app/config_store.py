@@ -76,7 +76,6 @@ class ConfigStore:
             },
             "car": {
                 "steer_trim": cfg.car.steer_trim,
-                "manual_speed_pct": cfg.car.manual_speed_pct,
             },
             "dirty": dirty,
         }

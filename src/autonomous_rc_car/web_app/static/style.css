@@ -145,8 +145,8 @@ body {
 }
 label { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; color: var(--muted); }
 .check-row { flex-direction: row; align-items: center; gap: 8px; color: var(--text); }
-select, input[type="range"] { width: 100%; }
-select {
+select, input[type="range"], input[type="number"] { width: 100%; }
+select, input[type="number"] {
   background: #111620;
   color: var(--text);
   border: 1px solid var(--border);

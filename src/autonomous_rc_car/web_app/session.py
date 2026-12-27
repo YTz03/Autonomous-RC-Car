@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 import math
 from pathlib import Path
 import queue
@@ -81,7 +82,7 @@ class SessionManager:
         self._start_wall = 0.0
         self._elapsed_s = 0.0
         self._laps_completed = 0
-        self._lane_exits = 0
+        self._lane_exits: int | None = None  # only the simulator can count them
 
         self._worker: threading.Thread | None = None
         self._camera_thread: threading.Thread | None = None
@@ -107,11 +108,6 @@ class SessionManager:
                 if self._manual_session is not None
                 else int(cfg.car.steer_trim)
             )
-            cap = (
-                self._manual_session.speed_cap_pct
-                if self._manual_session is not None
-                else float(cfg.car.manual_speed_pct)
-            )
             return {
                 "mode": self._mode,
                 "source": self._source,
@@ -127,7 +123,7 @@ class SessionManager:
                 "laps_completed": self._laps_completed,
                 "lane_exits": self._lane_exits,
                 "steer_trim": trim,
-                "manual_speed_cap": round(cap, 1),
+                "max_speed": round(cfg.control.max_speed, 1),
                 "camera_active": self._camera_active,
                 "dry_run": self._dry_run,
                 "run_dir": self._run_dir,
@@ -236,16 +232,17 @@ class SessionManager:
             sink: CommandSink | None = None
             recorder: RunRecorder | None = None
             run_dir_str: str | None = None
+            # one rule for every source: only a limit that was asked for ends the run
+            time_limit = cfg.run.max_duration_s
             try:
                 if source_name == "sim":
-                    sim_instance = make_simulator(cfg.sim, cfg.car, draw_ahead=realtime)
+                    sim_cfg = replace(cfg.sim, max_duration_s=math.inf if time_limit is None else time_limit)
+                    sim_instance = make_simulator(sim_cfg, cfg.car, draw_ahead=realtime)
                     source = sim_instance
                     sink = sim_instance
-                    effective_max_dur = max_dur if max_dur is not None else cfg.sim.max_duration_s
                 elif source_name == "car":
                     source = self._camera_factory(cfg.car)
                     sink = self._actuator_factory(cfg.car, dry_run)
-                    effective_max_dur = cfg.run.max_duration_s
                 else:
                     source = VideoFileSource(
                         path=cfg.run.video_path,
@@ -253,7 +250,6 @@ class SessionManager:
                         default_fps=cfg.run.default_fps,
                     )
                     sink = NullCommandSink()
-                    effective_max_dur = cfg.run.max_duration_s
 
                 if cfg.run.record:
                     label = f"{source.name}_{cfg.sim.track}" if sim_instance is not None else source.name
@@ -310,7 +306,7 @@ class SessionManager:
             self._start_wall = time.monotonic()
             self._elapsed_s = 0.0
             self._laps_completed = 0
-            self._lane_exits = 0
+            self._lane_exits = 0 if source_name == "sim" else None
 
             def _on_frame(
                 vis: Any,
@@ -351,7 +347,7 @@ class SessionManager:
                 control=DrivingController(cfg.control, real_car(cfg.car)),
                 overlay=LaneOverlayRenderer(debug_overlay=cfg.perception.debug_overlay, source=source.name),
                 recorder=recorder,
-                max_duration_s=effective_max_dur,
+                max_duration_s=time_limit,
                 default_fps=cfg.run.default_fps,
                 frame_callback=_on_frame,
                 realtime_fps=pace_fps,
@@ -402,7 +398,8 @@ class SessionManager:
 
             cfg = self.config_store.load_effective()
             actuator = self._actuator_factory(cfg.car, bool(dry_run))
-            session = ManualDriveSession(cfg.car, actuator)
+            # driving by hand has the same top speed as driving alone
+            session = ManualDriveSession(replace(cfg.car, manual_speed_pct=cfg.control.max_speed), actuator)
 
             camera: FrameSource | None = None
             cam_err: str | None = None
@@ -432,7 +429,7 @@ class SessionManager:
             self._start_wall = time.monotonic()
             self._elapsed_s = 0.0
             self._laps_completed = 0
-            self._lane_exits = 0
+            self._lane_exits = None
 
             def _manual_loop() -> None:
                 try:
@@ -525,21 +522,6 @@ class SessionManager:
         self._emit_snapshot(force=True)
         return self.snapshot()
 
-    def set_manual_speed_cap(self, speed_cap_pct: float) -> dict[str, Any]:
-        """Update session manual speed cap and apply live if in MANUAL mode."""
-        cap = float(speed_cap_pct)
-        if not math.isfinite(cap) or cap < 5.0 or cap > 100.0:
-            raise ValueError("speed_cap_pct must be in [5.0, 100.0]")
-
-        with self._lock:
-            if self._mode == "AUTONOMOUS":
-                raise SessionConflictError("Cannot adjust speed cap while AUTONOMOUS is active.")
-            self.config_store.update_session({"car.manual_speed_pct": cap})
-            if self._mode == "MANUAL" and self._manual_session is not None:
-                self._manual_session.set_speed_cap(cap)
-        self._emit_snapshot(force=True)
-        return self.snapshot()
-
     def update_config(self, updates: dict[str, Any]) -> dict[str, Any]:
         """Validate and apply session-only config updates (blocked while AUTONOMOUS)."""
         with self._lock:
@@ -549,8 +531,8 @@ class SessionManager:
             if self._mode == "MANUAL" and self._manual_session is not None:
                 if self._manual_session.steer_trim != cfg.car.steer_trim:
                     self._manual_session.set_trim(cfg.car.steer_trim)
-                if self._manual_session.speed_cap_pct != cfg.car.manual_speed_pct:
-                    self._manual_session.set_speed_cap(cfg.car.manual_speed_pct)
+                if self._manual_session.speed_cap_pct != cfg.control.max_speed:
+                    self._manual_session.set_speed_cap(cfg.control.max_speed)
             tunable = self.config_store.get_tunable_dict()
         self._emit_snapshot(force=True)
         return tunable
@@ -572,7 +554,7 @@ class SessionManager:
             cfg = self.config_store.reset_session()
             if self._mode == "MANUAL" and self._manual_session is not None:
                 self._manual_session.set_trim(cfg.car.steer_trim)
-                self._manual_session.set_speed_cap(cfg.car.manual_speed_pct)
+                self._manual_session.set_speed_cap(cfg.control.max_speed)
             tunable = self.config_store.get_tunable_dict()
         self._emit_snapshot(force=True)
         return tunable

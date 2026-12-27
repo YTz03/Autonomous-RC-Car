@@ -46,7 +46,7 @@ SessionManager(config_store=None, broadcaster=None, runs_store=None, map_broadca
 snapshot() / subscribe_events() / unsubscribe_events(q) / check_car()
 start_autonomous(req) / start_manual(*, dry_run=False, no_camera=False)
 send_manual_input(wheel, speed, *, reverse=False)
-set_manual_trim(steer_trim) / set_manual_speed_cap(speed_cap_pct)
+set_manual_trim(steer_trim)
 update_config(updates) / save_config() / reset_config()
 stop() / estop() / close()
 ```

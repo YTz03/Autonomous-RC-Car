@@ -297,7 +297,7 @@ The file [config/default.yaml](../config/default.yaml) is the single place for s
 | `sim` | `track` white, `width` 640, `height` 360, `fps` 25, `lane_width_m` 0.30, `realism` true, `camera_tilt_spread_deg` 1.5, `seed` 42, `max_duration_s` 60 |
 | `car` link | `stream_url` rtsp://172.16.11.1/live/ch00_1, `host` 172.16.11.1, `port` 23458, `send_hz` 20, `watchdog_timeout_s` 0.30, `stream_timeout_s` 1.50, `camera_fps` 25, `stop_burst_count` 10, `stop_burst_interval_s` 0.05, `packet_base_hex` |
 | `car` steering | `steer_invert` false, `steer_trim` -21, `steer_center` 128, `steer_half_range` 127, `steer_min_byte` 0, `steer_max_byte` 255 |
-| `car` throttle and manual | `throttle_stop` 128, `throttle_deadband` 138, `throttle_max` 180, `manual_speed_pct` 40, `manual_idle_timeout_s` 0.45 |
+| `car` throttle and manual | `throttle_stop` 128, `throttle_deadband` 138, `throttle_max` 180, `manual_speed_pct` 40 (terminal manual mode only), `manual_idle_timeout_s` 0.45 |
 
 `sim.fps` is checked but not used: the simulator runs at the camera's rate of 24.8 pictures per second.
 
@@ -317,9 +317,9 @@ The file [config/default.yaml](../config/default.yaml) is the single place for s
 │ [Autonomous] [Manual] [Tuning] [Runs] │
 └───────────────────────────────────────┘
 ```
-* **Autonomous:** source, track or video file, record, debug overlay, dry run; Start, Stop, Check Car.
-* **Manual:** Enter/Exit, dry run, no camera; hold buttons (or keys W A S D), trim and speed-cap sliders.
-* **Tuning:** max speed; Apply, Save to Config, Reset.
+* **Autonomous:** source, track or video file, stop after (seconds, optional), record, debug overlay, dry run; Start, Stop, Check Car.
+* **Manual:** Enter/Exit, dry run, no camera; hold buttons (or keys W A S D).
+* **Tuning:** max speed (autonomous and manual) and steering trim; Apply (Session), Save to Config, Reset. Locked during an autonomous run.
 * **Runs:** saved runs with download links (FR-8.7).
 
 Space is E-STOP while anything is not idle. There are no steering gain or look-ahead settings.
@@ -328,7 +328,7 @@ Space is E-STOP while anything is not idle. There are no steering gain or look-a
 | Method | Path | Body / query | Response |
 |---|---|---|---|
 | GET | `/` | | The page |
-| GET | `/api/state` | | State snapshot: `mode`, `source`, `track`, `frames`, `fps`, `skipped`, `wheel`, `speed`, `command_state`, `confidence`, `elapsed_s`, `laps_completed`, `lane_exits`, `steer_trim`, `manual_speed_cap`, `camera_active`, `dry_run`, `run_dir`, `error` |
+| GET | `/api/state` | | State snapshot: `mode`, `source`, `track`, `frames`, `fps`, `skipped`, `wheel`, `speed`, `command_state`, `confidence`, `elapsed_s`, `laps_completed`, `lane_exits`, `steer_trim`, `max_speed`, `camera_active`, `dry_run`, `run_dir`, `error` |
 | GET | `/api/events` | `once=1` optional | Server-Sent Events with snapshots |
 | GET | `/api/video.mjpg` | `max_frames` optional | MJPEG of the overlay picture |
 | GET | `/api/map.mjpg` | `max_frames` optional | MJPEG of the simulator view from above |
@@ -338,7 +338,6 @@ Space is E-STOP while anything is not idle. There are no steering gain or look-a
 | POST | `/api/manual/start` | `dry_run`, `no_camera` | Snapshot |
 | POST | `/api/manual/input` | `wheel`, `speed`, `reverse` | Snapshot |
 | POST | `/api/manual/trim` | `steer_trim` (-64..64) | Snapshot |
-| POST | `/api/manual/speed-cap` | `speed_cap_pct` (5..100) | Snapshot |
 | POST | `/api/stop` | | Snapshot (`IDLE`) |
 | POST | `/api/estop` | | Snapshot (`ESTOP`) |
 | POST | `/api/config` | setting changes, e.g. `{"control.max_speed": 60}` | Tunable settings |
@@ -366,7 +365,7 @@ Errors: 409 wrong mode, 400 bad value, 502 car or camera failure on start, 404 m
 | Recording fails | The next write raises and the run stops |
 | Manual input stops arriving (page hidden, browser closed) | Throttle and steering are released after `manual_idle_timeout_s` |
 
-**Closing the browser stops manual driving only. It does not stop an autonomous run**: that run continues until Stop, E-STOP, its time limit or the end of the server. A real-car run has no time limit unless `run.max_duration_s` is set.
+**Closing the browser stops manual driving only. It does not stop an autonomous run**: that run continues until Stop, E-STOP, its time limit or the end of the server. No source has a time limit unless one is entered in the Autonomous tab or `run.max_duration_s` is set (`sim.max_duration_s` is only for the terminal); a recording also ends with its last picture.
 
 ---
 

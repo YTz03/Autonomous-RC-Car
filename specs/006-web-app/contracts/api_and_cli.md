@@ -15,7 +15,6 @@
 | `POST /api/manual/start` | `{dry_run, no_camera}` | 200, 400, 409, 502 |
 | `POST /api/manual/input` | `{wheel, speed, reverse}` | 200, 400, 409 |
 | `POST /api/manual/trim` | `{steer_trim}` integer | 200, 400, 409 |
-| `POST /api/manual/speed-cap` | `{speed_cap_pct}` | 200, 400, 409 |
 | `POST /api/stop` | stop, back to idle | 200 |
 | `POST /api/estop` | stop at once | 200 |
 | `POST /api/config` | session settings; returns the tunable settings | 200, 400, 409 |

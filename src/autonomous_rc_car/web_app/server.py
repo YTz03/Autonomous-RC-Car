@@ -176,17 +176,6 @@ def create_app(
         except (ConfigError, ValueError) as exc:
             return jsonify({"error": str(exc)}), 400
 
-    @app.post("/api/manual/speed-cap")
-    def api_manual_speed_cap() -> tuple[Response, int] | Response:
-        try:
-            body = _json_body()
-            snap = mgr.set_manual_speed_cap(body.get("speed_cap_pct", 40.0))
-            return jsonify(snap)
-        except SessionConflictError as exc:
-            return jsonify({"error": str(exc)}), 409
-        except (ConfigError, TypeError, ValueError) as exc:
-            return jsonify({"error": str(exc)}), 400
-
     @app.post("/api/stop")
     def api_stop() -> Response:
         return jsonify(mgr.stop())

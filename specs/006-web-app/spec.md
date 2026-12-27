@@ -47,7 +47,7 @@ As an operator, I want to drive the real car by holding keys or touch pads and t
 **Acceptance Scenarios**:
 
 1. **Given** manual mode, **When** forward and left or right are held together and steering is released, **Then** the car straightens and keeps driving; releasing forward stops it.
-2. **Given** manual mode, **When** reverse is held, the speed cap or trim is changed, **Then** the change applies at once and stays for the session unless saved.
+2. **Given** manual mode, **When** reverse is held, a changed max speed or trim is applied, **Then** the change works at once and stays for the session unless saved.
 3. **Given** a held control, **When** the page loses focus or the connection drops, **Then** the car stops by itself.
 
 ---
@@ -61,7 +61,7 @@ As a student, I want to set the top speed before a run, and be sure nothing manu
 **Acceptance Scenarios**:
 
 1. **Given** no autonomous run, **When** the maximum speed is changed and applied, **Then** the next run uses it; `config/default.yaml` changes only on **Save to Config**.
-2. **Given** an autonomous run, **When** manual input, trim, speed cap or a config change is sent, **Then** it is rejected with a message.
+2. **Given** an autonomous run, **When** manual input, trim or a config change is sent, **Then** it is rejected with a message.
 
 ---
 
@@ -104,14 +104,14 @@ As a student on race day, I want one command and then a phone or laptop on the s
 ### Functional Requirements
 
 - **FR-001**: The app MUST work in desktop and phone browsers on the same Wi-Fi, with no install and no internet.
-- **FR-002**: The operator MUST be able to choose the simulator (track `white`, `white_reverse`, `pink` or `pink_reverse`), a recording, or the real car (with dry run and connection check), and start or stop a run.
+- **FR-002**: The operator MUST be able to choose the simulator (track `white`, `white_reverse`, `pink` or `pink_reverse`), a recording, or the real car (with dry run and connection check), set an optional time limit, and start or stop a run. The limit MUST work the same for every source: empty means no limit, and a run then goes on until it is stopped or a recording ends.
 - **FR-003**: During a run the app MUST show the live overlay picture and live telemetry without slowing the driving loop.
 - **FR-004**: For the simulator the app MUST also show the live map from above.
 - **FR-005**: The app MUST always say which source is on screen.
 - **FR-006**: For the real car in autonomous mode the app MUST count laps from the camera picture and save the count with the run.
 - **FR-007**: A big red **E-STOP** MUST be visible at all times and stop any run at once. After E-STOP or Stop, no driving command of that run may reach the car, and the operator MUST start autonomous or manual driving again to go on (see [005-car-bridge](../005-car-bridge/spec.md), FR-016).
 - **FR-008**: Manual mode MUST support press-and-release keys (`W`, `A`, `S`, `D`, `Space` for E-STOP) and two thumb pads, driving and steering together, reverse, stop on release, and automatic stop when input stops coming.
-- **FR-009**: Manual mode MUST offer a live speed cap and steering trim.
+- **FR-009**: Max speed and steering trim MUST be in the Tuning tab and take effect when applied, also while driving by hand. One max speed MUST limit both autonomous and manual driving.
 - **FR-010**: Only one run may be active; modes MUST NOT be switched during a run.
 - **FR-011**: During autonomous driving the app MUST reject manual input and settings changes.
 - **FR-012**: The operator MUST be able to set the maximum speed, debug overlay and recording, apply them for the session, save them to `config/default.yaml`, or reset them; invalid values are rejected.

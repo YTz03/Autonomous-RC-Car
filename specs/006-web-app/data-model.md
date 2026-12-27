@@ -20,11 +20,11 @@
 | `record` | from config | boolean |
 | `debug_overlay` | from config | boolean |
 | `realtime` | true | pace simulator or video to the clock |
-| `max_duration_s` | none | > 0; the simulator otherwise uses `sim.max_duration_s` |
+| `max_duration_s` | none | > 0; the same for every source, none means no limit |
 
 ## 3. Telemetry snapshot (`GET /api/state`, `GET /api/events`)
 
-`mode`, `source`, `track` (simulator only), `frames`, `fps`, `skipped` (simulator), `wheel`, `speed`, `command_state`, `confidence`, `elapsed_s`, `laps_completed` (simulator, or real car from the camera), `lane_exits` (simulator), `steer_trim`, `manual_speed_cap`, `camera_active`, `dry_run`, `run_dir`, `error`.
+`mode`, `source`, `track` (simulator only), `frames`, `fps`, `skipped` (simulator), `wheel`, `speed`, `command_state`, `confidence`, `elapsed_s`, `laps_completed` (simulator, or real car from the camera), `lane_exits` (simulator, else null and shown as "–"), `steer_trim`, `max_speed`, `camera_active`, `dry_run`, `run_dir`, `error`.
 
 ## 4. Options (`GET /api/options`)
 
@@ -38,15 +38,15 @@
 {"control": {"max_speed": 70.0},
  "perception": {"debug_overlay": false},
  "run": {"record": true},
- "car": {"steer_trim": -21, "manual_speed_pct": 40.0},
+ "car": {"steer_trim": -21},
  "dirty": false}
 ```
 
-The page's controls: Max Speed (slider 15 to 100), Debug Overlay, Record Run, Steering Trim (-64 to 64), Manual Speed Cap (5 to 100). `POST /api/config` takes `section.key` entries or section objects, checked by `load_config()`.
+The page's controls: Max Speed (slider 15 to 100, for autonomous and manual driving), Steering Trim (-64 to 64), Debug Overlay, Record Run. `POST /api/config` takes `section.key` entries or section objects, checked by `load_config()`.
 
 ## 6. Manual input (`POST /api/manual/input`)
 
-`wheel` (default 50), `speed` (default 0, limited by the speed cap), `reverse` (default false). The page uses wheel 15 for left and 85 for right.
+`wheel` (default 50), `speed` (default 0, limited by the max speed), `reverse` (default false). The page uses wheel 15 for left and 85 for right.
 
 ## 7. Recorded run (`GET /api/runs`)
 

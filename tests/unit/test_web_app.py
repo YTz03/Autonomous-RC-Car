@@ -161,6 +161,7 @@ def test_session_manager_autonomous_mode_lock_and_estop(tmp_path: Path) -> None:
         dt = time.monotonic() - t0
         assert estop_snap["mode"] == "ESTOP"
         assert dt < 0.35
+        assert estop_snap["lane_exits"] == 0  # the count stays after the stop
     finally:
         mgr.close()
 
@@ -197,11 +198,13 @@ def test_session_manager_manual_press_release_trim_and_watchdog(tmp_path: Path) 
         s_rel = mgr.send_manual_input(50.0, 0.0, reverse=False)
         assert s_rel["speed"] == 0.0 and s_rel["command_state"] == "IDLE"
 
-        # Live trim & speed cap
+        # Live trim, and the one max speed that also limits driving by hand
         s_trim = mgr.set_manual_trim(-18)
         assert s_trim["steer_trim"] == -18
-        s_cap = mgr.set_manual_speed_cap(55.0)
-        assert s_cap["manual_speed_cap"] == 55.0
+        assert mgr.send_manual_input(50.0, 100.0)["speed"] == mgr.snapshot()["max_speed"] == 70.0
+        mgr.update_config({"control.max_speed": 55.0})
+        assert mgr.snapshot()["max_speed"] == 55.0
+        assert mgr.send_manual_input(50.0, 100.0)["speed"] == 55.0
 
         # Simulate browser disconnect while holding forward -> watchdog auto-stops <= 0.45 s
         mgr.send_manual_input(50.0, 40.0, reverse=False)
@@ -236,6 +239,50 @@ class _FakeCamera:
 
     def close(self) -> None:
         self.closed += 1
+
+
+@pytest.mark.parametrize("limit", [None, 90.0])
+def test_simulator_follows_only_the_chosen_time_limit(tmp_path: Path, limit: float | None) -> None:
+    cfg_file = tmp_path / "default.yaml"
+    text = Path("config/default.yaml").read_text(encoding="utf-8")
+    assert "max_duration_s: 60.0" in text
+    # a very short simulator default, which must not end a web run
+    cfg_file.write_text(text.replace("max_duration_s: 60.0", "max_duration_s: 0.2"), encoding="utf-8")
+    mgr = SessionManager(
+        config_store=ConfigStore(default_path=cfg_file), runs_store=RunsStore(runs_dir=tmp_path / "runs")
+    )
+    try:
+        mgr.start_autonomous({"source": "sim", "track": "white", "record": False, "max_duration_s": limit})
+        deadline = time.monotonic() + 8.0
+        while mgr.snapshot()["elapsed_s"] < 0.6 and time.monotonic() < deadline:
+            time.sleep(0.02)
+        snap = mgr.snapshot()
+        assert snap["mode"] == "AUTONOMOUS" and snap["elapsed_s"] >= 0.6
+    finally:
+        mgr.close()
+
+
+def test_time_limit_stops_the_real_car(tmp_path: Path) -> None:
+    cfg_file = tmp_path / "default.yaml"
+    cfg_file.write_text(Path("config/default.yaml").read_text(encoding="utf-8"), encoding="utf-8")
+    camera, sink = _FakeCamera(), _MockSink()
+    mgr = SessionManager(
+        config_store=ConfigStore(default_path=cfg_file),
+        runs_store=RunsStore(runs_dir=tmp_path / "runs"),
+        camera_factory=lambda _car: camera,
+        actuator_factory=lambda _car, _dry: sink,
+    )
+    try:
+        with pytest.raises(ValueError, match="max_duration_s"):
+            mgr.start_autonomous({"source": "car", "record": False, "max_duration_s": 0})
+        mgr.start_autonomous({"source": "car", "record": False, "max_duration_s": 0.5})
+        deadline = time.monotonic() + 5.0
+        while mgr.snapshot()["mode"] == "AUTONOMOUS" and time.monotonic() < deadline:
+            time.sleep(0.02)
+        assert mgr.snapshot()["mode"] == "IDLE"
+        assert sink.stopped >= 1 and sink.closed == 1 and camera.closed >= 1
+    finally:
+        mgr.close()
 
 
 def test_session_manager_startup_cleanup_and_manual_camera_join(tmp_path: Path) -> None:
@@ -376,5 +423,6 @@ def test_session_manager_counts_the_real_cars_laps_from_its_camera(tmp_path: Pat
         assert end["error"] is None
         assert end["frames"] == camera.count
         assert end["laps_completed"] == 1
+        assert end["lane_exits"] is None  # not measured, so never 0
     finally:
         mgr.close()
