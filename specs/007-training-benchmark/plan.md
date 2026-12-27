@@ -1,11 +1,11 @@
 # Implementation Plan: Training and Benchmark
 
 **Branch**: `dev` | **Date**: 2026-12-25 | **Spec**: [spec.md](./spec.md)
-**Status**: Built. The first long training (8 hours, 2026-12-25) found no settings worth keeping. The new scoring (User Story 6) was built on 2026-12-26 and is tested with made-up results only; no real long training has used it yet.
+**Status**: Built. The first long training (8 hours, 2026-12-25) found no settings worth keeping. The new scoring (User Story 6) was built on 2026-12-26. The 2.5-hour training of 2026-12-27 with the new scoring found faster settings, and the owner chose the first step towards them ([RESULTS §9](../../docs/RESULTS.md#9-training)).
 
 ## Summary
 
-One program measures how well the car drives, and a second one uses it to search for better controller settings overnight. Both run whole laps in the simulator, from the camera picture to the command. The search changes 8 numbers in rounds: it tries variations around the best settings, keeps the good ones, and moves towards them. At the end an exam on unseen starts compares old and new. The owner accepts or refuses.
+One program measures how well the car drives, and a second one uses it to search for better controller settings overnight. Both run whole laps in the simulator, from the camera picture to the command. The search changes 7 numbers in rounds: it tries variations around a middle, learns from all drives which changes make the car faster and which cost clean laps, and moves the middle. At the end an exam on unseen starts compares old and new. The owner accepts or refuses.
 
 Everything here was tried in throwaway scripts first; the numbers are in [research.md](./research.md).
 
@@ -68,7 +68,7 @@ end:   start settings and 3 steps on the way, 80 new starts each -> fastest that
 - The detector, controller, simulator and benchmark do not change. `better` (FR-005) stays for the benchmark.
 - Trainings started before the change cannot be continued; the fingerprint already refuses them.
 - `accept` keeps working with the finished training of 2026-12-25.
-- The next training is planned for 2.5 hours: about 5 rounds in Codespaces, where 2 hours give only 2.
+- The training with the new scoring gets 2.5 hours: about 5 rounds expected in Codespaces, where 2 hours give only 2. It managed 9 on 2026-12-27.
 - Tests: the made-up worlds of [research.md](./research.md), section 8, with fixed random numbers (`test_free_speed_is_found`, `test_speed_that_costs_clean_laps_is_rarely_recommended`); the exam rule at its limits (`test_the_exam_rule_at_its_limits`); a stopped training continues the same (`test_stopping_and_continuing_gives_the_same`).
 
 ### Risks

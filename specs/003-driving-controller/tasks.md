@@ -40,4 +40,3 @@ Code paths are under `src/autonomous_rc_car/`. Tests run in the container (`dock
 
 - [ ] T013 Drive the real car in both directions and compare the speed and turning model with the recording
 - [ ] T014 Measure a second, regular car
-- [X] T015 Measure the laps on `pink`: 10 of 20 starts clean

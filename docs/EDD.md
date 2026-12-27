@@ -120,7 +120,7 @@ docker compose exec app pytest tests/unit/test_replay.py -s
 
 ## 6. Training Mechanism
 
-**Status: built. The first long training (8 hours, 2026-12-25) recommended keeping the old settings, so no trained settings are in use.** The trial went through every step in 6.5 minutes on the owner's Mac on 2026-12-25. On 2026-12-26 the scoring was changed (see 6.2, and [RESULTS §9](RESULTS.md#9-training-of-2026-12-25-8-hours)). The new scoring is tested with made-up results only; a real long training with it has not been run yet, so it is not yet shown that it finds better settings. The car drives with the settings in `config/default.yaml`, as before.
+**Status: built, and trained settings are in use since 2026-12-27.** The first long training (8 hours, 2026-12-25) recommended keeping the hand-set settings. The scoring was then changed (see 6.2). The second one (2.5 hours, 2026-12-27) found faster settings. The owner chose the first step towards them, which then passed a separate exam on `white`, `white_reverse` and `pink_reverse`: 57 against 56 of 60 clean laps, and about 4 s faster per lap ([RESULTS §9](RESULTS.md#9-training)). This is checked in the simulator only.
 
 ### 6.1 Goal
 Find controller settings automatically in the simulator, so the car completes laps reliably, without line exits, and then faster. The training changes 7 numbers in `control:` of `config/default.yaml`, which were fixed in the code until now (`straight_speed`, `corner_speed`, `line_distance`, `line_weight`, `full_speed_room`, `corner_ease`, `brake_distance`). `max_speed` keeps its value: the simulator cannot show what it does above about 35 % throttle (FR-026). It does not change the road detector, the simulator or any safety limit, and it uses no neural network. See [ALGORITHMS](ALGORITHMS.md) section 5 for how the search works, and [specs/007-training-benchmark](../specs/007-training-benchmark/spec.md) for the full specification.
@@ -142,7 +142,7 @@ docker compose exec app python -m autonomous_rc_car.training_benchmark undo
 ```
 * `measure` drives all tracks and prints a table of finished laps, clean laps and lap times.
 * `train --trial` goes through every step in a few minutes. It never recommends settings.
-* `train --hours 8` is a full training with its exam, about one night. `Ctrl+C` stops it; `train --continue` goes on later. The next training is planned as `train --hours 2.5` in Codespaces (about 5 rounds).
+* `train --hours 8` is a full training with its exam, about one night. `Ctrl+C` stops it; `train --continue` goes on later. `train --hours 2.5` in Codespaces gave 9 rounds on 2026-12-27.
 * `accept` writes the trained numbers into `config/default.yaml` after a yes from the owner. `undo` puts the numbers from before back. Nothing changes until the owner accepts.
 
 Each training gets a folder in `trainings/` (not in git) with a `report.md`. The long training is meant to run in GitHub Codespaces, so the owner's Mac stays free. The same commands also work on the Mac. Two drives run at once by default (`--at-once`).
@@ -156,7 +156,7 @@ Settings are better in this order, safer before faster:
 Safer comes first, with one narrow exception. Settings with more than 2 clean laps fewer in total are never recommended. Settings that are at least 3 s faster per lap may have 1 or 2 clean laps fewer, and at most 2 finished laps fewer. The exam recommends new settings only if they are better in this order, or are that much faster, and have at most 2 clean laps fewer on any one track. A short trial never recommends settings.
 
 The hand-set program in B-2 is the starting point to beat. It was measured 2026-12-25 ([002 research §15](../specs/002-lane-perception/research.md#15-results)), seeds 1, 2, 3, 7 and 42, at most 45 s. Finished laps / laps finished without leaving the road:
-* `white` 5 / 5, `white_reverse` 5 / 4, `pink` 3 / 2, `pink_reverse` 5 / 5.
+* `white` 5 / 5, `white_reverse` 5 / 4, `pink_reverse` 5 / 5.
 
 The benchmark (`measure`) uses seeds 1 to 10 on all tracks. The exam uses starts that the training never used.
 
@@ -233,7 +233,7 @@ On the recorded video (nothing is steered), check that `Wheel` is above 50 in ri
 1. Put the car at the start, in the lane, in the driving direction.
 2. Start the external video and say the run number.
 3. In the web app (`./drive.sh --web`) choose **Real RC car** and tap **Start Autonomous**. No human input after that, except **E-STOP** for safety (the run then counts as failed).
-4. After 60 s tap **Stop**. The web app does not stop a real-car run by itself. From the command line, `./drive.sh --source car --max-duration 60` stops by itself, but it does not count laps.
+4. After 60 s tap **Stop**, or enter 65 in **Stop after (seconds)** before the start: the car then stops by itself, and a lap finished just before 60 s is still counted. From the command line, `./drive.sh --source car --max-duration 60` stops by itself, but it does not count laps.
 5. The observer fills in the race log. A lap is successful when it takes under 60 s and no wheel goes completely past a solid line.
 
 ### 8.3 Race log (`runs/race_log.csv`)
@@ -253,7 +253,7 @@ Filled in by hand.
 | notes | free text |
 
 ### 8.4 Recording specification (assignment To-Do 9)
-Each run has a folder under `runs/`: `<date>_<time>_<source>` from the web app, `<source>` (and track) from the command line.
+Each run has a folder under `runs/`: `<date>_<time>_<source>` from the web app (and the track in the simulator), `<source>` (and track) from the command line, `<date>_<time>_car_manual` from manual driving in the terminal.
 
 | File | Content |
 |---|---|

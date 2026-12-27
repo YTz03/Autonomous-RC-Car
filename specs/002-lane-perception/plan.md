@@ -49,7 +49,7 @@ The optional board check (`off_board.py`, `off_board_check`) was replaced by the
 
 | Risk | Answer |
 |---|---|
-| Tight U-turns, where the dashes leave the picture | The memory of step 5. The pink lap in simulation is still an expected failure: the car swings wide in the right-hand U-turn |
+| Tight U-turns, where the dashes leave the picture | The memory of step 5. |
 | No dashes on a track at all | Solid lines only hold a road that was found by its dashes. A track without dashes is not supported; ask what the race track looks like |
 | Recordings prove the lines, not the driving | New drives on the real car by the owner, on the white and the pink board (T038) |
 

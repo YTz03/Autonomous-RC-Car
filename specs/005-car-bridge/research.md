@@ -15,7 +15,7 @@
   - Byte `10`: throttle (`throttle_stop` strictly when `speed <= 0.0`; forward `round(throttle_deadband + (speed / 100.0) * (throttle_max - throttle_deadband))`; manual-only reverse mirrors symmetrically below `throttle_stop` when `cmd.state == "MANUAL_REVERSE"`).
   - Byte `14`: XOR checksum `packet[9] ^ packet[10] ^ packet[11]`.
   - Physical unit calibration: USB on the RC car is charging-only; all telemetry/control runs over the car's Wi-Fi AP (`172.16.11.1`). Floor roll tests showed the car now in use pulls right at raw `0x80` (`128`), so `config/default.yaml` has `car.steer_trim: -21` (straight byte `107`, `steer_invert: false`); a new car needs its own value. The code fallback is `steer_trim = 0`. The controller learns a remaining small drift itself, up to 12% of full steering.
-  - `config/default.yaml` uses `steer_half_range: 127` (the whole byte range; the code fallback is `64`). Not yet driven on the real car.
+  - `config/default.yaml` uses `steer_half_range: 127` (the whole byte range; the code fallback is `64`). It works on the real car (owner's check, 2026-12-26).
 - **Rationale**: Pure functions have zero I/O dependencies, can be unit-tested exhaustively across all boundary/inversion/trim/deadband/reverse cases, and match the physical RC car's firmware byte-for-byte.
 - **Alternatives considered**: Embedding byte math inside the UDP sender thread (rejected — harder to test and reuse).
 

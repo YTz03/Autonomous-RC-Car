@@ -3,7 +3,7 @@
 **Feature Branch**: `006-web-app`
 **Created**: 2026-12-20
 **Updated**: 2026-12-24
-**Status**: Implemented. Open: check on a real phone together with the real car is not recorded here; E-STOP time is only tested to 0.35 s; that a stop is final (005, FR-016) is tested without the real car.
+**Status**: Implemented. Open: check on a real phone together with the real car is not recorded here; E-STOP time is only tested to 0.35 s; E-STOP works on the real car, also during a drive (owner's check, 2026-12-27).
 **Input**: User description: "006-web-app: Smartphone and desktop browser control interface for the autonomous RC car — live video overlay feed, telemetry dashboard, source selector (video, sim, car), pre-run parameter tuning, one-tap Start/Stop, always-visible Big Red E-STOP, smooth press-and-release manual driving + live steering trim, and recorded runs browser/downloader."
 
 ## Clarifications

@@ -86,10 +86,10 @@ Paths are under `src/autonomous_rc_car/` unless they start with `tests/`, `docs/
 - [X] T037 [US6] `training_benchmark/report.py`: lost clean or finished laps in the first sentence, a table of what each number did to lap time and clean laps, why the top speed stayed, the confirmation. The report and `accept` still work with the training of 2026-12-25 (FR-015, FR-018, FR-026)
 - [X] T043 [US6] Change the existing tests that check the old scoring: the search with a known best (`max_speed` is not varied, the fit needs an effect that goes one way), the plan's `weights` in `tests/unit/test_training_benchmark.py` and `tests/integration/test_training_trial.py`, the refusal on one track (now 3 laps). `better` stays for the benchmark and keeps its tests; `rank` is removed, because nothing uses it any more; no other test may be weakened
 - [X] T038 [US6] Break the rules on purpose (judge a round on its own laps only, leave out the start settings, allow 3 laps, vary `max_speed`) and see a test fail each time
-- [ ] T039 [US6] Run all tests and `train --trial` on the Mac with one drive at a time
+- [X] T039 [US6] Run all tests and `train --trial` on the Mac with one drive at a time
 - [X] T040 [P] [US6] Update `contracts/interfaces_and_cli.md`, `quickstart.md` (also its wrong free hours), `plan.md`, `data-model.md`, `docs/EDD.md`, `docs/SRS.md`, `docs/SDD.md`, `docs/STD.md`, `docs/ALGORITHMS.md`, `docs/RESULTS.md` (with the training of 2026-12-25) and `README.md`
-- [ ] T041 [US6] Show the result and the commit message to the owner; commit only after the approval
-- [ ] T042 [US6] After the commit, in GitHub Codespaces: a training of 2.5 hours from the settings in use, then the owner reads the report and decides (SC-012)
+- [X] T041 [US6] Show the result and the commit message to the owner; commit only after the approval
+- [X] T042 [US6] After the commit, in GitHub Codespaces: a training of 2.5 hours from the settings in use, then the owner reads the report and decides (SC-012)
 
 | Requirement | Steps |
 |---|---|

@@ -33,6 +33,6 @@ Laps are counted only in web app runs on the real car ([006-web-app](../006-web-
 docker compose exec app pytest tests/integration/test_marked_pictures.py tests/integration/test_full_lap.py
 ```
 
-Expected: the middle is on the dashes in at least 95% of the marked pictures, for the white and the pink boards separately, and never past an edge line. The simulated lap succeeds on `white`, `white_reverse` and `pink_reverse`; `pink` is an expected failure, because the car swings wide in the right-hand U-turn.
+Expected: the middle is on the dashes in at least 95% of the marked pictures, for the white and the pink boards separately, and never past an edge line. The simulated lap succeeds on `white`, `white_reverse` and `pink_reverse`.
 
 Then the owner drives the real car on the white and the pink board (not done yet): the yellow line stays on the dashes through every bend, and the car stops within about a second after it leaves the board.

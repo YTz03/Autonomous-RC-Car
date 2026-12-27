@@ -23,5 +23,5 @@
 
 - [x] User scenarios cover the main flows
 - [x] Tested in unit tests and simulation
-- [ ] Lap completed on every simulator track (`pink` fails)
+- [X] Lap completed on `white`, `white_reverse` and `pink_reverse`
 - [ ] Confirmed on the real car

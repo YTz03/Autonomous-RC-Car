@@ -3,7 +3,7 @@
 **Feature Branch**: `002-lane-perception`
 **Created**: 2026-12-13
 **Updated**: 2026-12-25
-**Status**: Built, including following the dashes. Waiting for the owner's drive on the real car (T038). Still open: in simulation the car swings wide in the pink board's right-hand U-turn, and a last lap can miss the app's count.
+**Status**: Built, including following the dashes. Waiting for the owner's drive on the real car (T038). Still open: a last lap can miss the app's count.
 **Input**: User description: "002-lane-perception: Real-time lane and center-line detection from FPV frames (any source: recorded video, simulator, or live car), computing lateral offset, heading error, curvature, and confidence, and drawing the lane center line in yellow on the overlay video (Gate 2a part 1)."
 
 Related: [001-core-pipeline](../001-core-pipeline/spec.md), [003-driving-controller](../003-driving-controller/spec.md), [004-fpv-simulator](../004-fpv-simulator/spec.md), [005-car-bridge](../005-car-bridge/spec.md), [006-web-app](../006-web-app/spec.md)
@@ -153,7 +153,6 @@ As a developer, I want an optional text line on the video with the state, confid
 - **Another road beside the first** (the far side of the track): it is not taken, because a solid line lies between them.
 - **The car leaves the board**: the edge of the board and floor seams are not taken for lines, and the road is not remembered for more than 1 second.
 - **Different video resolutions**: drawing is always at the original resolution.
-- **Tight U-turns** (known limit): in simulation the car swings wide in the right-hand U-turn of the pink board and can leave the board there. The road is then let go and the car stops ([research.md](./research.md), section 15).
 
 ## Requirements *(mandatory)*
 

@@ -4,7 +4,7 @@
 
 ## 1. Trained numbers (`control:` in `config/default.yaml`)
 
-| Setting | Today | Limits | What it does | In the code today |
+| Setting | Default in the code | Limits | What it does | Name in the code before |
 |---|---|---|---|---|
 | `max_speed` | 70 | 20 to 100 | Highest speed %, a ceiling. Not varied by the search (FR-026) | setting already |
 | `straight_speed` | 6.0 | 4 to 16 | Speed on a free straight, in camera heights per second | `straight_mps` |
@@ -16,7 +16,7 @@
 | `brake_distance` | 1.6 | 1.0 to 3.0 | How early it slows down before a corner | factor in `safe_speed` |
 
 - The search varies 7 of these numbers. `max_speed` keeps the value of the settings in use.
-- The limits hold for the training and are checked before every run. Only `max_speed` may be 0 to 100 in a run; a training starts at the nearest limit.
+- The limits hold for the training and are checked before every run. Only `max_speed` may be 0 to 100 in a run; a training keeps it as it is.
 - One camera height is 0.30 / 2.258 path metres, as in `vehicle.py`.
 - Never trained: `min_confidence`, `caution_confidence`, everything in `car:`, `sim:` and `perception:`.
 
@@ -43,7 +43,7 @@ Safer before faster. Compared on the same starts, in this order; the next line o
 3. The shorter mean lap time, over the starts that both finished.
 4. The lower `max_speed`.
 
-The rounds are not sorted by this rule. In the fits, a drive without a finished lap counts as the mean of its round, so it says nothing about speed.
+The rounds are not sorted by this rule. In the fits, a variation without any finished lap counts as the mean of its round, so it says nothing about speed.
 
 **Recommended** (FR-015): better by this rule in the exam, or at least 3 s faster per lap with at most 2 clean and at most 2 finished laps fewer in total. In both cases at most 2 clean laps fewer on any single track. Never for a trial.
 

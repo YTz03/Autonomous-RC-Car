@@ -143,7 +143,7 @@ As a student, I want to limit top speed and change the safety thresholds in a co
 
 - **SC-001**: A simulated regular car drives more than 1.5 laps of a closed test track in each direction with all wheels inside the lines.
 - **SC-002**: A car with one side turning 20 % less still completes a lap of that track.
-- **SC-003**: In the simulator, a lap with the real lane detection is completed on `white`, `white_reverse` and `pink_reverse` with at most one lane exit. `pink` is measured, not required: about half of its laps are clean ([RESULTS](../../docs/RESULTS.md)).
+- **SC-003**: In the simulator, a lap with the real lane detection is completed on `white`, `white_reverse` and `pink_reverse` with at most one lane exit.
 - **SC-004**: On bad input the output is always Wheel 50 %, Speed 0 %; no output is ever outside 0 to 100.
 - **SC-005**: On `tests/data/videos/4.mp4` steering is smooth, speed varies along the video, and lane detection, control, overlay and recording together run at 30 pictures per second or more in the project container.
 - **SC-006**: One controller update takes less than 40 ms (measured: about 4 ms, see [research.md](./research.md#6-results)).

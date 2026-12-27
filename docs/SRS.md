@@ -7,7 +7,7 @@
 ## 1. Introduction
 
 ### 1.1 Purpose
-This document states what the system must do and how far it does it today. It is the reference for design ([SDD](SDD.md)), testing ([STD](STD.md)) and evaluation ([EDD](EDD.md)). The detailed specification of each part is in `specs/001` to `specs/006`.
+This document states what the system must do and how far it does it today. It is the reference for design ([SDD](SDD.md)), testing ([STD](STD.md)) and evaluation ([EDD](EDD.md)). The detailed specification of each part is in `specs/001` to `specs/007`.
 
 ### 1.2 Intended audience
 Development team, course staff (lecturer/TAs), and future students who reuse the repository.
@@ -96,7 +96,7 @@ Automatic tuning and benchmarking (FR-9) run in the simulator, separately from d
 ### 2.5 Design & implementation constraints
 | ID | Constraint | Today |
 |---|---|---|
-| CON-1 | **KISS**: usable by a typical (non-CS) student; few dependencies (Python, OpenCV, NumPy, SciPy, Flask, PyYAML). | Kept |
+| CON-1 | **KISS**: usable by a typical (non-CS) student; few dependencies (Python, OpenCV, NumPy, SciPy, Matplotlib, Flask, PyYAML). | Kept |
 | CON-2 | **No human in the loop** during a race: after Start, all control is computed by the program. | Kept: the web app refuses manual input and setting changes during an autonomous run |
 | CON-3 | Real-time operation on a standard laptop CPU. | Kept (see NFR-1) |
 | CON-4 | The car protocol is defined by the course "starting point" code and may not be modified. | Kept |
@@ -152,7 +152,7 @@ Priority: **M** = Must (needed to pass), **S** = Should (needed to compete well)
 | FR-3.6 | The same controller code and settings are used for video, simulator and real car. | M | Done |
 | FR-3.7 | Compensate for the delay from picture to steering. | S | Done: it plans from where the car will be |
 | FR-3.8 | The maximum speed can be changed without code changes. | S | Partly: set in the web app or the config file before a run, not during an autonomous run |
-| FR-3.9 | Choose a line over the road ahead that keeps all four wheels between the solid lines. | M | Partly: met on the white board in the simulator (40 of 40 starts), not on every lap of the tighter `pink` board; real car: see AC-3 |
+| FR-3.9 | Choose a line over the road ahead that keeps all four wheels between the solid lines. | M | Partly: 37 of 40 starts on the white board in the simulator; real car: see AC-3 |
 | FR-3.10 | Start every run from a regular car and learn weak sides, drift and speed while driving. | S | Partly: tested in simulation; today's version has not been tried on a second real car |
 
 ### FR-4 Overlay & display
@@ -161,7 +161,7 @@ Priority: **M** = Must (needed to pass), **S** = Should (needed to compete well)
 | FR-4.1 | Draw the computed lane center line in **yellow** (and the edge lines in red) on a copy of the picture. | M | Done |
 | FR-4.2 | Print the current commands on the picture as `Wheel: XX%` / `Speed: YY%`. | M | Done |
 | FR-4.3 | Show the overlay live. | M | Done: in the web app (there is no desktop window) |
-| FR-4.4 | Show status information: FPS, confidence, controller state, lap count and race timer. | S | Partly: shown beside the video in the web app; only the debug text draws state and confidence on the video |
+| FR-4.4 | Show status information: FPS, confidence, controller state, lap count and race timer. | S | Partly: the web app shows FPS, confidence, laps and timer beside the video; the controller state appears only in the debug text on the video |
 | FR-4.5 | Every view names its source: `SIMULATOR`, `REAL CAR` or `RECORDING`. | S | Done |
 
 ### FR-5 Recording
@@ -212,11 +212,11 @@ Recording can be switched off (`run.record`, `--no-record`).
 | FR-8.7 | List recorded runs and allow downloading their files. | C | Done |
 
 ### FR-9 Training, benchmark & tools
-The earlier training was removed on 2026-12-24. The new one is built as feature 007 ([spec](../specs/007-training-benchmark/spec.md)). A short trial and one 8-hour training ran on 2026-12-25; the scoring was changed on 2026-12-26 and has not yet been run as a long training.
+The earlier training was removed on 2026-12-24. The new one is built as feature 007 ([spec](../specs/007-training-benchmark/spec.md)). A short trial and one 8-hour training ran on 2026-12-25; the scoring was changed on 2026-12-26, and a 2.5-hour training with it ran on 2026-12-27.
 
 | ID | Requirement | Pri | Status |
 |---|---|---|---|
-| FR-9.1 | A tool tunes controller settings automatically in the simulator (training). | S | Built (`train`, see [EDD §6](EDD.md#6-training-mechanism)). A short trial ran on 2026-12-25 (6.5 min). The 8-hour training of 2026-12-25 recommended keeping the old settings. Its scoring was changed on 2026-12-26: the search learns from all drives together, and settings at least 3 s faster may lose up to 2 clean laps. The new scoring is tested with made-up results only, so it is not yet shown that it finds better settings. No trained settings are in use |
+| FR-9.1 | A tool tunes controller settings automatically in the simulator (training). | S | Built (`train`, see [EDD §6](EDD.md#6-training-mechanism)). A short trial ran on 2026-12-25 (6.5 min). The 8-hour training of 2026-12-25 recommended keeping the old settings. Its scoring was changed on 2026-12-26: the search learns from all drives together, and settings at least 3 s faster may lose up to 2 clean laps. The 2.5-hour training of 2026-12-27 found faster settings. By the owner's choice the first step towards them is in use, after a separate exam on `white`, `white_reverse` and `pink_reverse` (57 against 56 of 60 clean laps, about 4 s faster per lap); not yet driven on the real car |
 | FR-9.2 | A tool benchmarks closed-loop performance in the simulator (laps/min, exits, offset statistics). | M | Built as `measure`: per track and in total, finished laps, clean laps, lap times, exits and distance from the middle. Laps per minute are not reported |
 | FR-9.3 | A tool benchmarks perception on real videos. | S | Planned: one test checks detection rate and steadiness on `tests/data/videos/4.mp4`, but there is no benchmark tool |
 
@@ -277,7 +277,7 @@ The earlier training was removed on 2026-12-24. The new one is built as feature 
 | ID | Criterion | Evidence | State |
 |---|---|---|---|
 | AC-1 | **Gate 2a**: on a provided FPV video, the system shows in real time a yellow center line and Wheel/Speed values. | Live demo + `overlay.mp4` + `log.csv` | Works on `tests/data/videos/4.mp4` |
-| AC-2 | **Gate 2b**: the same controller drives the simulated car for at least 1 lap without exit; simulator pictures resemble the real video. | Live demo + simulator run folder | Laps without exit driven on the white board in both directions, 20 of 20 starts ([RESULTS](RESULTS.md)); the live demo is open |
+| AC-2 | **Gate 2b**: the same controller drives the simulated car for at least 1 lap without exit; simulator pictures resemble the real video. | Live demo + simulator run folder | Laps without exit driven on the white board in both directions, 37 of 40 starts with the settings in use ([RESULTS](RESULTS.md)); the live demo is open |
 | AC-3 | **Pass**: the real car completes 1 lap in < 60 s without leaving the lane, on its own. | Race recording (raw, overlay, CSV) + external video | Reached once: about 39 s, no exit (2026-12-23, program of that day, [RESULTS](RESULTS.md#6-b-3-real-car-laps)); no external video. Today's version has not driven a full real lap yet |
 | AC-4 | All races are recorded with original video, overlay video and CSV. | `runs/` folders | Done for the clean real lap: `raw.mp4`, `log.csv`, and `overlay.mp4`, which was made afterwards from the raw video |
 | AC-5 | A non-CS student can install and run the system from the README. | Usability test US-01 ([STD](STD.md)) | Open |
@@ -297,7 +297,7 @@ The earlier training was removed on 2026-12-24. The new one is built as feature 
 | Guideline 5 – KISS & fun | CON-1, FR-8, NFR-8, NFR-9 | Partly: usability not tested |
 | Requirement 2 – simple smartphone web app | FR-8 | Done; phone check not recorded |
 | To-Do 9 – record original, overlay, CSV | FR-5 | Recorder done; real laps recorded, overlay added afterwards |
-| To-Do 7 – training & benchmark | FR-9, [EDD](EDD.md) | Built: training, one 8-hour run, benchmarks in the simulator and on real video ([RESULTS](RESULTS.md)) |
+| To-Do 7 – training & benchmark | FR-9, [EDD](EDD.md) | Built: training, an 8-hour and a 2.5-hour run, benchmarks in the simulator and on real video ([RESULTS](RESULTS.md)) |
 | To-Do 8 – testing strategy | [STD](STD.md) | Done |
 
 ## 8. Open Issues
@@ -307,9 +307,8 @@ The earlier training was removed on 2026-12-24. The new one is built as feature 
 | OI-2 | The protocol works and `car.steer_trim` is -21 for the car in use. The full steering range works on the car (owner's check, 2026-12-26). Still to check: a safe maximum throttle. | Team |
 | OI-3 | The car model comes from recordings of one car; no second car has been measured, nor the end-to-end latency. | Team |
 | OI-4 | Clarify race rules: start position, what counts as an exit, number of attempts. | TA |
-| OI-5 | Very tight U-turns, as on the `pink` board, are not driven cleanly on every lap. | Team |
 | OI-6 | Lane perception: the measured turning is too small, and a last lap can miss the count. | Team |
 | OI-7 | The simulator is compared with one real drive only, the one it was fitted on (NFR-13). A new drive would show more. | Team |
-| OI-8 | Run a long training with the new scoring (FR-9.1) and add a tool for the perception benchmark (FR-9.3). | Team |
+| OI-8 | Drive laps with the trained settings on the real car (FR-9.1) and add a tool for the perception benchmark (FR-9.3). | Team |
 | OI-11 | The track may change (assignment). The demo choice is the white board; the colored dark mat needs more work. | Team |
 | OI-12 | Drive a full lap with today's version on the real car. | Team |

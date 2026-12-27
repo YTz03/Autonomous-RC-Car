@@ -26,7 +26,7 @@
 
 - [x] All functional requirements have clear acceptance criteria
 - [x] User scenarios cover primary flows
-- [ ] Feature meets the measurable outcomes (open: SC-012, a real training with the new scoring, and SC-008)
+- [ ] Feature meets the measurable outcomes (SC-012: the training of 2026-12-27 showed which laps the speed cost; open: SC-008)
 - [x] No implementation details leak into specification
 
 ## Notes

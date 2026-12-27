@@ -1,7 +1,7 @@
 # Documentation Index
 **Version:** 2.0 · **Updated:** 2026-12-24
 
-`docs/` describes the whole project for the course: requirements, design, algorithms, experiments, tests and results. [`specs/`](../specs/) holds one detailed specification per feature (001 to 006), with its plan, decisions and tasks. Both describe the program as it is now.
+`docs/` describes the whole project for the course: requirements, design, algorithms, experiments, tests and results. [`specs/`](../specs/) holds one detailed specification per feature (001 to 007), with its plan, decisions and tasks. Both describe the program as it is now.
 
 | # | Document | Answers the question | Assignment To-Do |
 |---|---|---|---|
@@ -9,7 +9,7 @@
 | 2 | [SIM_REVIEW.md](SIM_REVIEW.md) | Which simulator should we use and why? | #3, #4 |
 | 3 | [SDD.md](SDD.md) | *How* is the software structured? | #4, #5, #6 |
 | 4 | [ALGORITHMS.md](ALGORITHMS.md) | *How* do lane detection, control and simulation work (math)? | #5, #6 |
-| 5 | [EDD.md](EDD.md) | How do we measure, benchmark and race? How will we train? | #7, #9, #10 |
+| 5 | [EDD.md](EDD.md) | How do we measure, benchmark and race? How do we train? | #7, #9, #10 |
 | 6 | [STD.md](STD.md) | How do we prove it works? | #8 |
 | 7 | [RESULTS.md](RESULTS.md) | What did we achieve? | #9, #10, #11 |
 

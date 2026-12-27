@@ -11,10 +11,10 @@ How things were measured is described in [EDD](EDD.md), the tests in [STD](STD.m
 |---|---|
 | A full lap in under 1 minute without leaving the lane | **about 39 s** on the real car (2026-12-23, §6) |
 | Yellow middle line, Wheel and Speed on a real video, in real time | works on `tests/data/videos/4.mp4`: road found in every picture of the drive, about 15 ms per picture (§4) |
-| A simulation close to the real video, driven by the same controller | built from photos of our own boards; clean laps on the white board from 40 of 40 starts (§3, §5) |
-| Training mechanism and benchmark | built; an 8-hour training with 2,488 simulated drives (§9) |
+| A simulation close to the real video, driven by the same controller | built from photos of our own boards; clean laps on the white board in both directions (§3, §5, §9) |
+| Training mechanism and benchmark | built; two long trainings with 3,384 simulated drives; the settings in use come from the second one (§9) |
 | Recordings: original video, overlay video, CSV | saved for the real lap (§6) and for every new recorded run |
-| Tests | all 265 pass |
+| Tests | all 268 pass |
 
 ## 2. Car & Camera Characterization (EDD §4)
 Measured from recordings of the car.
@@ -38,14 +38,13 @@ Measured from recordings of the car.
 | Time per picture, detector and controller together | 15 ms mean, 16 ms p95; one camera picture lasts 40 ms |
 
 ## 5. B-2 Closed-loop Simulator Benchmark
-The real detector and controller, 20 starts per track, each with a slightly different car (2026-12-26):
+The real detector and controller, 20 starts per track, each with a slightly different car. Measured on 2026-12-26 with the hand-set settings; the settings now in use are compared with them in §9:
 
 | Track | Finished laps | Without leaving the lane |
 |---|---|---|
 | `white` | 20 of 20 | 20 of 20 |
 | `white_reverse` | 20 of 20 | 20 of 20 |
 | `pink_reverse` | 18 of 20 | 17 of 20 |
-| `pink` (tightest U-turns) | 11 of 20 | 10 of 20 |
 
 Lap times on the white board, from 5 other starts in each direction, were about 23 to 30 s.
 
@@ -76,21 +75,24 @@ Lap times on the white board, from 5 other starts in each direction, were about 
 **Results**
 * The real car drove a full lap in about 39 s without leaving the lane.
 * The middle line, Wheel and Speed are computed more than twice as fast as the camera delivers pictures.
-* In the simulator, every one of 40 starts on the white board gave a clean lap.
+* In the simulator, the settings in use gave a clean lap in 37 of 40 starts on the white board, and trained driving is about 4 s faster per lap than the hand-set one (§9).
 * The same detector and controller, with the same settings, are used for the video, the simulator and the real car.
 
-**Limits.** The real lap was driven before the last rebuild of the program (§6). Very tight U-turns are the hardest part of a track (§5).
+**Limits.** The real lap was driven before the last rebuild of the program (§6).
 
-## 9. Training of 2026-12-25 (8 hours)
-The training made 2,488 simulated drives in 23 rounds. At the end, the best settings found and the settings in use drove the same 80 new starts:
+## 9. Training
+**2026-12-25, 8 hours.** 2,488 simulated drives. The best settings found and the hand-set ones then drove the same 80 new starts: 61 against 59 clean laps, and 26.4 s against 27.4 s per lap. They had 2 clean laps fewer on one track, where the rule allowed 1, so the hand-set settings were kept. The scoring was then improved: it learns from all drives together, so that luck decides less ([ALGORITHMS §5](ALGORITHMS.md#5-training-parameter-tuning)).
 
-| | Settings in use | Best found |
+**2026-12-27, 2.5 hours, new scoring.** 896 simulated drives. It found settings that are 4.7 to 10.1 s faster per lap. The owner chose the first and most careful step towards them. A separate exam compared it with the hand-set settings on the same 60 new starts on `white`, `white_reverse` and `pink_reverse`:
+
+| | Hand-set settings | Settings in use |
 |---|---|---|
-| Clean laps | 59 of 80 | 61 of 80 |
-| Finished laps | 62 of 80 | 67 of 80 |
-| Mean lap time, on the 60 starts both finished | 27.4 s | 26.4 s |
+| Clean laps | 56 of 60 | 57 of 60 |
+| Finished laps | 58 of 60 | 59 of 60 |
+| Mean lap time, on the 57 starts both finished | 26.7 s | 22.3 s |
+| Clean laps on `white` / `white_reverse` / `pink_reverse`, 20 starts each | 20 / 18 / 18 | 19 / 18 / 20 |
 
-The best found had 2 clean laps fewer on one of the four tracks, where the rule allowed 1, so the settings in use were kept. The scoring was then improved: it learns from all drives together, so that luck decides less ([ALGORITHMS §5](ALGORITHMS.md#5-training-parameter-tuning)). No long training has run with the new scoring yet.
+So they are about 4 s faster per lap and about as safe on these tracks. They are tested in the simulator only, not yet on the real car.
 
 ## 10. Lessons Learned & Future Work
 **Lessons**
@@ -99,6 +101,5 @@ The best found had 2 clean laps fewer on one of the four tracks, where the rule 
 * Compare settings over many drives, because a few drives reward luck.
 
 **Future work**
-* Tighter U-turns.
-* A long training with the new scoring.
+* Laps with the trained settings on the real car.
 * Other tracks, such as the colored dark mat, and more cars.

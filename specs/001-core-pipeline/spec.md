@@ -11,7 +11,7 @@
 ### Session 2026-12-13
 
 - Q: Which clock does a time limit use? → A: The time of the source: the run stops when a picture's time reaches the limit.
-- Q: What is the default time limit? → A: None, unless one is given. (The simulator has its own limit, `sim.max_duration_s`.)
+- Q: What is the default time limit? → A: None, unless one is given. (In the terminal the simulator has its own limit, `sim.max_duration_s`; in the web app no source has one unless it is entered.)
 - Q: How are run folders named? → A: Under a base folder (default `runs/`), named after the source, holding `raw.mp4`, `overlay.mp4`, `log.csv` and `meta.json`. Web runs add the date and time to the name. A number is added so that no run overwrites another.
 
 ### Session 2026-12-24

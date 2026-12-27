@@ -77,7 +77,7 @@ RC car, charged battery, the board, laptop, phone, camera on a tripod, tape meas
 
 ## 4. Test Cases
 
-265 tests are collected: 238 unit and 27 integration. A test with several parameter values counts once per value.
+268 tests are collected: 241 unit and 27 integration. A test with several parameter values counts once per value.
 
 ### 4.1 Unit tests (`tests/unit/`)
 | File | Tests | What it checks |
@@ -98,7 +98,7 @@ RC car, charged battery, the board, laptop, phone, camera on a tripod, tape meas
 | `test_sim_checks.py` | 2 | simulator works without recordings; simulator and car get the same perception and controller settings |
 | `test_car_bridge.py` | 10 | packet bytes and checksum, heartbeat, watchdog, stop burst, no driving command after a stop (50 stops at different moments), dry run, camera newest picture and timeout, car videos keep real time with uneven and missing pictures, connection check, manual driving |
 | `test_rtsp.py` | 8 | the low-delay camera receiver against a stand-in camera (H264 and H265); stream measurement |
-| `test_web_app.py` | 8 | video stream, settings save and reset, run list and unsafe paths, mode lock, E-STOP, also when an old run ends late, manual auto-stop, lap count |
+| `test_web_app.py` | 11 | video stream, settings save and reset, run list and unsafe paths, mode lock, E-STOP, also when an old run ends late, manual auto-stop, one max speed for both modes, time limit for every source, lap count |
 | `test_training_benchmark.py` | 53 | safer before faster (clean laps, then finished laps, then lap time); a lap off the road is not clean; a failed drive counts as not finished; a killed drive process is replaced; same result alone and beside another; search stays inside the limits and only goes where no clean laps are lost against the start; a setting without a finished lap does not break the fits; made-up worlds where speed is free or costs clean laps; settings made worse on purpose are improved; stop and continue; 2.5 hours give five rounds; too little time starts nothing; no exam when nothing is confirmed; the fastest allowed settings go to the exam; exam starts never overlap; changed code refused; the recommendation rule and its limits; settings good only on practice starts are not recommended; accept and undo keep the rest of the file |
 
 ### 4.2 Integration tests (`tests/integration/`)
@@ -115,9 +115,8 @@ RC car, charged battery, the board, laptop, phone, camera on a tripod, tape meas
 | `test_training_trial.py` | 1 | a tiny training is stopped and continued |
 
 ### 4.3 Known limits
-No test is expected to fail. Two results are measured and reported, but are not goals:
+No test is expected to fail. One result is measured and reported, but is not a goal:
 
-* **Laps on `pink`:** about half are clean (10 of 20 starts), so a single lap says nothing and there is no test for it. White, white in reverse and pink in reverse are tested.
 * **Simulated against real car:** 74 % of the 3 s pieces end within 5 cm. `test_replay.py` fails below 70 %, as an alarm. The car model was fitted on this same drive.
 
 Tests in `test_rtsp.py` that need to encode video are skipped if ffmpeg cannot do it.
@@ -242,7 +241,7 @@ Each fix adds a regression test.
 | Field | Value |
 |---|---|
 | Date of last full run | 2026-12-27, in Docker |
-| Result | all 265 tests passed |
+| Result | all 268 tests passed |
 | Coverage | not measured |
 | Field results (FT-01 to FT-08) | FT-01 and FT-03 work (owner's check); FT-05 passed once, with the program of 2026-12-23; FT-09 done; the others not done |
 | Known open problems | the known limits of §4.3; full real lap with today's version still to be driven; see [SRS](SRS.md) §8 |

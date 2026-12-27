@@ -185,7 +185,7 @@ Details: [ALGORITHMS §2](ALGORITHMS.md#2-lane-detection).
 ### 5.3 `driving_controller` — control (FR-3)
 * **`DrivingController(cfg, vehicle)`** is the control stage. `real_car(car_config)` builds the car model it plans with.
 * Inside: the car model (`vehicle.py`) with `TurnLearner`, which learns a weak side or a drift of this car; `LinePlanner`, which compares many steering plans; `speed_planner` with `safe_speed` and `SpeedControl`.
-* Seven of its numbers come from `control:` and are no longer constants: `with_speeds(vehicle, cfg)` sets `straight_speed` and `corner_speed`; `LinePlanner(vehicle, cfg)` uses `line_distance` and `line_weight`; `safe_speed(plan, vehicle, width, cfg)` uses `full_speed_room`, `corner_ease` and `brake_distance`. Defaults are today's values, so the car drives as before until settings are changed.
+* Seven of its numbers come from `control:` and are no longer constants: `with_speeds(vehicle, cfg)` sets `straight_speed` and `corner_speed`; `LinePlanner(vehicle, cfg)` uses `line_distance` and `line_weight`; `safe_speed(plan, vehicle, width, cfg)` uses `full_speed_room`, `corner_ease` and `brake_distance`. The defaults in the code are the values set by hand before the training; the values in use are in `config/default.yaml`.
 * States in the command: `DRIVING`, `CAUTION` (confidence below `caution_confidence`), `FAILSAFE_STOP` (wheel 50, speed 0; see §9).
 * It gets the same information from a recording, the simulator and the car.
 
@@ -293,7 +293,7 @@ The file [config/default.yaml](../config/default.yaml) is the single place for s
 |---|---|
 | `run` | `source` video, `video_path` tests/data/videos/4.mp4, `realtime` false, `max_duration_s` null, `record` true, `runs_dir` runs, `default_fps` 25 |
 | `perception` | `lane_width_m` 0.30, `contrast_threshold` 25, `debug_overlay` false |
-| `control` | `max_speed` 70, `max_steer_rate_per_s` 220, `max_accel_rate_per_s` 120, `max_decel_rate_per_s` 250, `min_confidence` 0.30, `caution_confidence` 0.65, `straight_speed` 6.0, `corner_speed` 2.1, `line_distance` 0.30, `line_weight` 12, `full_speed_room` 0.14, `corner_ease` 1.25, `brake_distance` 1.6 (the last seven are trained, see [EDD §6](EDD.md#6-training-mechanism)) |
+| `control` | `max_speed` 70, `max_steer_rate_per_s` 220, `max_accel_rate_per_s` 120, `max_decel_rate_per_s` 250, `min_confidence` 0.30, `caution_confidence` 0.65, `straight_speed` 6.226, `corner_speed` 2.463, `line_distance` 0.263, `line_weight` 9.586, `full_speed_room` 0.12, `corner_ease` 1.507, `brake_distance` 1.413 (the last seven are trained, see [EDD §6](EDD.md#6-training-mechanism)) |
 | `sim` | `track` white, `width` 640, `height` 360, `fps` 25, `lane_width_m` 0.30, `realism` true, `camera_tilt_spread_deg` 1.5, `seed` 42, `max_duration_s` 60 |
 | `car` link | `stream_url` rtsp://172.16.11.1/live/ch00_1, `host` 172.16.11.1, `port` 23458, `send_hz` 20, `watchdog_timeout_s` 0.30, `stream_timeout_s` 1.50, `camera_fps` 25, `stop_burst_count` 10, `stop_burst_interval_s` 0.05, `packet_base_hex` |
 | `car` steering | `steer_invert` false, `steer_trim` -21, `steer_center` 128, `steer_half_range` 127, `steer_min_byte` 0, `steer_max_byte` 255 |
@@ -355,7 +355,7 @@ Errors: 409 wrong mode, 400 bad value, 502 car or camera failure on start, 404 m
 |---|---|
 | No valid road, path shorter than 4 points, non-finite number, or confidence below `min_confidence` | `FAILSAFE_STOP`: wheel 50, speed 0 at once |
 | Non-finite command value | `clamp_command` turns it into a stop |
-| No new command for `watchdog_timeout_s` while driving (FR-7.3) | Actuator sends a stop burst and stays stopped |
+| No new command for `watchdog_timeout_s` while driving (FR-7.3) | Actuator sends a stop burst and holds neutral until a new command arrives |
 | Stop, end of run, or error in the loop | `sink.stop()`: for the car, `stop_burst_count` neutral packets |
 | E-STOP (FR-7.2) | Stop burst at once, the session ends, mode `ESTOP`; no driving command follows, because the sender of a stopped run ignores them. Driving again means a new start |
 | Camera gives no picture for `stream_timeout_s` | `read()` returns `None`, the run ends and the car is stopped. No automatic reconnect |

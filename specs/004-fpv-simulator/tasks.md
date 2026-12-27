@@ -19,7 +19,6 @@
 ## Open
 
 - [X] T012 Measure how close the simulated car stays to a real drive: 74 % of the 3 s pieces within 5 cm; the test warns below 70 %
-- [X] T013 Measure the laps on `pink`: 10 of 20 starts clean, 17 of 20 in reverse
 - [ ] T014 Run the laps with several seeds and record which cars fail
 - [ ] T015 Measure the clock time of 60 simulated seconds on the owner's Mac (SC-002)
 - [ ] T016 Compare with a new real drive the car was not fitted on

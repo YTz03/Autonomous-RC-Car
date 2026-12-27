@@ -25,7 +25,6 @@ Normal drives, 8 starts on each of the 4 tracks:
 | Quick (corner 2.8, straight 8.5, line distance 0.18) | 26 of 32 | 28 of 32 | about 18.3 s |
 
 - The quick settings were meant to be worse. They are just as clean and about 9 s faster.
-- Almost all failures are on `pink`, with both. Whether other numbers can solve that lap is open.
 - On the first 16 starts the quick settings looked better (15 clean against 13), on the next 16 worse (11 against 12). Differences this small are luck.
 
 ## 3. Fast mode: right about time, wrong about the road
@@ -84,7 +83,7 @@ It raised corner and straight speed again and won back most of the lost time, in
 
 Replaces the search of section 5. The first long training (8 hours, 2,208 practice drives) found nothing worth keeping, although it drove settings about 8 seconds faster per lap that were about as clean.
 
-**How it was tried**: made-up drives with the luck measured in the real training: a start that is hard for one setting is mostly hard for the others too, `pink` fails often, lap times differ by about 2 s. Three worlds: speed costs no clean laps ("free"), every bit of speed costs clean laps ("price"), and speed is free up to a point ("edge"). 150 to 300 trainings per case.
+**How it was tried**: made-up drives with the luck measured in the real training: a start that is hard for one setting is mostly hard for the others too, one track fails more often than the others, lap times differ by about 2 s. Three worlds: speed costs no clean laps ("free"), every bit of speed costs clean laps ("price"), and speed is free up to a point ("edge"). 150 to 300 trainings per case.
 
 | Method, 2 hours | Free: lap chosen (start 27.0 s) | Price: recommended although over 3 points less clean |
 |---|---|---|

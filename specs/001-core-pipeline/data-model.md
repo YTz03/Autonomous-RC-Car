@@ -24,7 +24,7 @@ Code: `src/autonomous_rc_car/core_pipeline/`.
 
 **`DrivingCommand`**: `wheel` (0 to 100, 50 straight), `speed` (0 to 100), `state` (default `NEUTRAL`). `NEUTRAL_STOP` is Wheel 50, Speed 0, `STOP`.
 
-**`RunSummary`**: `source`, `frames` (pictures processed, without filled places), `duration_s` (time of the last one), `mean_fps`, `source_fps`, `fps_fallback_used`, `stopped_reason` (`eof`, `duration_limit`, `stopped`, `error`), `run_dir`.
+**`RunSummary`**: `source`, `frames` (pictures processed, without filled places), `duration_s` (time of the last one), `mean_fps`, `source_fps`, `fps_fallback_used`, `stopped_reason` (`eof`, `duration_limit`, `stopped`, `error`; terminal manual recordings: `manual_exit`), `run_dir`.
 
 ## 2. `RunConfig` (`run:`, `config.py`)
 

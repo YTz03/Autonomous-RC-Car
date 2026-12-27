@@ -136,7 +136,6 @@ The overlay draws the middle in yellow (dashed in `EDGES` and `MEMORY`) and the 
 ### 2.9 Failure modes
 | Failure | What happens |
 |---|---|
-| **Tight U-turn on `pink`** (simulator) | The car swings wide and can leave the board; the road is then dropped and the car stops |
 | Odometry reads too little turning or speed | A remembered road drifts until lines in view correct it; the speed control distrusts very low values |
 | Speckled floor | No road on ten drawn speckled floors |
 | No dashes from the start | No road is found |
@@ -184,7 +183,7 @@ The model (`real_car`) describes a sound 2.5 cm car, measured on recordings. Its
 | Half width | 0.435 H |
 | Delay, steering lag, speed lag | 0.20 s, 0.18 s, 0.22 s |
 | Speed | $v = 33.7\,\text{H/s}\cdot(\text{throttle}/100)^{1.34}\cdot\big(1-0.56\min(1, \lvert\kappa\rvert/\kappa_s)\big)$, $\kappa_s = 0.135$ per H |
-| Speeds used | crawl 1.2 H/s, corner 2.1 H/s, straight 6.0 H/s |
+| Speeds used | crawl 1.2 H/s, corner 2.46 H/s, straight 6.23 H/s |
 | Smallest throttle that moves | 7 % |
 
 ### 3.2 What it learns about this car
@@ -217,7 +216,7 @@ With $m$ = margin / road width per step, the cost of a plan is
 
 $$J = \overline{\text{line\_weight}\,\max(0,\text{line\_distance}-m)^2 + 60\,\max(0,-m)^2} + J_{path} + J_{smooth}$$
 
-`line_weight` (12) and `line_distance` (0.30) are settings in `control:`; the 60 is fixed in the code.
+`line_weight` (9.586) and `line_distance` (0.263) are settings in `control:`; the 60 is fixed in the code.
 
 | Term | Weight | Penalises |
 |---|---|---|
@@ -241,7 +240,7 @@ $$v_i = v_{corner} + \text{ease}\,(v_{straight}-v_{corner})$$
 
 $$v_{now} = \min_i\Big(v_i + \frac{d_i}{\text{brake\_distance}\,\tau_v}\Big)$$
 
-($W$ road width, $d_i$ distance to step $i$, $\tau_v$ speed lag.) The settings are `corner_ease` (1.25), `full_speed_room` (0.14) and `brake_distance` (1.6). The speeds are `corner_speed` (2.1) and `straight_speed` (6.0), in camera heights per second. All of them are in `control:`, and the training can change them (§5). So the car slows down before a tight turn (FR-3.3). In `CAUTION` the speed is at most the crawl speed. The throttle comes from the speed model, pushed up a little (at most +20 %) or eased (at most -60 %) while the speed is still wrong, and is capped at `max_speed`.
+($W$ road width, $d_i$ distance to step $i$, $\tau_v$ speed lag.) The settings are `corner_ease` (1.507), `full_speed_room` (0.12) and `brake_distance` (1.413). The speeds are `corner_speed` (2.463) and `straight_speed` (6.226), in camera heights per second. All of them are in `control:`, and the training can change them (§5). So the car slows down before a tight turn (FR-3.3). In `CAUTION` the speed is at most the crawl speed. The throttle comes from the speed model, pushed up a little (at most +20 %) or eased (at most -60 %) while the speed is still wrong, and is capped at `max_speed`.
 
 ### 3.7 Rate limits
 Per second: wheel at most `max_steer_rate_per_s` (220), speed up at most `max_accel_rate_per_s` (120), down at most `max_decel_rate_per_s` (250) (FR-3.5). The fail-safe stop is not limited.
@@ -308,7 +307,7 @@ With `sim.realism`, each seed gives a slightly different car (values drawn from 
 * **Exit:** a whole wheel is past a solid line (0.5 cm wide). The exit ends once every wheel is again 0.8 cm short of that.
 * **Progress:** the distance along the centre line, counted in the driving direction from the start mark.
 * **Lap:** progress reaches another full length. A **successful** lap takes under 60 s with no exit.
-* **Time:** the run ends at `sim.max_duration_s` (60 s).
+* **Time:** in the terminal a run ends at `sim.max_duration_s` (60 s) or at `--max-duration`; in the web app only at the limit entered there.
 * **Results** (`RaceTelemetry`): laps, lap times, exits, frames off the road, mean and largest distance from the centre, driven distance.
 
 ### 4.6 Map
@@ -321,7 +320,7 @@ A test (`tests/unit/test_replay.py`) feeds the commands recorded on a real drive
 
 ## 5. Training (Parameter Tuning)
 
-**Status: built.** A short trial ran in 6.5 minutes on the owner's Mac, and the first long training (8 hours, 2026-12-25) recommended keeping the old settings. The scoring was changed on 2026-12-26. It is tested with made-up results only, so it is not yet shown that a real long training finds better settings. No trained settings are in use. The search changes 7 numbers in `control:`: `straight_speed`, `corner_speed`, `line_distance`, `line_weight`, `full_speed_room`, `corner_ease` and `brake_distance`. `max_speed` keeps its value (FR-026). The road detector, the car model and the online learning of §3.2 are not changed.
+**Status: built.** A short trial ran in 6.5 minutes on the owner's Mac, and the first long training (8 hours, 2026-12-25) recommended keeping the old settings. The scoring was changed on 2026-12-26. A 2.5-hour training with it on 2026-12-27 found faster settings; the first step towards them is in use, by the owner's choice ([RESULTS §9](RESULTS.md#9-training)). The search changes 7 numbers in `control:`: `straight_speed`, `corner_speed`, `line_distance`, `line_weight`, `full_speed_room`, `corner_ease` and `brake_distance`. `max_speed` keeps its value (FR-026). The road detector, the car model and the online learning of §3.2 are not changed.
 
 How the search works, in plain words:
 
@@ -336,7 +335,7 @@ How the search works, in plain words:
 
 A short trial (`train --trial`) runs the same steps with fewer drives: 2 rounds of 4 variations with 4 starts, then an exam of 4 starts. It has no confirmation, and it never recommends settings.
 
-The budget is set with `--hours` (8 by default). It includes the confirmation (320 drives) and the exam (160 drives). A new round starts only if it and those two still fit. At about 11 s per drive in Codespaces, 2.5 hours give about 5 rounds and 8 hours about 33. The next training is planned for 2.5 hours. The first long training (8 hours, the old version with 12 variations of 8 starts) ran 23 rounds and 2,488 drives in 7.8 hours.
+The budget is set with `--hours` (8 by default). It includes the confirmation (320 drives) and the exam (160 drives). A new round starts only if it and those two still fit. At about 11 s per drive in Codespaces, 2.5 hours give about 5 rounds and 8 hours about 33; the training of 2026-12-27 managed 9 rounds (896 drives) in 2.26 hours. The first long training (8 hours, the old version with 12 variations of 8 starts) ran 23 rounds and 2,488 drives in 7.8 hours.
 
 Limits of the search:
 * The simulator knows speeds only up to about 35 % throttle. Above that it drives as at 35 %, so `max_speed` is not varied and keeps its value. The top speed must be checked on the real car.

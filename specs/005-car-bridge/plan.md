@@ -50,7 +50,7 @@ The camera also changes, for the video speed: see [001-core-pipeline](../001-cor
 - **III. Real-Time & Contracts:** PASS. `Wheel = 50%` is straight, autonomous speed is forward only, recordings stay 1:1.
 - **IV. Safety & Fail-Safe:** PASS. Arming, watchdog, stream-loss stop, final stop with stop burst, dry-run silence.
 - **V. KISS:** PASS. Settings in one `car:` section; the own RTSP receiver is justified below.
-- **VII. Verification:** Offline tests pass. The full steering range is not yet proven on the real car.
+- **VII. Verification:** Offline tests pass. The full steering range works on the real car (owner's check, 2026-12-26).
 
 ## Project Structure
 

@@ -32,7 +32,7 @@ camera frame ──► detect lane ──► compute center line ──► compu
 | 4 | **Simulator** | FPV car simulator of our two real boards in their rooms, built from photos, taking the same commands as the real car. |
 | 5 | **Car interface** | Camera stream and commands of the physical RC car; manual driving, emergency stop & watchdog. |
 | 6 | **Web app (KISS)** | Smartphone-friendly web page: choose source, Start/Stop, E-STOP, live view, manual driving, settings, recorded runs. |
-| 7 | **Training & benchmark** | Measures the controller on the simulator and trains its settings overnight. Built, with one 8-hour training run. |
+| 7 | **Training & benchmark** | Measures the controller on the simulator and trains its settings overnight. Built, with two long training runs (8 hours and 2.5 hours). |
 | 8 | **Testing** | Automated unit and integration tests; system, performance and field tests. |
 
 ### Out of scope
@@ -141,7 +141,7 @@ Full training with its exam (up to about 8 hours; `Ctrl+C` stops it, `train --co
 ```bash
 docker compose exec app python -m autonomous_rc_car.training_benchmark train --hours 8
 ```
-The next long training is planned as `--hours 2.5` in GitHub Codespaces (about 5 rounds).
+A shorter one also works: `--hours 2.5` gave 9 rounds in GitHub Codespaces.
 
 Read `report.md` in the newest folder of `trainings/`. Then, only if you agree:
 ```bash
@@ -221,8 +221,8 @@ autonomous-rc-car/
 | 4. Optimal simulation | ✅ built and compared with a real drive | `src/autonomous_rc_car/fpv_simulator/`, [SIM_REVIEW](docs/SIM_REVIEW.md) |
 | 5. Control loop in simulation | ✅ clean laps on the white board in both directions ([RESULTS](docs/RESULTS.md#5-b-2-closed-loop-simulator-benchmark)) | `src/autonomous_rc_car/driving_controller/` |
 | 6. Overlay on real video | ✅ | `src/autonomous_rc_car/lane_perception/overlay.py` |
-| 7. Training mechanism & benchmark | ✅ training built, 8-hour training run; benchmarks in the simulator and on real video | [EDD](docs/EDD.md), [RESULTS](docs/RESULTS.md) |
-| 8. Testing strategy | ✅ all 265 tests pass | [STD](docs/STD.md) |
+| 7. Training mechanism & benchmark | ✅ training built, an 8-hour and a 2.5-hour training run; benchmarks in the simulator and on real video | [EDD](docs/EDD.md), [RESULTS](docs/RESULTS.md) |
+| 8. Testing strategy | ✅ all 268 tests pass | [STD](docs/STD.md) |
 | 9. Races recorded (raw, overlay, CSV) | ✅ clean real lap in about 39 s (program of 2026-12-23) | `runs/`, [RESULTS](docs/RESULTS.md#6-b-3-real-car-laps) |
 | 10. Live demo in class | ⬜ planned for 2026-12-27 | [EDD](docs/EDD.md), [RESULTS](docs/RESULTS.md#7-class-demo) |
 | 11. Conclusions | ✅ written; demo result to be added | [RESULTS](docs/RESULTS.md#8-conclusions) |
@@ -234,14 +234,3 @@ Preliminary gates (needed to receive the car):
 **Next:** class demo on the white board (planned for 2026-12-27). Later ideas: [RESULTS §10](docs/RESULTS.md#10-lessons-learned--future-work).
 
 **Real car:** a full lap in about 39 s without leaving the lane, on 2026-12-23 with the program of that day. Today's version has not driven a full real lap yet ([RESULTS](docs/RESULTS.md#6-b-3-real-car-laps)).
-
-## 7. Team
-
-| Name | Role | Email |
-|---|---|---|
-| *TBD* | Perception & overlay | |
-| *TBD* | Simulator, tuning & benchmark | |
-| *TBD* | Control, car interface & web app | |
-
-## 8. License
-MIT (educational use).

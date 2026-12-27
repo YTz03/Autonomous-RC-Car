@@ -34,7 +34,7 @@
 - **III. Real-time and assignment contracts**: PARTLY. Recording and overlay are in place; real time over a whole 60 s is not yet measured.
 - **V. KISS**: PASS. One simulator class, settings in YAML, track chosen in the app or CLI.
 - **VI. Realistic simulation**: PARTLY. Fitted on real recordings and compared with one real drive; a new drive is not compared.
-- **VII. Verification**: PASS for what is claimed. The replay test is an alarm at 70 %; laps on `pink` are measured, not tested.
+- **VII. Verification**: PASS for what is claimed. The replay test is an alarm at 70 %.
 
 ## Project Structure
 

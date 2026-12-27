@@ -54,7 +54,7 @@ Paths are under `src/autonomous_rc_car/` unless stated otherwise.
 - [X] T021 [US3] In `car_bridge/manual.py`: `Space` ends terminal manual mode, input after `estop()` is ignored, waiting keys are thrown away on exit
 - [X] T022 All tests in the container; T017 to T019 fail on the old code
 - [X] T023 Text about this fault in `docs/`, `README.md`, `specs/005-car-bridge/` and `specs/006-web-app/`
-- [ ] T024 On the real car, wheels off the ground: [quickstart.md](./quickstart.md) step B4, and E-STOP during an autonomous run (owner)
+- [ ] T024 On the real car, wheels off the ground: [quickstart.md](./quickstart.md) step B4, and E-STOP during an autonomous run (owner; E-STOP during a drive works, 2026-12-27, step B4 is not recorded)
 
 ## Dependencies
 

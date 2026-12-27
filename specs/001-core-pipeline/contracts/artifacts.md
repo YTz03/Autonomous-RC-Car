@@ -2,7 +2,7 @@
 
 ## 1. Run folder
 
-- CLI: `runs/<source>/`, for the simulator `runs/sim_<track>/`; with `--config`, the file name is added (`_<name>`).
+- CLI: `runs/<source>/`, for the simulator `runs/sim_<track>/`; with `--config`, the file name is added (`_<name>`). Manual recordings from the terminal: `runs/<date>_<time>_car_manual/`.
 - Web app: `runs/<YYYYMMDD_HHMMSS>_<source>/` (`..._sim_<track>` for the simulator).
 - If the folder exists, `_01`, `_02`, ... is appended.
 
@@ -28,7 +28,7 @@ run:
   max_duration_s: null
   record: true
   runs_dir: "runs"
-  default_fps: 30.0
+  default_fps: 25.0
 ```
 
 `--config PATH` merges a second file over it.

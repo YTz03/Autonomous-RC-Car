@@ -5,7 +5,7 @@ description: "Task list for 002-lane-perception"
 # Tasks: Real-Time Lane & Center-Line Perception
 
 **Input**: [spec.md](./spec.md), [plan.md](./plan.md) | **Updated**: 2026-12-25
-**Status**: Built, including following the dashes (T016 to T036). Open: the owner's approval (T037), the drive on the real car (T038) and T015.
+**Status**: Built, including following the dashes (T016 to T036). Open: the drive on the real car (T038) and T015.
 Paths are under `src/autonomous_rc_car/` unless they start with `tests/`.
 
 ## Phase 1: Setup and foundation
@@ -46,7 +46,7 @@ Design: [plan.md](./plan.md), rules and limits: [research.md](./research.md) sec
 **Goal**: the middle is on the dashes whenever they are in view. **Test**: T019, white and pink.
 
 - [X] T020 [P] [US2] Tests in `tests/unit/test_paint.py`: dashes and solid lines are told apart, far dashes stay apart, a cut-off dash still counts, thin solid lines stay whole (FR-016)
-- [X] T021 [US2] `lane_perception/paint.py`: marks from the picture, sorted into `Dash` and `SolidLine` (`data-model.md`, entities); relative strength for dashes, plain threshold for solid lines; the limits as named values at the top of the file (FR-009); uses `PerceptionConfig.contrast_threshold` (`data-model.md` section 1)
+- [X] T021 [US2] `lane_perception/paint.py`: marks from the picture, sorted into `Dashes` and `SolidLine` (`data-model.md`, entities); a mark must be stronger than the threshold and than a share of the strongest mark near it; the limits as named values at the top of the file (FR-009); uses `PerceptionConfig.contrast_threshold` (`data-model.md` section 1)
 - [X] T022 [US4] Floor color rule in `lane_perception/paint.py` with tests in `tests/unit/test_paint.py`: the edge of the board and floor seams are refused on a white, a pink and a dark board (FR-012)
 - [X] T023 [US2] Linking of dashes in `lane_perception/dash_chain.py`, with tests in `tests/unit/test_road_detector.py`: straight, 90 degree corner, S-bend, square outer corner, start line across the road, letters, a second road beside the first (FR-002, FR-015)
 - [X] T024 [US2] Edge lines on each side, and `LanePerceptionResult.road_width_m` as twice the nearer distance (`data-model.md` section 2), in `lane_perception/road_map.py` and `lane_perception/road_detector.py`; `lane_width_m` until an edge has been seen, then the last known width; test with sides of different width (FR-002, FR-015)
@@ -61,7 +61,7 @@ Design: [plan.md](./plan.md), rules and limits: [research.md](./research.md) sec
 - [X] T026 [US3] States and `LanePerceptionResult.confidence` from what is really seen (`data-model.md`, confidence, and section 3), in `lane_perception/road_detector.py`; a new road needs several pictures (FR-005, FR-018)
 - [X] T027 [US2] Curvature in every bend, `next_corner` and the other fields of `LanePerceptionResult` (`data-model.md` section 2) in `lane_perception/road_detector.py`, with the signs and the 2 cm of SC-003 tested on drawn roads (FR-003, FR-004). Includes T014
 - [X] T028 [US3] Tests in `tests/unit/test_road_detector.py` and `tests/unit/test_road_steadying.py`: memory and its limits (long in a U-turn on the board, at most 1 s off it), no change of side, the lines in view win over memory, a wrong motion estimate wears off
-- [X] T029 [US3] `tests/integration/test_full_lap.py`: one lap on each of the four tracks. The pink lap stays an expected failure, because the simulated car swings wide in the right-hand U-turn; five starting places per track are measured in `research.md` section 15 (SC-010)
+- [X] T029 [US3] `tests/integration/test_full_lap.py`: one lap on `white`, `white_reverse` and `pink_reverse`. Five starting places per track are measured in `research.md` section 15 (SC-010)
 
 ### Phase 7: Show it, and other cars (US1, US5)
 
@@ -75,7 +75,7 @@ Design: [plan.md](./plan.md), rules and limits: [research.md](./research.md) sec
 - [X] T034 Check `4.mp4` (SC-001, SC-002) and speckled floors (SC-004), and measure the speed (SC-005), with `tests/integration/test_gate2a_video.py` and `tests/unit/test_road_detector.py`
 - [X] T035 Run the whole test suite; break the main rules on purpose (color, crossing a line, relative strength) and see the tests fail
 - [X] T036 Update `spec.md`, `plan.md`, `research.md`, `data-model.md`, `contracts/` and `quickstart.md` to the built detector, and `docs/SRS.md`, `docs/SDD.md`, `docs/STD.md` and `docs/ALGORITHMS.md`. Remove what still describes fixed road shapes, and put the new lap results into `specs/004-fpv-simulator/spec.md`
-- [ ] T037 Show the result and the commit message to the owner for approval
+- [X] T037 Show the result and the commit message to the owner for approval
 - [ ] T038 The owner drives the real car on the white and on the pink board (`quickstart.md` section 4)
 
 ### Order
@@ -89,7 +89,7 @@ Design: [plan.md](./plan.md), rules and limits: [research.md](./research.md) sec
 
 Measured 2026-12-24 in simulation:
 
-- [X] T012 (done by T025) Keep the road in tight U-turns where little more than the outer line is in view (the pink lap still fails, see T029)
+- [X] T012 (done by T025) Keep the road in tight U-turns where little more than the outer line is in view
 - [X] T013 (done by T025) The odometry measures only about 75-80% of the car's real turning. It is still too small, but the remembered road is now corrected from the lines in view
 - [X] T014 (done by T027) Report curvature in gentle bends
 

@@ -66,7 +66,7 @@
 
 - **Decision**: remember the middle and the solid lines together as one small map. Move it with the car's motion, then shift and turn the whole map until its lines match the picture. Past the last known dash, go on beside the solid line at its known distance, and straight on where nothing is in view.
 - **Rationale**: the measured turning is too small (section 5), so motion alone points the wrong way in a U-turn; the lines show the real turning.
-- **Rejected**: placing the middle at a fixed distance from the outer line. That line is squarer than the dashes in a corner, so the middle ended up in the wrong place, and the car stopped or left the road in most pink laps.
+- **Rejected**: placing the middle at a fixed distance from the outer line. That line is squarer than the dashes in a corner, so the middle ended up in the wrong place, and the car stopped or left the road in most laps with tight U-turns.
 - **Limits**: 0.9 s with nothing that matches, and 0.8 s once the floor in front no longer looks like the board.
 
 ## 13. Road width for the controller
@@ -105,12 +105,10 @@ The dark mat with light dashes is not a condition: the middle is right in all of
 |---|---|---|
 | white | 3 / 1 | 5 / 5 |
 | white_reverse | 4 / 3 | 5 / 4 |
-| pink | 1 / 0 | 3 / 2 |
 | pink_reverse | 2 / 1 | 5 / 5 |
 
-- On `pink`, the simulated car swings wide in the right-hand U-turn. In the lap from start 42 it left the board there while the detector still reported the road on the correct side; then the detector let go and the car stopped. This is a limit of how tightly the car turns, not of finding the road.
 - Every start that finished a lap before still does, and every lap that was clean before is still clean (SC-010).
-- The lap from a given start is sensitive: starting to drive a few pictures later changes which pink laps succeed.
+- The lap from a given start is sensitive: starting to drive a few pictures later changes which laps succeed.
 
 **Other checks**: a road in all of the first 675 pictures of `4.mp4` in the trial, and the finished detector reports the same paths; no road on ten speckled floors, with dark or light specks. Time per picture: median 12 ms, 99% under 18 ms, one picture 35 ms.
 

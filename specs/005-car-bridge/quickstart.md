@@ -18,7 +18,7 @@ Expected: all pass. The tests that encode a test stream are skipped if `ffmpeg` 
 These tests also prove that no driving command follows a stop (SC-009).
 
 ## 2. Physical Car Bring-Up (Mac Connected to RC Car Wi-Fi `172.16.11.1`)
-*(The car's USB port is charging-only. `config/default.yaml` has `steer_trim: -21` for the car now in use; a new car needs its own value. The full steering range, `steer_half_range: 127`, is not yet driven on the real car: start with the wheels off the ground.)*
+*(The car's USB port is charging-only. `config/default.yaml` has `steer_trim: -21` for the car now in use; a new car needs its own value. The full steering range, `steer_half_range: 127`, works on the real car (owner's check, 2026-12-26); with another car, start with the wheels off the ground.)*
 
 ### Step 0 — Connection & RTSP Check (`--check`)
 ```bash

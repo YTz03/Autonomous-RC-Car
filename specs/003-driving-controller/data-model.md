@@ -4,9 +4,9 @@
 
 Code: `driving_controller/`, `core_pipeline/config.py`, `core_pipeline/contracts.py`.
 
-## 1. `ControlConfig` (`control:` in `config/default.yaml`)
+## 1. `ControlConfig` (`control:`; the values in use are in `config/default.yaml`)
 
-| Field | Default | Rule |
+| Field | Default in the code | Rule |
 |---|---|---|
 | `max_speed` | `70.0` | Speed % ceiling, `[0, 100]` |
 | `max_steer_rate_per_s` | `220.0` | Wheel % per second, `> 0` |

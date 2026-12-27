@@ -10,13 +10,13 @@ control:
   max_decel_rate_per_s: 250.0
   min_confidence: 0.30
   caution_confidence: 0.65
-  straight_speed: 6.0
-  corner_speed: 2.1
-  line_distance: 0.30
-  line_weight: 12.0
-  full_speed_room: 0.14
-  corner_ease: 1.25
-  brake_distance: 1.6
+  straight_speed: 6.226
+  corner_speed: 2.463
+  line_distance: 0.263
+  line_weight: 9.586
+  full_speed_room: 0.12
+  corner_ease: 1.507
+  brake_distance: 1.413
 ```
 
 The car model also reads these `car:` settings (defaults in `default.yaml`): `steer_invert: false`, `steer_trim: -21`, `steer_center: 128`, `steer_half_range: 127`, `steer_min_byte: 0`, `steer_max_byte: 255`.

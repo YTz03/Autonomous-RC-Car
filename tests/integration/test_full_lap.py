@@ -14,7 +14,6 @@ from autonomous_rc_car.fpv_simulator import make_simulator
 from autonomous_rc_car.lane_perception import RoadDetector
 
 
-# not "pink": about half of its laps leave the road, so one lap says nothing (docs/RESULTS.md)
 @pytest.mark.parametrize("track", ["white", "white_reverse", "pink_reverse"])
 def test_the_car_drives_a_whole_lap(track: str) -> None:
     cfg = load_config("config/default.yaml", cli_overrides={"source": "sim"}, sim_overrides={"track": track})

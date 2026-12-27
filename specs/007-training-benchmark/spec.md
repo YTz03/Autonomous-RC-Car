@@ -3,7 +3,7 @@
 **Feature Branch**: `007-training-benchmark`
 **Created**: 2026-12-25
 **Updated**: 2026-12-26
-**Status**: Built. The first long training (8 hours, 2026-12-25) found no settings worth keeping. A scoring that luck cannot decide (User Story 6) was built on 2026-12-26 and is tested with made-up results. Open: a real training with it (SC-012), and the owner's drives with trained settings.
+**Status**: Built. The first long training (8 hours, 2026-12-25) found no settings worth keeping. A scoring that luck cannot decide (User Story 6) was built on 2026-12-26. The 2.5-hour training of 2026-12-27 with the new scoring found faster settings, and the owner chose the first step towards them ([RESULTS §9](../../docs/RESULTS.md#9-training)). Open: the owner's drives with trained settings (SC-008).
 **Input**: User description: "lets focus on building the training from scratch"
 
 The training finds better numbers for the driving controller by itself. It drives many laps in the simulator, changes the numbers a little each time, and keeps what works better. The benchmark is the exam: it measures any set of numbers the same way, so that two sets can be compared fairly.
@@ -142,11 +142,11 @@ As a student, I want the training to notice when settings are just as clean but 
 - All variations of a round are less clean than the reference: one round alone changes little, because all rounds count together. If they still expect a loss for everything faster, the search moves back towards settings without one.
 - Many small losses in clean laps, each explained by luck, add up over the rounds: they are noticed, because settings are always compared with the ones the training started from and not only with the last round.
 - No candidate passes the confirmation: the settings in use are kept, no exam is driven, and the report says so with the numbers of the confirmation. This is a normal result when speed costs clean laps.
-- On a track where most laps fail whatever the numbers are (such as `pink` today): it still counts, but it cannot hide a clear difference on the other tracks.
+- On a track where most laps fail whatever the numbers are: it still counts, but it cannot hide a clear difference on the other tracks.
 
 - Settings that make the car stand still or crawl: they do not finish a lap, so they lose against settings that do.
 - Settings that are fast but touch the lines: they lose against slower clean ones.
-- A lap that a car of this kind cannot drive (the tight right-hand U-turn on `pink`): the training may improve it by a different line or speed, but the car's turning circle is never changed to make it easier.
+- A lap that a car of this kind cannot drive (a U-turn tighter than its turning circle): the training may improve it by a different line or speed, but the car's turning circle is never changed to make it easier.
 - One simulated drive fails with an error: it is reported and counts as not finished; the training goes on.
 - The owner changes the top speed after training: the car uses the owner's value, and the other trained numbers stay. The exam result then no longer applies, because it was measured with the trained speed.
 - The computer goes to sleep: the training goes on afterwards.
