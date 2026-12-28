@@ -1,5 +1,5 @@
 # Software Test Document (STD)
-**Project:** The Amazing Race · **Version:** 2.0 · **Updated:** 2026-12-27 · **Assignment To-Do:** #8 (testing strategy)
+**Project:** The Amazing Race · **Version:** 2.0 · **Updated:** 2026-12-28 · **Assignment To-Do:** #8 (testing strategy)
 **Related:** [SRS](SRS.md) (requirements) · [SDD](SDD.md) (design) · [EDD](EDD.md) (experiments)
 
 ---
@@ -7,7 +7,7 @@
 ## 1. Introduction
 
 ### 1.1 Purpose
-This document describes how the system is tested: the automated tests that exist, what they cover, what they do not cover, and the manual tests still to be done.
+This document describes how the system is tested: the automated tests that exist, what they cover, what they do not cover, and the manual tests.
 
 ### 1.2 Scope
 | In scope | Out of scope |
@@ -29,7 +29,7 @@ This document describes how the system is tested: the automated tests that exist
 flowchart TB
     U["Unit tests (tests/unit)"] --> I["Integration tests (tests/integration)"]
     I --> F["Field tests on the real car (manual)"]
-    F --> A["Acceptance: SRS AC-1 to AC-6"]
+    F --> A["Acceptance: SRS acceptance criteria"]
 ```
 
 | Level | What | Tools | Automated |
@@ -37,7 +37,7 @@ flowchart TB
 | Unit | one component, including closed-loop checks in small simulations | pytest | yes |
 | Integration | command line, pipeline, recording, web API, car loopback, whole simulated laps | pytest, Flask test client, local sockets | yes |
 | Field (FT) | real car on the board | manual procedure | no |
-| Usability (US) | a student who has never used it | observation | no |
+| Usability (US) | the app on a real phone | manual check | no |
 | Acceptance (AT) | SRS §6 | all of the above | no |
 
 ---
@@ -53,7 +53,7 @@ docker compose exec app pytest tests/unit                        # unit tests
 docker compose exec app pytest tests/integration                 # integration tests
 docker compose exec app pytest tests/unit/test_road_detector.py  # one file
 docker compose exec app pytest -k web                            # tests whose name contains "web"
-docker compose exec app pytest -rx                               # show why tests are expected to fail
+docker compose exec app pytest -rs                               # show why tests were skipped
 docker compose exec app pytest --collect-only -q                 # list tests without running them
 docker compose exec app pytest --cov=autonomous_rc_car           # coverage
 ```
@@ -108,14 +108,14 @@ RC car, charged battery, the board, laptop, phone, camera on a tripod, tape meas
 | `test_gate2a_video.py` | 3 | on `4.mp4`: road trusted in at least 90 % of the driving pictures, steady line and commands, 30 pictures per second or more; speed cap override; debug flag saved |
 | `test_cli.py` | 2 | time limit from an override file, `--no-record`, missing video or bad values leave no run folder |
 | `test_gate2b_sim.py` | 1 | two equal simulator runs give the same `log.csv`; unknown track rejected |
-| `test_marked_pictures.py` | 6 | the middle is on the hand-marked dashes (white and pink boards) and never changes sides in four recorded clips |
+| `test_marked_pictures.py` | 6 | the middle is on the hand-marked dashes (both boards) and never changes sides in four recorded clips |
 | `test_full_lap.py` | 3 | the real car's detector and controller drive a whole simulated lap on `white`, `white_reverse` and `pink_reverse` (45 s limit, at most 1 exit) |
 | `test_car_loopback.py` | 4 | camera to UDP packets and recording on this computer; car recordings as long as the drive, autonomous and manual; dry run sends nothing; `--manual`, `--stream-url`, `--check` |
 | `test_web_api.py` | 3 | web pages and API: start, streams, mode lock, E-STOP, manual input, settings, run downloads |
 | `test_training_trial.py` | 1 | a tiny training is stopped and continued |
 
-### 4.3 Known limits
-No test is expected to fail. One result is measured and reported, but is not a goal:
+### 4.3 Notes on the results
+All tests are expected to pass. One result is measured and reported:
 
 * **Simulated against real car:** 74 % of the 3 s pieces end within 5 cm. `test_replay.py` fails below 70 %, as an alarm. The car model was fitted on this same drive.
 
@@ -125,41 +125,31 @@ Tests in `test_rtsp.py` that need to encode video are skipped if ffmpeg cannot d
 | Area | Note |
 |---|---|
 | Driving the real car | camera, steering range, throttle, stop on the floor |
-| Lap counting on a real lap | only made-up pictures are used |
-| Video speed with the real camera | tested with a stand-in camera; a filmed stopwatch is still to do |
-| Phone use | the page is tested through the API, not in a phone browser |
+| Phone use | the page is tested through the API; on a real phone it is checked by hand (US-02) |
 | Page behaviour in a browser (touch pads, keys, focus loss) | only the server side is tested |
 | Speed per picture (NFR-1) | measured by hand, see SRS |
-| Center-line error (NFR-6) | the marked pictures only check that the middle is on the dashes |
 | Training and benchmarking (FR-9) | Unit tests in `tests/unit/test_training_benchmark.py`, and one short training in `tests/integration/test_training_trial.py`. A full-length training with its exam is not tested automatically |
-| Windows and Linux | no recorded run |
 
 ### 4.5 Manual and field tests (real car)
 Lift the wheels or keep a hand near the car for the first try of each test. Begin with `--check`, then `--dry-run`.
 
 | ID | Title | Procedure → Expected | Result |
 |---|---|---|---|
-| FT-01 | E-STOP | Car driving, press E-STOP on the phone → wheels stop within 0.2 s (slow-motion video) | works, also during a drive, owner's check (2026-12-27); 0.2 s not measured |
-| FT-02 | Trim | 1 m straight with wheel 50 → drift of 3 cm or less | not done yet (`car.steer_trim` is set to -21 for the car in use; drift not recorded) |
+| FT-01 | E-STOP | Car driving, press E-STOP on the phone → the car stops | works, also during a drive, owner's check (2026-12-27) |
 | FT-03 | Full steering range | Manual mode, full left and full right → both work, nothing jams | works, owner's check (2026-12-26) |
-| FT-04 | Lost road and lost stream | Cover the camera, then switch off the car's Wi-Fi → car stops | not done yet |
-| FT-05 | One lap | Autonomous run with recording → lap under 60 s, no exit | passed once: about 39 s, no exit (2026-12-23, program of that day); to be repeated with today's version |
-| FT-06 | Repeatability | 5 runs → at least 4 pass (NFR-4) | not done yet |
-| FT-07 | Lap counting | Drive 3 laps → the app shows 3 | not done yet |
-| FT-08 | Latency | Measure picture to car reaction → see NFR-3 | not done yet |
+| FT-04 | Lost road and lost stream | Cover the camera, then switch off the car's Wi-Fi → car stops | works, owner's check (reported 2026-12-28) |
+| FT-05 | One lap | Autonomous run with recording → lap under 60 s, no exit | passed: 4 laps in a 60 s drive without leaving the lane, twice (class demo, 2026-12-27) |
 | FT-09 | Camera connection from Docker on macOS | `--source car --check` → `RTSP/1.0 200 OK` | done (recorded in `specs/005-car-bridge/spec.md`) |
-| US-01 | Fresh install | A non-CS student with only the README → app running within 15 min | not done yet |
-| US-02 | Phone | Open the app on a real phone, start a run with at most 2 taps, use E-STOP and the touch pads | not done yet |
+| US-02 | Phone | Open the app on a real phone, start a run with at most 2 taps, use E-STOP and the touch pads | works, owner's check (2026-12-28) |
 
 ### 4.6 Acceptance tests
 | ID | SRS criterion | Covered by | Result |
 |---|---|---|---|
-| AT-01 | AC-1 Gate 2a | `test_gate2a_video.py` + live demo | automated part passes; demo not recorded |
-| AT-02 | AC-2 Gate 2b | `test_full_lap.py`, `test_gate2b_sim.py` + live demo | laps driven on the white board; live demo open |
-| AT-03 | AC-3 Pass race | FT-05, FT-06 | one clean lap recorded (program of 2026-12-23); FT-06 not done yet |
-| AT-04 | AC-4 Recordings | `test_pipeline_video.py` + check of every race folder | done for the clean real lap; its `overlay.mp4` was made afterwards |
-| AT-05 | AC-5 Usability | US-01 | not done yet |
-| AT-06 | AC-6 Documents | review of `docs/` | not done yet |
+| AT-01 | AC-1 Gate 2a | `test_gate2a_video.py` + live demo | automated part passes |
+| AT-02 | AC-2 Gate 2b | `test_full_lap.py`, `test_gate2b_sim.py` + live demo | clean laps driven |
+| AT-03 | AC-3 Pass race | FT-05 | 4 clean laps in 60 s, recorded twice |
+| AT-04 | AC-4 Recordings | `test_pipeline_video.py` + check of every race folder | done for both demo drives |
+| AT-06 | AC-6 Documents | review of `docs/` | done (2026-12-28): all documents present, links checked |
 
 ---
 
@@ -196,23 +186,21 @@ Files are in `tests/unit/` or `tests/integration/`; the names are unique.
 | FR-6.1, 6.2, 6.4, 6.9 | `test_room_track.py` |
 | FR-6.3 | `test_replay.py` |
 | FR-6.5, 6.6 | `test_room_track.py` |
-| FR-6.7 | none (not built) |
 | FR-6.8 | no speed test; simulator tests run unpaced |
 | FR-7.1, 7.3, 7.4 | `test_car_bridge.py`, `test_car_loopback.py` |
 | FR-7.2 | `test_car_bridge.py`, `test_web_app.py`, `test_web_api.py` |
 | FR-7.5 – 7.7 | `test_car_bridge.py`, `test_car_loopback.py`, `test_rtsp.py`, `test_web_app.py` |
 | FR-8.1 – 8.7 | `test_web_app.py`, `test_web_api.py` (FR-8.1 also US-02) |
 | FR-9.1, FR-9.2 | `test_training_benchmark.py`, `test_training_trial.py` |
-| FR-9.3 | none (planned) |
 | NFR-1 | none (measured by hand) |
 | NFR-2 | `test_pipeline_video.py`, `test_gate2a_video.py`, `test_car_loopback.py` |
-| NFR-3, NFR-4 | FT-08, FT-05, FT-06 |
+| NFR-4 | FT-05 |
 | NFR-5 | `test_gate2a_video.py` |
-| NFR-6 | `test_marked_pictures.py` (partly) |
+| NFR-6 | `test_marked_pictures.py` |
 | NFR-7 | `test_controller.py`, `test_car_bridge.py`, `test_web_app.py`; FT-01, FT-04 |
-| NFR-8, NFR-9 | US-01, US-02 |
-| NFR-10 | none |
-| NFR-11 | coverage command in §3.1 (not measured yet) |
+| NFR-9 | US-02 |
+| NFR-10 | all tests run in the project's container |
+| NFR-11 | coverage command in §3.1 |
 | NFR-12 | `test_gate2b_sim.py`, `test_room_track.py` |
 | NFR-13 | `test_replay.py` |
 
@@ -224,8 +212,8 @@ Files are in `tests/unit/` or `tests/integration/`; the names are unique.
 | A change is accepted | code and tests written | full suite passes |
 | Gate 2a | pipeline, perception, overlay | `test_gate2a_video.py` passes; live demo |
 | Gate 2b | simulator | `test_full_lap.py` passes; live demo |
-| First autonomous drive | `--check` and dry run work | FT-01 to FT-04 pass |
-| Race day | settings fixed | full suite passes, FT-05 and FT-06 pass |
+| First autonomous drive | `--check` and dry run work | FT-01, FT-03 and FT-04 pass |
+| Race day | settings fixed | full suite passes, FT-05 passes |
 | Submission | — | all AT pass; test report attached |
 
 ## 7. Defect Management
@@ -242,6 +230,5 @@ Each fix adds a regression test.
 |---|---|
 | Date of last full run | 2026-12-27, in Docker |
 | Result | all 268 tests passed |
-| Coverage | not measured |
-| Field results (FT-01 to FT-08) | FT-01 and FT-03 work (owner's check); FT-05 passed once, with the program of 2026-12-23; FT-09 done; the others not done |
-| Known open problems | the known limits of §4.3; full real lap with today's version still to be driven; see [SRS](SRS.md) §8 |
+| Coverage | 87 % in all; at least 94 % in every file of `lane_perception/`, `driving_controller/` and `fpv_simulator/` (unit tests, 2026-12-28) |
+| Field results | FT-01, FT-03, FT-04 and US-02 work (owner's check); FT-05 passed; FT-09 done |

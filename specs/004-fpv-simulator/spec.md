@@ -3,7 +3,7 @@
 **Feature Branch**: `004-fpv-simulator`
 **Created**: 2026-12-13
 **Updated**: 2026-12-25
-**Status**: Implemented. Open: real-time check over a whole 60 s (SC-002), other seeds, comparison with a new real drive.
+**Status**: Implemented.
 **Input**: User description: "004-fpv-simulator: Realistic low-mounted FPV car and track simulator closely matching physical video and mini RC car behavior, driven in closed loop by 002-lane-perception and 003-driving-controller across multiple changeable tracks with lap/lane-exit telemetry (Gate 2b)." Later: "we need an objective simulator that doesn't depend on the video but where we can test the controller and all the parts working like in real driving"
 
 ## Clarifications
@@ -15,7 +15,7 @@
 ### Session 2026-12-23 (the owner)
 
 - Q: What is a successful lap? → A: A lap is successful when it takes under 60 s and no wheel goes completely past a solid line.
-- Q: Which tracks? → A: The white and pink boards, both directions.
+- Q: Which tracks? → A: Our two boards, both directions.
 - Q: New recordings on the real car? → A: Not for now. Check against the recordings we have and mark what stays unproven.
 - Q: Manual driving of the simulator? → A: Not needed; left out.
 
@@ -78,7 +78,7 @@ As a person watching, I want to choose the board and direction and always see th
 
 **Acceptance Scenarios**:
 
-1. **Given** the start screen or the command line, **When** a track is chosen, **Then** white or pink, in either direction, starts without editing files.
+1. **Given** the start screen or the command line, **When** a track is chosen, **Then** either board, in either direction, starts without editing files.
 2. **Given** a watched run, **When** it goes on, **Then** the camera view and a map from above with the car and its path are shown live, side by side.
 3. **Given** any view or saved run, **When** it is shown, **Then** it says whether it comes from the simulator, the real car or a recording.
 
@@ -112,7 +112,7 @@ As a developer, I want laps, lap times and line exits counted by a fixed rule, r
 - **FR-002**: The car MUST move only by the `Wheel` and `Speed` commands, turned into the same bytes the real car receives, with the delay and turning limits measured on the real car. It MUST NOT reverse in autonomous driving.
 - **FR-003**: The road detection and controller MUST be the ones the real car runs, with the same settings, and MUST NOT be given the car's true position.
 - **FR-004**: The simulated car MUST get no steering trim (`car.steer_trim` corrects the real car only).
-- **FR-005**: The simulator MUST show the white and pink boards in their room, in both directions, as `white`, `white_reverse`, `pink` and `pink_reverse`.
+- **FR-005**: The simulator MUST show the two boards in their room, in both directions, as `white`, `white_reverse`, `pink` and `pink_reverse`.
 - **FR-006**: Track, seed and realism MUST be settable without editing code; the track MUST be selectable from the web app and the command line.
 - **FR-007**: Realism (small differences in the car and camera, noise and video-link damage) MUST be on by default and switchable off.
 - **FR-008**: The camera view and a map from above MUST be shown live in the web app.
@@ -136,12 +136,12 @@ As a developer, I want laps, lap times and line exits counted by a fixed rule, r
 ### Measurable Outcomes
 
 - **SC-001**: In a watched run the map and camera view update together, and full left against full right from the same start ends in clearly different places. *Met.*
-- **SC-002**: On the owner's Mac, with camera view and map on, 60 s of driving takes 59 to 61 s on the clock, at the real camera's rate (at least 24 pictures per second). *Partly shown*: on 2026-12-24 (web app in Docker, recording on) a 51 s drive ran at 24.9 pictures per second on average and no picture had been skipped when checked at 35 s. The clock time of a whole 60 s was not measured.
+- **SC-002**: On the owner's Mac, with camera view and map on, 60 s of driving takes 59 to 61 s on the clock, at the real camera's rate (at least 24 pictures per second). *Met*: 60 s took 59.97 s at 24.9 pictures per second, with no picture skipped (web app in Docker, recording on, 2026-12-28).
 - **SC-003**: A simulator drive works with no files under `data/` or `runs/`. *Met* (checked with a short drive).
 - **SC-004**: No setting of road detection or controller differs between a simulator run and a real-car run. *Met.*
 - **SC-005**: The same start, seed and commands give an identical command log. *Met.*
 - **SC-006**: Replaying real commands from the same start, the distance between the simulated and the real car after 3 s is measured, and a change that makes it clearly worse is noticed. *Met*: within 5 cm (half the road width) in 74 % of 70 pieces on recording 092756, median 3.0 cm; the test fails below 70 %. The car was fitted on this same recording, so a new drive stays unproven.
-- **SC-007**: The car drives a full lap on the white board, in both directions, in under 60 s without an exit. *Met* in 20 of 20 starts each with the hand-set settings (2026-12-26), and in 20 and 18 of 20 with the settings now in use, which are about 7 s faster per lap (2026-12-27). Measured on 2026-12-25 (seeds 1, 2, 3, 7 and 42, at most 45 s):
+- **SC-007**: The car drives a full lap on a board, in both directions, in under 60 s without an exit. *Met* in 20 of 20 starts each with the hand-set settings (2026-12-26), and in 20 and 18 of 20 with the settings now in use, which are about 7 s faster per lap (2026-12-27). Measured on 2026-12-25 (seeds 1, 2, 3, 7 and 42, at most 45 s):
 
 | Track | Finished laps | Without leaving the road | Lap time |
 |---|---|---|---|

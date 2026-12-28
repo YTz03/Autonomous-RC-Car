@@ -33,5 +33,5 @@
 ## Notes
 
 - Hardware wire-protocol facts from `naomital/my-car-control` (`rtsp://172.16.11.1/live/ch00_1`, UDP `172.16.11.1:23458`, 16-byte XOR-checksum packet) are captured strictly as external hardware interface requirements.
-- Offline tests cover the success criteria. The full steering range works on the real car (owner's check, 2026-12-26); trim and manual feel are still open (see [tasks.md](../tasks.md)).
+- Offline tests cover the success criteria. The full steering range works on the real car (owner's check, 2026-12-26).
 - Change of 2026-12-24 (FR-016, SC-009, a stop is final): checked against every item above; no open markers. Built and tested without the real car.

@@ -1,7 +1,7 @@
 # Implementation Plan: Real-Time Lane & Center-Line Perception
 
 **Branch**: `002-lane-perception` | **Date**: 2026-12-13 | **Updated**: 2026-12-25 | **Spec**: [spec.md](./spec.md)
-**Status**: Built, including following the dashes. Waiting for the owner's drive on the real car (T038).
+**Status**: Built, including following the dashes. Driven on the real car on 2026-12-27 (T038).
 **Input**: Feature specification from `specs/002-lane-perception/spec.md`
 
 ## Summary
@@ -51,7 +51,7 @@ The optional board check (`off_board.py`, `off_board_check`) was replaced by the
 |---|---|
 | Tight U-turns, where the dashes leave the picture | The memory of step 5. |
 | No dashes on a track at all | Solid lines only hold a road that was found by its dashes. A track without dashes is not supported; ask what the race track looks like |
-| Recordings prove the lines, not the driving | New drives on the real car by the owner, on the white and the pink board (T038) |
+| Recordings prove the lines, not the driving | New drives on the real car by the owner, on a class board (T038, done 2026-12-27) |
 
 ## Constitution Check
 
@@ -62,7 +62,7 @@ The optional board check (`off_board.py`, `off_board_check`) was replaced by the
 - **KISS**: PASS WITH NOTE. No learned model. The road shapes, the tilt search and the separate board check are gone; one linking step was added. See Complexity Tracking.
 - **No built-in track geometry**: PASS. No road width or corner radius is built in. Only broad limits for the size and spacing of dashes remain.
 - **Settings in configuration**: PASS WITH NOTE. These limits are named values at the top of the modules that use them (mostly `paint.py`, `dash_chain.py`, `road_map.py` and `road_detector.py`), not settings. They hold for every board measured, and offering them would invite tuning for one track.
-- **Verification**: PASS for unit and video tests. Open problems are listed in [tasks.md](./tasks.md).
+- **Verification**: PASS for unit and video tests.
 
 ## Project Structure
 

@@ -45,8 +45,3 @@ Code paths are under `src/autonomous_rc_car/`. Tests run in the container (`dock
 - [X] T017 [US2] Test in `tests/integration/test_car_loopback.py`: an autonomous and a manual recording with missing pictures; both videos and the log have the same number of pictures and last as long as the drive
 - [X] T018 Run all tests in the container; check that T011 to T013 and T017 fail without the change, that a simulator recording is the same as before, and that the driving loop does not get slower
 - [X] T019 Update the text about this fault: `docs/SRS.md` (FR-5.3, AC-4, OI-9), `docs/STD.md`, `docs/SDD.md`, `docs/EDD.md`, `docs/RESULTS.md`, `README.md` (To-Do 9 row, roadmap), and the status and "planned" notes in `specs/001-core-pipeline/` and `specs/005-car-bridge/`
-- [ ] T020 With the real camera: [quickstart.md](./quickstart.md) step 4, a stopwatch filmed in a dry run (owner)
-
-## Dependencies
-
-- T020 needs the car and its Wi-Fi.

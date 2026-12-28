@@ -3,7 +3,7 @@
 **Feature Branch**: `005-car-bridge`
 **Created**: 2026-12-14
 **Updated**: 2026-12-24
-**Status**: Implemented. E-STOP and the full steering range work on the real car (owner's checks, 2026-12-26 and 2026-12-27). Still open: steering trim and manual feel (T015). The speed of recorded car videos is specified in [001-core-pipeline](../001-core-pipeline/spec.md) (FR-014).
+**Status**: Implemented. E-STOP and the full steering range work on the real car (owner's checks, 2026-12-26 and 2026-12-27). The speed of recorded car videos is specified in [001-core-pipeline](../001-core-pipeline/spec.md) (FR-014).
 **Input**: User description: "005-car-bridge: Connect the physical Wi-Fi FPV RC car to the existing autonomous pipeline via live RTSP video and 16-byte UDP control protocol (naomital/my-car-control), with immediate emergency stop, watchdog/stream-loss fail-safes, dry-run mode, external calibration, and interactive manual driving mode from Mac (reusable by the future web app)."
 
 Related: [001-core-pipeline](../001-core-pipeline/spec.md), [002-lane-perception](../002-lane-perception/spec.md), [003-driving-controller](../003-driving-controller/spec.md), [004-fpv-simulator](../004-fpv-simulator/spec.md), [006-web-app](../006-web-app/spec.md)
@@ -182,6 +182,6 @@ As a student calibrating our team's specific RC car unit, I want all hardware ad
 - **macOS Local Network permission:** On macOS 15+, Docker Desktop requires Local Network permission (`System Settings → Privacy & Security → Local Network → Docker ON`) to dial LAN TCP endpoints like `172.16.11.1:554` directly.
 - **Per-car calibration:** The fallback in the code is `steer_trim = 0`; `config/default.yaml` carries `-21` for the car now in use (`steer_invert: false`). A new car needs its own value. [003-driving-controller](../003-driving-controller/spec.md) learns a small drift by itself, up to 12% of full steering.
 - **Full steering range:** `config/default.yaml` uses `steer_half_range: 127` (the fallback in the code is `64`). It works on the real car (owner's check, 2026-12-26).
-- **Low-delay receiver:** Tested with a stand-in camera on the computer itself. How much delay it saves on the real car is not recorded here.
+- **Low-delay receiver:** Tested with a stand-in camera on the computer itself.
 - **Watchdog:** A watchdog stop only means that commands were late. The same run may go on when fresh commands arrive, as today; FR-016 does not apply to it.
 - **Out of scope:** The smartphone and desktop screen belongs to [006-web-app](../006-web-app/spec.md), and lap counting to [002-lane-perception](../002-lane-perception/spec.md).

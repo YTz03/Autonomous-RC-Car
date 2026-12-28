@@ -28,7 +28,7 @@ docker compose exec app python -m autonomous_rc_car --source sim --track white -
 
 Tracks: `white`, `white_reverse`, `pink`, `pink_reverse`. See `004-fpv-simulator`.
 
-## 4. First drive on the real car (open)
+## 4. Driving the real car (driven on 2026-12-27)
 
 1. Set `car.steer_trim` so that the car drives straight in Manual at Wheel 50 %.
 2. Put the car on a straight and start Autonomous. The first seconds teach it the car's speed.

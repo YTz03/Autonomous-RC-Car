@@ -35,8 +35,3 @@ Code paths are under `src/autonomous_rc_car/`. Tests run in the container (`dock
 - [X] T010 `tests/unit/test_controller.py` and `tests/unit/test_line_driving.py`
 - [X] T011 `tests/integration/test_gate2a_video.py` and `tests/integration/test_full_lap.py`
 - [X] T012 Comparison with the first version in simulation (`research.md` 6)
-
-## Open
-
-- [ ] T013 Drive the real car in both directions and compare the speed and turning model with the recording
-- [ ] T014 Measure a second, regular car

@@ -9,11 +9,11 @@ How things were measured is described in [EDD](EDD.md), the tests in [STD](STD.m
 ## 1. Summary
 | The assignment asks for | Result |
 |---|---|
-| A full lap in under 1 minute without leaving the lane | **about 39 s** on the real car (2026-12-23, §6) |
+| A full lap in under 1 minute without leaving the lane | **4 laps in one 60 s drive** on the real car, in two recorded drives of the class demo; best lap about 12 s (2026-12-27, §6, §7) |
 | Yellow middle line, Wheel and Speed on a real video, in real time | works on `tests/data/videos/4.mp4`: road found in every picture of the drive, about 15 ms per picture (§4) |
-| A simulation close to the real video, driven by the same controller | built from photos of our own boards; clean laps on the white board in both directions (§3, §5, §9) |
+| A simulation close to the real video, driven by the same controller | built from photos of our own boards; clean laps (§3, §5, §9) |
 | Training mechanism and benchmark | built; two long trainings with 3,384 simulated drives; the settings in use come from the second one (§9) |
-| Recordings: original video, overlay video, CSV | saved for the real lap (§6) and for every new recorded run |
+| Recordings: original video, overlay video, CSV | saved for both demo drives (§6) and every other recorded run |
 | Tests | all 268 pass |
 
 ## 2. Car & Camera Characterization (EDD §4)
@@ -34,7 +34,7 @@ Measured from recordings of the car.
 | Measurement | Result |
 |---|---|
 | Road found, `4.mp4`, the 675 pictures of the drive | 100 % |
-| Middle line on the hand-marked dashes, real pictures of the white and pink boards | 100 % |
+| Middle line on the hand-marked dashes, real pictures of both boards | 100 % |
 | Time per picture, detector and controller together | 15 ms mean, 16 ms p95; one camera picture lasts 40 ms |
 
 ## 5. B-2 Closed-loop Simulator Benchmark
@@ -46,39 +46,40 @@ The real detector and controller, 20 starts per track, each with a slightly diff
 | `white_reverse` | 20 of 20 | 20 of 20 |
 | `pink_reverse` | 18 of 20 | 17 of 20 |
 
-Lap times on the white board, from 5 other starts in each direction, were about 23 to 30 s.
+Lap times on a board, from 5 other starts in each direction, were about 23 to 30 s.
 
 ## 6. B-3 Real-car Laps
-| Run ID | Date | Board | Lap time | Left the lane |
-|---|---|---|---|---|
-| `20261223_092756_car` | 2026-12-23 | white | about 39 s | no |
+| Run ID | Date | Track | Full laps in 60 s | Lap times | Left the lane |
+|---|---|---|---|---|---|
+| `20261227_155601_car` | 2026-12-27 | class board | 4 | 11.8, 12.5, 13.9 and 15.5 s | no |
+| `20261227_164654_car` | 2026-12-27 | class board | 4 | 14.9, 13.1, 13.0 and 13.5 s | no |
 
-* **Program:** the version of that day. The lane detection and the controller were rebuilt afterwards; today's version has not driven a full lap on the real car yet.
-* **How it was checked:** afterwards in the video, with today's detector and by eye, from 1.4 s to 40.3 s of the drive. The car was at most 3.7 cm from the middle; a wheel is past the line from about 4.5 cm.
-* **Autonomous:** the recorded steering follows what the program of that day computes from the same pictures (correlation 0.94). The files do not store the mode.
-* **Files:** `raw.mp4`, `overlay.mp4` and `log.csv`. The overlay was made afterwards with today's detector and the recorded commands. The recordings are not in this repository, because people can be seen in them.
+An earlier version of the program drove one clean lap in about 39 s on 2026-12-23.
+
+* **Program:** the current one, with the trained settings of §9. Both drives ran the full 60 s and were ended by the time limit. The speed limit was set to 70 % in the first and 100 % in the second drive; it was never reached (highest command 57 %).
+* **How the laps were timed:** in the recorded video, each time the car reached the same mark on the board, to about 0.2 s.
+* **How the lane was checked:** with the detector and by eye on the recorded pictures. The car was mostly within about 3 cm of the middle; a wheel is past the line from about 4.5 cm. The largest readings of the detector were checked in the pictures, and the car is inside the lane there. The second drive was also filmed from above: that video shows the 4 laps, with the car between the solid lines.
+* **Files:** the first drive is in [docs/demo](demo/): [original video](demo/20261227_155601_car/raw.mp4), [overlay video](demo/20261227_155601_car/overlay.mp4) and [commands](demo/20261227_155601_car/log.csv). The second drive is shown [filmed from above](demo/20261227_164654_car/from_above.mp4). In the car videos, the area above the board is blurred so that nobody can be recognized, and the files are compressed; the board, the lines and the length are unchanged. The unedited originals of both drives are available to the course staff.
 
 **Safety:** E-STOP works on the real car, also during a drive (owner's check, 2026-12-27).
 
 ## 7. Class Demo
 | Item | Value |
 |---|---|
-| Date | planned for 2026-12-27 |
-| Track | white board |
-| Car | *to be filled in* |
-| Result (laps in 60 s, best lap) | *to be filled in* |
-| Recordings | *to be filled in* |
+| Date | 2026-12-27 |
+| Track | class board |
+| Car | Wi-Fi RC car, steering trim `-21` |
+| Result | **4 laps in 60 s without leaving the lane**, in two recorded drives; best lap about 12 s |
+| Recordings | `20261227_155601_car` and `20261227_164654_car` (§6); the second one was also [filmed from above](demo/20261227_164654_car/from_above.mp4) |
 
 ## 8. Conclusions
 **The framework.** One pipeline serves a recorded video, a simulator and the real car: camera picture, lane detection, planned line and speed, Wheel/Speed command, overlay and recording. Around it are a simulator of our own boards, a car link with E-STOP, a web app for the phone, automated tests and a training tool. It uses classical image processing and planning, with no neural network.
 
 **Results**
-* The real car drove a full lap in about 39 s without leaving the lane.
+* The real car drove 4 laps in 60 s without leaving the lane, twice; the assignment asks for one.
 * The middle line, Wheel and Speed are computed more than twice as fast as the camera delivers pictures.
-* In the simulator, the settings in use gave a clean lap in 38 of 40 starts on the white board, and trained driving is about 7 s faster per lap than the hand-set one (§9).
+* In the simulator, the settings in use gave a clean lap in 38 of 40 starts on a board, in both directions, and trained driving is about 7 s faster per lap than the hand-set one (§9).
 * The same detector and controller, with the same settings, are used for the video, the simulator and the real car.
-
-**Limits.** The real lap was driven before the last rebuild of the program (§6).
 
 ## 9. Training
 **2026-12-25, 8 hours.** 2,488 simulated drives. The best settings found and the hand-set ones then drove the same 80 new starts: 61 against 59 clean laps, and 26.4 s against 27.4 s per lap. They had 2 clean laps fewer on one track, where the rule allowed 1, so the hand-set settings were kept. The scoring was then improved: it learns from all drives together, so that luck decides less ([ALGORITHMS §5](ALGORITHMS.md#5-training-parameter-tuning)).
@@ -92,7 +93,7 @@ Lap times on the white board, from 5 other starts in each direction, were about 
 | Mean lap time, on the starts finished with these and the hand-set ones | 26.7 s | 22.3 s | 19.4 s |
 | Clean laps on `white` / `white_reverse` / `pink_reverse`, 20 starts each | 20 / 18 / 18 | 19 / 18 / 20 | 20 / 18 / 20 |
 
-So the settings in use are about 7 s faster per lap and about as safe on these tracks; a difference of one or two clean laps can be luck. They are tested in the simulator only, not yet on the real car.
+So the settings in use are about 7 s faster per lap and about as safe on these tracks; a difference of one or two clean laps can be luck. The class demo was driven with them (§7).
 
 ## 10. Lessons Learned & Future Work
 **Lessons**
@@ -101,5 +102,4 @@ So the settings in use are about 7 s faster per lap and about as safe on these t
 * Compare settings over many drives, because a few drives reward luck.
 
 **Future work**
-* Laps with the trained settings on the real car.
 * Other tracks, such as the colored dark mat, and more cars.

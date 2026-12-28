@@ -76,7 +76,7 @@ end:   start settings and 3 steps on the way, 80 new starts each -> fastest that
 | Risk | Answer |
 |---|---|
 | Luck: the same settings get a different number of clean laps on other starts | New starts every round, fits over all drives instead of the single winner, a confirmation on 80 starts, and a separate exam of 80 starts |
-| Settings that are quick in the simulator but slip on the real car | The owner accepts them, and drives both boards carefully first (SC-008) |
+| Settings that are quick in the simulator but slip on the real car | The owner accepts them, and drives the class board carefully first (SC-008) |
 | Top speeds above about 35 % throttle cannot be told apart in the simulator | `max_speed` is not varied (FR-026): it keeps its value, and the report says so |
 | The web app saves other settings during the night | The training works with its own copy of all settings from its start |
 | The container stops during the night | Progress is saved after every round, and the training continues |
@@ -118,7 +118,7 @@ src/autonomous_rc_car/training_benchmark/
 
 src/autonomous_rc_car/core_pipeline/config.py              # 7 new control: settings
 src/autonomous_rc_car/driving_controller/                  # reads them instead of constants
-config/default.yaml                                        # the same 7, with today's values
+config/default.yaml                                        # the same 7, now with the trained values
 .gitignore                                                 # trainings/
 
 tests/unit/test_training_benchmark.py                      # rule, limits, saving, accept and undo

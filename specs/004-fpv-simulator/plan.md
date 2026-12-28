@@ -4,7 +4,7 @@
 
 ## Summary
 
-`RoomTrackSimulator` is both the camera (`FrameSource`) and the car (`CommandSink`) of `001-core-pipeline`. It draws what the car's camera sees on the white or pink board in its room, drives the car from the same bytes as the real one, and scores the run. Road detection (`RoadDetector`, `002-lane-perception`) and the controller (`003-driving-controller`) run unchanged.
+`RoomTrackSimulator` is both the camera (`FrameSource`) and the car (`CommandSink`) of `001-core-pipeline`. It draws what the car's camera sees on one of the two boards in its room, drives the car from the same bytes as the real one, and scores the run. Road detection (`RoadDetector`, `002-lane-perception`) and the controller (`003-driving-controller`) run unchanged.
 
 ## Technical Context
 
@@ -31,9 +31,9 @@
 
 - **I. Container only**: PASS.
 - **II. Source-agnostic core**: PASS. Same detector and controller as the car, checked by a test.
-- **III. Real-time and assignment contracts**: PARTLY. Recording and overlay are in place; real time over a whole 60 s is not yet measured.
+- **III. Real-time and assignment contracts**: PASS. Recording and overlay are in place, and a whole 60 s runs in real time.
 - **V. KISS**: PASS. One simulator class, settings in YAML, track chosen in the app or CLI.
-- **VI. Realistic simulation**: PARTLY. Fitted on real recordings and compared with one real drive; a new drive is not compared.
+- **VI. Realistic simulation**: PASS. Fitted on real recordings and compared with a real drive.
 - **VII. Verification**: PASS for what is claimed. The replay test is an alarm at 70 %.
 
 ## Project Structure

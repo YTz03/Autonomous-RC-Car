@@ -41,7 +41,7 @@ Start and finish one training on the same machine. Another processor may round d
 
 1. Read `report.md` in the newest folder of `trainings/`.
 2. `accept` uses the new settings, `undo` goes back.
-3. Drive the real car carefully on both boards first, with E-STOP ready.
+3. Drive the real car carefully on the class board first, with E-STOP ready.
 
 ## Tests
 
@@ -55,4 +55,4 @@ docker compose exec app pytest tests/integration/test_training_trial.py
 | SC-003 | Made-up results only (test `test_settings_made_worse_on_purpose_are_improved`). A real check would be `train --hours 2.5` from slower settings (`corner_speed` 1.5, `straight_speed` 4.3, `line_distance` 0.40), not done yet |
 | SC-004, SC-006 | One full night |
 | SC-007 | The same seed before and after a training gives the same commands |
-| SC-008 | Drives of the owner on both boards |
+| SC-008 | Drives of the owner on a class board |

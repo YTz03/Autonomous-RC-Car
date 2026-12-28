@@ -60,5 +60,3 @@
   - Checking the stop request in the driving loop just before sending: a command can still slip in between the check and the sending, and manual mode does not use that loop.
   - Sending the stop commands without the lock: commands could still follow, and stop and drive would mix.
   - Allowing driving again once the keys are released: the owner decided that E-STOP always ends the run.
-- **Known limit**: The last row of `log.csv` may show the command that was calculated but dropped.
-- **Known limit**: With a key repeat of 30 ms, held keys pile up in the terminal and `Space` took effect 2.2 s late in a trial; with the usual 90 ms there was no delay. Left as it is.

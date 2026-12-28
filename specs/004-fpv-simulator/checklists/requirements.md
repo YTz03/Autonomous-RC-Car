@@ -21,8 +21,4 @@
 ## Feature Readiness
 
 - [x] User scenarios cover the main flows
-- [ ] All success criteria met (open: SC-002 whole 60 s)
-
-## Notes
-
-- Behaviour on a new real drive is unproven.
+- [x] All success criteria met

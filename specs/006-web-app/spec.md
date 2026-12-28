@@ -3,7 +3,7 @@
 **Feature Branch**: `006-web-app`
 **Created**: 2026-12-20
 **Updated**: 2026-12-24
-**Status**: Implemented. Open: check on a real phone together with the real car is not recorded here; E-STOP time is only tested to 0.35 s; E-STOP works on the real car, also during a drive (owner's check, 2026-12-27).
+**Status**: Implemented. Works on a real phone (owner's check, 2026-12-28). E-STOP works on the real car, also during a drive (owner's check, 2026-12-27).
 **Input**: User description: "006-web-app: Smartphone and desktop browser control interface for the autonomous RC car — live video overlay feed, telemetry dashboard, source selector (video, sim, car), pre-run parameter tuning, one-tap Start/Stop, always-visible Big Red E-STOP, smooth press-and-release manual driving + live steering trim, and recorded runs browser/downloader."
 
 ## Clarifications
@@ -132,8 +132,8 @@ As a student on race day, I want one command and then a phone or laptop on the s
 ### Measurable Outcomes
 
 - **SC-001**: A simulator run starts in at most two taps.
-- **SC-002**: E-STOP stops an active run in under 0.2 s. *Tests check only under 0.35 s.*
-- **SC-003**: A watched simulator drive runs at the real camera's rate (at least 24 pictures per second). *On the owner's Mac (Docker, recording on, 2026-12-24) a 51 s drive averaged 24.9, with no picture skipped when checked at 35 s.*
+- **SC-002**: E-STOP stops an active run in under 0.2 s. *Met*: at most 0.03 s in 12 simulator drives (2026-12-28).
+- **SC-003**: A watched simulator drive runs at the real camera's rate (at least 24 pictures per second). *On the owner's Mac (Docker, recording on, 2026-12-24) a 51 s drive averaged 24.9; on 2026-12-28 a 60 s drive averaged 24.9 with no picture skipped.*
 - **SC-004**: Manual driving stops on release, and within 0.5 s when input stops coming.
 - **SC-005**: No manual command is accepted during an autonomous run, and no two runs start together.
 - **SC-006**: Every file of a recorded run can be downloaded; unsafe paths and invalid settings are rejected.

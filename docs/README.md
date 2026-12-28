@@ -1,5 +1,5 @@
 # Documentation Index
-**Version:** 2.0 · **Updated:** 2026-12-24
+**Version:** 2.0 · **Updated:** 2026-12-28
 
 `docs/` describes the whole project for the course: requirements, design, algorithms, experiments, tests and results. [`specs/`](../specs/) holds one detailed specification per feature (001 to 007), with its plan, decisions and tasks. Both describe the program as it is now.
 
@@ -26,7 +26,7 @@
 | Speed command | `0–100 %`, 0 = stop, no reverse |
 | Vehicle frame | X forward, Y left, Z up (meters); yaw counter-clockwise positive |
 | Image frame | u → right, v → down (pixels), origin top-left |
-| Steering angle δ | positive = left turn (ISO 8855). `wheel = 50 − 50·δ/δ_max` |
+| Turning (curvature) | positive = left turn; a Wheel value below 50 turns left |
 | CSV log | `time,frame,wheel,speed`, one row per picture of `raw.mp4` |
 | Requirement IDs | `FR-x.y` functional, `NFR-x` non-functional, `AC-x` acceptance |
 | Test IDs | `FT-` field, `US-` usability, `AT-` acceptance; automated tests go by their file name |

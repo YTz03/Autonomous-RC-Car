@@ -14,7 +14,7 @@ This document describes how the program is built: architecture, packages, data t
 |---|---|
 | **One pipeline, three worlds** (FR-3.6) | Recording, simulator and real car all give frames and take commands through the same two interfaces. The same detector and controller drive all three. |
 | **KISS** (CON-1) | Plain Python, one YAML file, CPU only. No ROS, no GPU, no game engine. |
-| **Real time** (NFR-1..3) | The detector looks for paint in a 640×360 picture, the newest camera picture wins, video encoding and sending run in their own threads. |
+| **Real time** (NFR-1, NFR-2) | The detector looks for paint in a 640×360 picture, the newest camera picture wins, video encoding and sending run in their own threads. |
 | **Safety** (NFR-7) | No usable road means stop. E-STOP, watchdog and stop bursts do not depend on the detector. |
 | **Testability** (NFR-11) | Every stage is a small object that can be replaced by a fake; the simulator knows the truth. |
 
@@ -262,7 +262,7 @@ The command line runs the pipeline in the main thread.
 | Part | Job |
 |---|---|
 | `drives.py` | One drive of one start, with the normal detector and controller and no video. `measure` runs many drives in worker processes (`--at-once`, default 2). `better` applies the rule of safer before faster |
-| `training.py` | Rounds of 16 variations with 4 starts each, fitted over all drives so far (`learn`), saved after every round, so a training can be stopped and continued. Confirmation of the fastest candidates on 80 starts, then the exam (`judge` applies FR-015). Each training keeps its own copy of the settings in `trainings/<date>_<time>/` |
+| `training.py` | Rounds of 16 variations with 4 starts each, fitted over all drives so far (`learn`), saved after every round, so a training can be stopped and continued. Confirmation of the settings in use and 3 steps towards the last middle on 80 starts, then the exam (`judge` applies FR-015). Each training keeps its own copy of the settings in `trainings/<date>_<time>/` |
 | `report.py` | `report.md` with the changes, the exam table and the recommendation, and a progress chart |
 | `accept.py` | `accept` writes the 8 numbers into `control:` of `config/default.yaml` and leaves the rest of the file as it is. `undo` puts back the numbers from before |
 | `__main__.py` | Commands `measure`, `train [--trial] [--hours] [--continue]`, `accept`, `undo` |

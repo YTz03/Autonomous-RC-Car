@@ -27,5 +27,5 @@
 
 - [x] All functional requirements have clear acceptance criteria
 - [x] User scenarios cover primary flows
-- [ ] Feature meets measurable outcomes in all tested situations (open: no drive on the real car yet, see [tasks.md](../tasks.md))
+- [x] Feature meets measurable outcomes in all tested situations (real car driven on 2026-12-27)
 - [x] No implementation details leak into specification

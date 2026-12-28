@@ -36,7 +36,7 @@ Code: `src/autonomous_rc_car/core_pipeline/`.
 | `max_duration_s` | `null` | `null` or `> 0` |
 | `record` | `true` | boolean |
 | `runs_dir` | `"runs"` | not empty |
-| `default_fps` | `30.0` | `> 0` |
+| `default_fps` | `30.0` (`25.0` in `config/default.yaml`) | `> 0` |
 
 `PipelineConfig` = `run`, `perception` (`002`), `control` (`003`), `sim` (`004`), `car` (`005`), and `extras` (the `app` section).
 

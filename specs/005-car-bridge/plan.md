@@ -1,7 +1,7 @@
 # Implementation Plan: Real RC Car Wi-Fi Bridge, Safety Layer & Manual Mode
 
 **Branch**: `005-car-bridge` | **Date**: 2026-12-16 | **Updated**: 2026-12-24 | **Spec**: [spec.md](./spec.md)
-**Status**: Implemented; open items are in [tasks.md](./tasks.md).
+**Status**: Implemented.
 **Input**: Feature specification from `specs/005-car-bridge/spec.md`
 
 ## Summary

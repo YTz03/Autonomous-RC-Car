@@ -27,7 +27,6 @@
 
 - **Decision**: Optical flow on floor corners, converted to floor points, gives sideways, forward and turn motion.
 - **Rationale**: The car has no motion sensor.
-- **Note**: In simulation (measured 2026-12-24) it reports only about 75-80% of the car's real turning, so the remembered road is also corrected from the lines in view (section 12).
 
 ## 6. Other camera tilts (replaced)
 
@@ -52,7 +51,7 @@
 ## 10. Finding and sorting marks
 
 - **Decision**: filter for thin marks at 640x360. A mark must also reach half the strength of the paint around it. Group the marks, place each on the floor, and measure its length and width. In camera heights: a dash is 0.1 to 1.95 long and under 0.4 wide; a solid line is longer, and long and thin in the picture.
-- **Rationale**: real dashes measured 0.4 to 0.6 long on the white boards and up to 1.9 on the pink one. The relative strength keeps far dashes apart that otherwise blur into one line. Without "long and thin", dark blobs on a wall counted as solid lines.
+- **Rationale**: real dashes measured 0.4 to 0.6 long on one kind of board and up to 1.9 on the other. The relative strength keeps far dashes apart that otherwise blur into one line. Without "long and thin", dark blobs on a wall counted as solid lines.
 - **Where the limits live**: as named values at the top of the file that uses them, not in the configuration. Nobody should have to tune them for a track.
 
 ## 11. Linking dashes
@@ -65,7 +64,7 @@
 ## 12. When no dashes are in view
 
 - **Decision**: remember the middle and the solid lines together as one small map. Move it with the car's motion, then shift and turn the whole map until its lines match the picture. Past the last known dash, go on beside the solid line at its known distance, and straight on where nothing is in view.
-- **Rationale**: the measured turning is too small (section 5), so motion alone points the wrong way in a U-turn; the lines show the real turning.
+- **Rationale**: motion alone is not exact enough in a U-turn; the lines show the real turning.
 - **Rejected**: placing the middle at a fixed distance from the outer line. That line is squarer than the dashes in a corner, so the middle ended up in the wrong place, and the car stopped or left the road in most laps with tight U-turns.
 - **Limits**: 0.9 s with nothing that matches, and 0.8 s once the floor in front no longer looks like the board.
 
@@ -90,10 +89,10 @@ Measured 2026-12-25 with the finished detector.
 
 | Check | Before | Now |
 |---|---|---|
-| Middle on the dashes, white boards (52 pictures) | 50% | 100% |
-| Middle on the dashes, pink board (27 pictures) | 56% | 100% |
+| Middle on the dashes, first kind of board (52 pictures) | 50% | 100% |
+| Middle on the dashes, second kind of board (27 pictures) | 56% | 100% |
 | Clip of the first home drive | jumps, still trusted off the board | passes |
-| Clip of the pink bend | jumps | passes |
+| Clip of a bend | jumps | passes |
 | Clip of the start line on the class board | passes | passes |
 | Clip of the second home drive | passes | passes |
 

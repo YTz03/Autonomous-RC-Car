@@ -3,7 +3,7 @@
 **Feature Branch**: `002-lane-perception`
 **Created**: 2026-12-13
 **Updated**: 2026-12-25
-**Status**: Built, including following the dashes. Waiting for the owner's drive on the real car (T038). Still open: a last lap can miss the app's count.
+**Status**: Built, including following the dashes. Driven on the real car: 4 clean laps in 60 s, twice (2026-12-27).
 **Input**: User description: "002-lane-perception: Real-time lane and center-line detection from FPV frames (any source: recorded video, simulator, or live car), computing lateral offset, heading error, curvature, and confidence, and drawing the lane center line in yellow on the overlay video (Gate 2a part 1)."
 
 Related: [001-core-pipeline](../001-core-pipeline/spec.md), [003-driving-controller](../003-driving-controller/spec.md), [004-fpv-simulator](../004-fpv-simulator/spec.md), [005-car-bridge](../005-car-bridge/spec.md), [006-web-app](../006-web-app/spec.md)
@@ -16,7 +16,7 @@ Related: [001-core-pipeline](../001-core-pipeline/spec.md), [003-driving-control
 
 ### Session 2026-12-24
 
-- Q: On which tracks must following the dashes work? → A: It must work well on the white and the pink boards. Other colors are wanted too, if that is not too complicated.
+- Q: On which tracks must following the dashes work? → A: It must work well on both of our boards. Other colors are wanted too, if that is not too complicated.
 - Q: What is the main job of the detector? → A: Find the dashed middle line.
 
 - Q: What about the outer lines? → A: The detector also reports them whenever it can see them, but the dashed middle comes first. The car must stay between the outer lines.
@@ -93,7 +93,7 @@ As a student testing in a classroom, I want speckled floor tiles not to be taken
 
 1. **Given** only speckled floor, **When** it is read, **Then** no road is reported.
 2. **Given** the car has left the board, **When** marks, seams or the edge of the board are in view, **Then** they are not taken for the road, and within 1 second the road is lost or below the stopping level.
-3. **Given** a white, pink or other colored board, **When** the car starts on it, **Then** its color is learned from the picture, without a setting.
+3. **Given** a board of its own color, **When** the car starts on it, **Then** its color is learned from the picture, without a setting.
 4. **Given** blank paper, bare floor or a wall in view, **When** no painted line supports the road, **Then** no road is reported as seen there, and confidence drops so that the car slows down and then stops.
 
 ---
@@ -176,7 +176,7 @@ As a developer, I want an optional text line on the video with the state, confid
 - **FR-016**: Perception MUST tell a dashed line from a solid one, and MUST NOT take dashes for an edge line or an edge line for the dashes.
 - **FR-017**: From one picture to the next, the road MUST NOT move farther than the car's own motion explains, and MUST NOT change to the other side of a line. A new place MUST be found like a new road (FR-005).
 - **FR-018**: Confidence MUST show how much of the reported road has painted lines under it. A road without paint under it, or against the lines in view, MUST fall below the level at which the controller stops, unless it is remembered as in FR-005.
-- **FR-019**: This MUST work on the white and the pink boards (dark lines on a lighter board). It SHOULD also work on other colors, including light dashes on a dark floor, as long as the dashes stand out from the floor. This is left out if it makes the white or pink boards worse or needs a second detector.
+- **FR-019**: This MUST work on both of our boards (dark lines on a lighter board). It SHOULD also work on other colors, including light dashes on a dark floor, as long as the dashes stand out from the floor. This is left out if it makes those boards worse or needs a second detector.
 
 ### Key Entities
 
@@ -196,16 +196,16 @@ As a developer, I want an optional text line on the video with the state, confid
 - **SC-004**: Ten different speckled floors give no road.
 - **SC-005**: The whole pipeline on `4.mp4` runs at 30 frames per second or more. Perception alone takes about 12 ms per picture (measured on the owner's Mac in Docker with `4.mp4`).
 - **SC-006**: A board road is found at camera tilts that put the horizon at 0.468 to 0.555 of the picture height.
-- **SC-007**: In hand-marked pictures of the two real drives of 2026-12-24 and of older recordings of the white and pink boards, the reported middle is on the dashes in at least 95% of the pictures with three or more dashes in view. "On the dashes" means within a quarter of the distance from the dashes to the nearer edge line.
-- **SC-008**: In these recordings, including one of the white class board with its start line and one of the pink board, the middle never changes to the other side of the dashes or of an edge line.
+- **SC-007**: In hand-marked pictures of the two real drives of 2026-12-24 and of older recordings of both boards, the reported middle is on the dashes in at least 95% of the pictures with three or more dashes in view. "On the dashes" means within a quarter of the distance from the dashes to the nearer edge line.
+- **SC-008**: In these recordings, including one of a class board with its start line and one of the other board, the middle never changes to the other side of the dashes or of an edge line.
 - **SC-009**: Once the car has left the board in the first real drive of 2026-12-24 (the recording of the second one ends before that), the road is reported as lost, or below the stopping level, within 1 second.
 - **SC-010**: The simulated laps that succeed today still succeed, and SC-001 to SC-006 still hold.
-- **SC-011**: SC-007 is met on the white boards and on the pink boards separately. The result on the dark printed mat (recorded on 2026-12-23) is measured and reported, but is not a condition.
+- **SC-011**: SC-007 is met on each kind of board separately. The result on the dark printed mat (recorded on 2026-12-23) is measured and reported, but is not a condition.
 
 ## Assumptions
 
 - **Scope**: Steering and speed, and the `Wheel`/`Speed` box, belong to [003-driving-controller](../003-driving-controller/spec.md).
 - **Camera**: The floor model is fitted to the real car's camera.
-- **Proof on the car**: Recordings prove the lines, not the driving. The detector that follows the dashes has not been driven on the real car yet; new drives are needed to prove that it stays on the road.
+- **Proof on the car**: Recordings prove the lines, not the driving. The detector that follows the dashes drove 4 clean laps in 60 s, twice (2026-12-27).
 - **Track**: No road width or corner radius is built in; only broad limits for the size and spacing of dashes are. A track without dashes is not supported. A race track that differs from the boards is not proven.
-- **Lap counting**: It has only been tested on made-up pictures; there is no automated test on a real lap. Laps are counted only in runs from the web app.
+- **Lap counting**: Laps are counted in runs from the web app. The counter has automated tests.

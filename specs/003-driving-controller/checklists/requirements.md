@@ -24,4 +24,4 @@
 - [x] User scenarios cover the main flows
 - [x] Tested in unit tests and simulation
 - [X] Lap completed on `white`, `white_reverse` and `pink_reverse`
-- [ ] Confirmed on the real car
+- [x] Confirmed on the real car (4 laps in 60 s, 2026-12-27)

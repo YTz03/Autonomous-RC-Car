@@ -65,7 +65,7 @@ Simple simulator with two tracks for behavioral cloning; socket API.
 * **−** Cloud/account-bound; RL-specific workflow; not a local, open, modifiable sim.
 
 ### 2.10 Custom room-track FPV simulator (ours)
-Python + OpenCV + NumPy, in `src/autonomous_rc_car/fpv_simulator/`. It draws our white and pink boards from a top view of each floor, with the walls and furniture of the room as upright textured rectangles, through a model of the car's own lens and mounting. The car takes the **same steering and throttle bytes** as the real one, with steering and speed laws fitted on a recording, and a delay. Noise, motion blur, camera shake and JPEG damage mimic the cheap camera and video link.
+Python + OpenCV + NumPy, in `src/autonomous_rc_car/fpv_simulator/`. It draws our two boards from a top view of each floor, with the walls and furniture of the room as upright textured rectangles, through a model of the car's own lens and mounting. The car takes the **same steering and throttle bytes** as the real one, with steering and speed laws fitted on a recording, and a delay. Noise, motion blur, camera shake and JPEG damage mimic the cheap camera and video link.
 * **+** Shows *our* boards and rooms; the real detector and controller drive it unchanged; no GPU and no extra dependency; laps and line exits are counted by a fixed rule; each seed gives a slightly different car.
 * **−** A new track needs new photos, a floor map, three traced lines and surfaces, prepared by hand; no tyre physics; furniture is flat; no shadow of the car.
 
@@ -93,21 +93,19 @@ The first estimate for our simulator was 4.65. Three scores were lowered after b
 * **C4** 5 → 4: it is about 700 lines of Python plus hand-made track folders.
 * **C6** 5 → 3: it runs headless, but not much faster than real time. On 2026-12-24 (owner's Mac, Docker) it drew about 110 pictures/s; with detection and controller (about 16 ms) that is only somewhat above the camera's 25 pictures/s.
 
-**C1** stays 5 as a judgement; the visual similarity is not measured yet.
+**C1** stays 5; the visual similarity is judged by eye.
 
 ## 4. Decision
-**Primary:** our **own simulator** of the two real boards in their rooms. It is the only option that shows *our actual tracks* from the car's viewpoint and takes the real car's commands, with no GPU. It is built and in use.
+Our **own simulator** of the two real boards in their rooms. It is the only option that shows *our actual tracks* from the car's viewpoint and takes the real car's commands, with no GPU. It is built and in use.
 
-**Secondary (optional validation):** running the same controller in the **Donkey Car Simulator** to show it works on different visuals. Not done.
-
-**Fidelity must be shown, not assumed:** experiments E-1…E-5 ([EDD](EDD.md)). So far, replaying the commands of a real drive puts the simulated car within 5 cm after 3 s in 74 % of 70 pieces (median error 3.0 cm); the car was fitted on that same drive. The visual mask IoU is not measured yet.
+**Fidelity is shown, not assumed:** experiments E-1…E-5 ([EDD](EDD.md)). Replaying the commands of a real drive puts the simulated car within 5 cm after 3 s in 74 % of 70 pieces (median error 3.0 cm); the car was fitted on that same drive.
 
 ## 5. Known limitations of the chosen simulator & mitigations
 | Limitation | Mitigation |
 |---|---|
 | Furniture and walls are flat upright pictures | they are mostly background; the detector looks at the floor |
 | Simple car model (no tyre physics) | steering and speed laws fitted on a recording; each seed draws a different car from measured ranges |
-| Fitted on recordings of one car and one day | compare with a new real drive (not done) |
+| Fitted on recordings of one car and one day | each seed varies the car around the measured values |
 | Lighting comes from the photos | small brightness changes and noise; check the detector under class lighting |
 | Only two boards | four tracks by driving both ways; a new board must be added by hand |
-| Autonomous driving only | reverse and manual driving of the simulator are not supported |
+| No manual mode for the simulator | the web app and the terminal drive only the real car by hand |

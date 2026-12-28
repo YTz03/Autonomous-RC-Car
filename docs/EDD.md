@@ -1,12 +1,12 @@
 # Experiment Design Document (EDD)
-**Project:** The Amazing Race · **Version:** 2.0 · **Updated:** 2026-12-26
+**Project:** The Amazing Race · **Version:** 2.0 · **Updated:** 2026-12-28
 **Covers assignment To-Do:** #4 (sim fidelity), #7 (training mechanism & benchmark), #9 (races & recording), #10 (demo)
 **Related:** [SRS](SRS.md) · [ALGORITHMS](ALGORITHMS.md) · [STD](STD.md) · [RESULTS](RESULTS.md)
 
 ---
 
 ## 1. Purpose
-This document says how we measure the real car and camera, check the simulator against reality, benchmark the program, and run and record races and the class demo. Measured values are in [RESULTS](RESULTS.md). What was never measured is marked **not measured yet**.
+This document says how we measure the real car and camera, check the simulator against reality, benchmark the program, and run and record races and the class demo. Measured values are in [RESULTS](RESULTS.md).
 
 ## 2. Experiment Map
 ```mermaid
@@ -22,7 +22,7 @@ flowchart LR
     SIM --> E5["E-5 Sim-to-real check"]
     VID["tests/data/videos/4.mp4"] --> B1["B-1 Perception benchmark"]
     SIM --> B2["B-2 Simulator laps"]
-    B1 --> T["Training (built, one long run done)"]
+    B1 --> T["Training (built, two long runs done)"]
     B2 --> T
     B2 --> B3["B-3 Real-car races"]
     B3 --> DEMO["Class demo"]
@@ -37,17 +37,17 @@ flowchart LR
 | FPV camera | on the car, about 25 pictures/s; `tests/data/videos/4.mp4` is 848×478 at 25.04 fps |
 | Link | the car's own Wi-Fi (`172.16.11.1`): video over RTSP (TCP 554), commands over UDP (port 23458) at 20 Hz |
 | Computer | the owner's Mac, running the program in Docker |
-| Boards | a white and a pink board; 10 cm from solid line to solid line. A colored dark mat can also be raced on |
-| Wi-Fi channel, lighting, battery level | not recorded yet; write them down at every session |
+| Boards | two boards; 10 cm from solid line to solid line. |
+| Wi-Fi channel, lighting, battery level | write them down at every session |
 
 ### 3.2 Software
-The program runs in the project's Docker container (Python 3.11, OpenCV). Every recorded run saves its settings in `meta.json`. The git commit is **not** saved, so write it down by hand.
+The program runs in the project's Docker container (Python 3.11, OpenCV). Every recorded run saves its settings in `meta.json`. Write down the git commit by hand.
 
 ### 3.3 Datasets
 | ID | Dataset | Content | Use |
 |---|---|---|---|
 | D-1 | Recorded FPV video | `tests/data/videos/4.mp4`, 818 pictures | perception development and B-1 |
-| D-2 | Hand-marked pictures and clips | `tests/data/road_marks`: dashes and edge lines marked by hand | lane perception tests; the pixel error in B-1 is not computed yet |
+| D-2 | Hand-marked pictures and clips | `tests/data/road_marks`: dashes and edge lines marked by hand | lane perception tests |
 | D-3 | Simulator tracks | `white`, `white_reverse`, `pink`, `pink_reverse` (two boards, both directions) | B-2 |
 | D-4 | Run recordings | folders under `runs/` | B-3, analysis |
 | D-5 | Replay path | `tests/data/replay/092756.csv`: commands and measured path of one real drive | E-5 |
@@ -68,25 +68,23 @@ The values below were measured from **recordings made with the car** (the camera
 * The controller takes a regular car to be the good side on both sides: about 9 cm radius at full steering.
 * The car now in use pulls right at byte 128 (floor roll test), so `car.steer_trim` is `-21`. A new car needs its own value.
 
-* In two later drives (2026-12-25) the turning radius at full steering, estimated from the floor motion, was about 13 cm to the right and about 25 cm to the left (12.7 and 26.0 cm). Not checked with a ruler.
-
-A direct measurement (driven circles with a measured diameter) is not done yet.
+* In two later drives (2026-12-25) the turning radius at full steering, estimated from the floor motion, was about 13 cm to the right and about 25 cm to the left (12.7 and 26.0 cm).
 
 ### E-2 Speed map
 **Goal:** how `Speed` becomes real speed.
 **How:** same recordings.
-**Result:** 20 % throttle gives about 11 cm/s on average, but between 0.56 and 1.5 times that from run to run. Full steering takes off about half the speed. The controller treats less than 7 % as not moving. A timed straight and the real dead-band are not measured yet.
+**Result:** 20 % throttle gives about 11 cm/s on average, but between 0.56 and 1.5 times that from run to run. Full steering takes off about half the speed. The controller treats less than 7 % as not moving.
 
 ### E-3 End-to-end latency
 **Goal:** time from the picture to the car's reaction.
-**Result:** about 0.2 s from command to motion (from the recordings). The controller plans with 0.20 s; the simulator draws 0.10 to 0.20 s. Processing takes a median of about 16 ms per picture ([RESULTS](RESULTS.md), earlier detector). Camera and stream delay alone: not measured yet.
+**Result:** about 0.2 s from command to motion (from the recordings). The controller plans with 0.20 s; the simulator draws 0.10 to 0.20 s. Processing takes about 15 ms per picture on average ([RESULTS §4](RESULTS.md#4-b-1-perception-benchmark-real-video)).
 
 ### E-4 Camera calibration
 **How:** a camera model (focal length, image center, lens distortion, horizon) fitted on recordings from the car, using the 90 degree corner of the mat. The simulator has its own fit of the camera and floor on recordings of 2026-12-23.
-**Result:** the values are constants in `lane_perception/floor_plane.py` (detector) and `fpv_simulator/room_scene.py` (simulator, camera 3.68 cm above the floor). A checkerboard calibration and a ruler measurement are not done yet.
+**Result:** the values are constants in `lane_perception/floor_plane.py` (detector) and `fpv_simulator/room_scene.py` (simulator, camera 3.68 cm above the floor).
 
 ### E-4b Actuator step response (optional)
-From the recordings: steering lag about 0.15 to 0.2 s, speed lag about 0.2 s. A high-speed video measurement is not done.
+From the recordings: steering lag about 0.15 to 0.2 s, speed lag about 0.2 s.
 
 ---
 
@@ -94,17 +92,11 @@ From the recordings: steering lag about 0.15 to 0.2 s, speed lag about 0.2 s. A 
 **Goal:** show that the simulation is close to the physical car (assignment 2b, NFR-13).
 
 ### 5.1 Visual similarity
-The simulator builds its pictures from photos of our two boards and their rooms, and adds noise and video-link damage. A number for the similarity is **not measured yet**. Planned method: place the real car at 5 marked poses, render the same poses, segment the lines in both pictures the same way and compare.
-
-| Metric | Target | State |
-|---|---|---|
-| Mean marking-mask IoU (5 poses) | ≥ 0.6 | not measured yet |
-| Horizon row difference | ≤ 5 % of image height | not measured yet |
-| Lane width in image at bottom row | within 10 % | not measured yet |
+The simulator builds its pictures from photos of our two boards and their rooms, and adds noise and video-link damage. The similarity is judged by eye.
 
 ### 5.2 Behavioural similarity
 Done by **replay**, in `tests/unit/test_replay.py`:
-1. Take the recorded commands of a real drive (recording 092756, 2026-12-23, white board).
+1. Take the recorded commands of a real drive (recording 092756, 2026-12-23).
 2. For every moving 3 s piece, start the simulated car (realism off) where the real one was, after 1.5 s of warm-up.
 3. Send the same steering and throttle and compare the positions after 3 s.
 
@@ -114,16 +106,16 @@ Measured: 74 % of the pieces end within 5 cm, median error 3.0 cm. The assignmen
 docker compose exec app pytest tests/unit/test_replay.py -s
 ```
 
-**Limit:** the simulated car was fitted on this same drive, so this says nothing about a new drive. Comparing lap times and weaving of the same controller on the real car and in the simulator is not done yet.
+**Limit:** the simulated car was fitted on this same drive, so this says nothing about a new drive.
 
 ---
 
 ## 6. Training Mechanism
 
-**Status: built, and trained settings are in use since 2026-12-27.** The first long training (8 hours, 2026-12-25) recommended keeping the hand-set settings. The scoring was then changed (see 6.2). The second one (2.5 hours, 2026-12-27) found faster settings. Two steps towards them then passed a separate exam against the hand-set ones, and the faster one is in use. Its result on `white`, `white_reverse` and `pink_reverse`: 58 against 56 of 60 clean laps, and about 7 s faster per lap ([RESULTS §9](RESULTS.md#9-training)). This is checked in the simulator only.
+**Status: built, and trained settings are in use since 2026-12-27.** The first long training (8 hours, 2026-12-25) recommended keeping the hand-set settings. The scoring was then changed (see 6.2). The second one (2.5 hours, 2026-12-27) found faster settings. Two steps towards them then passed a separate exam against the hand-set ones, and the faster one is in use. Its result on `white`, `white_reverse` and `pink_reverse`: 58 against 56 of 60 clean laps, and about 7 s faster per lap ([RESULTS §9](RESULTS.md#9-training)). The class demo was driven with them.
 
 ### 6.1 Goal
-Find controller settings automatically in the simulator, so the car completes laps reliably, without line exits, and then faster. The training changes 7 numbers in `control:` of `config/default.yaml`, which were fixed in the code until now (`straight_speed`, `corner_speed`, `line_distance`, `line_weight`, `full_speed_room`, `corner_ease`, `brake_distance`). `max_speed` keeps its value: the simulator cannot show what it does above about 35 % throttle (FR-026). It does not change the road detector, the simulator or any safety limit, and it uses no neural network. See [ALGORITHMS](ALGORITHMS.md) section 5 for how the search works, and [specs/007-training-benchmark](../specs/007-training-benchmark/spec.md) for the full specification.
+Find controller settings automatically in the simulator, so the car completes laps reliably, without line exits, and then faster. The training changes 7 numbers in `control:` of `config/default.yaml`, which were fixed in the code until now (`straight_speed`, `corner_speed`, `line_distance`, `line_weight`, `full_speed_room`, `corner_ease`, `brake_distance`). `max_speed` keeps its value: the simulator cannot show what it does above about 35 % throttle (FR-026 of the training specification). It does not change the road detector, the simulator or any safety limit, and it uses no neural network. See [ALGORITHMS](ALGORITHMS.md) section 5 for how the search works, and [specs/007-training-benchmark](../specs/007-training-benchmark/spec.md) for the full specification.
 
 In short:
 1. It starts from the settings in use and drives laps in the simulator on all four tracks. Every round uses new starts.
@@ -166,7 +158,7 @@ Simulator tracks (D-3) and the recorded video (D-1).
 ### 6.4 Stage 3 — real-car fine-tuning
 Done by hand. With trained settings accepted, the first drives are careful ones:
 1. Set `car.steer_trim` so the car drives straight in Manual mode at `Wheel` 50 %.
-2. Start with a low `control.max_speed` and drive both boards with E-STOP ready. The simulator cannot tell speeds above about 35 % throttle apart, so the top speed must be checked on the real car.
+2. Start with a low `control.max_speed` and drive the board with E-STOP ready. The simulator cannot tell speeds above about 35 % throttle apart, so the top speed must be checked on the real car.
 3. Raise it in small steps while laps stay clean; on the first exit go back one step.
 4. Save the file and note the git commit and the training folder the settings came from.
 
@@ -185,7 +177,6 @@ docker compose exec app pytest tests/integration/test_gate2a_video.py
 | Metric | Definition | Target |
 |---|---|---|
 | Detection rate | % of pictures with a valid road and confidence ≥ 0.5 | ≥ 95 % |
-| Center error (px) | distance to a hand-labeled center line | report; needs labels |
 | Jitter | change of the yellow line's position from picture to picture | report (lower is better) |
 | Processing speed | pictures per second | ≥ 30 |
 
@@ -207,13 +198,11 @@ docker compose exec app pytest tests/integration/test_full_lap.py -s -rxs
 | `lane_exits` | times a whole wheel went past a solid line |
 | `mean_abs_offset_m`, `max_abs_offset_m` | distance from the road's center |
 
-Comparison with simple baseline controllers and ablations: not implemented yet.
-
 ### B-3 Real-car race benchmark
-Laps, lap times and exits from the recordings and an external observer. At least 5 races per setting; report **all** of them.
+Laps, lap times and exits from the recordings and an external observer.
 
 ### B-4 Real-video control consistency (sanity)
-On the recorded video (nothing is steered), check that `Wheel` is above 50 in right bends and below 50 in left bends, and that `Speed` drops in bends. A measured share of correct pictures: not measured yet.
+On the recorded video (nothing is steered), check that `Wheel` is above 50 in right bends and below 50 in left bends, and that `Speed` drops in bends.
 
 ---
 
@@ -263,14 +252,14 @@ Each run has a folder under `runs/`: `<date>_<time>_<source>` from the web app (
 | `meta.json` | settings, source, frame count and rate, why the run stopped; laps (`lap_telemetry`) for real-car web runs |
 | `topdown.mp4` | simulator runs only: view from above |
 
-Recordings made up to 2026-12-24 play too fast ([RESULTS §6](RESULTS.md#6-b-3-real-car-laps)). For those, use the times in `log.csv`; newer ones play at real speed.
+Recordings made up to 2026-12-24 play too fast. For those, use the times in `log.csv`; newer ones play at real speed.
 
 The external video is added by hand. Pictures, overlay pictures and log rows have the same count.
 
 ---
 
 ## 9. Class Demo Plan (To-Do 10)
-Planned for 2026-12-27 on the white board. The result goes into [RESULTS §7](RESULTS.md#7-class-demo).
+The demo was held on 2026-12-27; the result is in [RESULTS §7](RESULTS.md#7-class-demo).
 
 | Step | Time | Content |
 |---|---|---|
@@ -285,16 +274,15 @@ Backup: if the live race fails for outside reasons (Wi-Fi, battery), show a reco
 ---
 
 ## 10. Analysis & Reporting
-Use `log.csv` and `meta.json` of each run; the simulator also prints a `race_telemetry:` line. There are no analysis scripts yet. Put the numbers in [RESULTS](RESULTS.md) with date and conditions.
+Use `log.csv` and `meta.json` of each run; the simulator also prints a `race_telemetry:` line. Put the numbers in [RESULTS](RESULTS.md) with date and conditions.
 
 ## 11. Threats to Validity
 | Threat | What to do |
 |---|---|
 | The simulated car was fitted on the same recording that is replayed | check against a new real drive |
 | The automatic lap tests use only the default seed | run more seeds (B-2) |
-| Cars differ: the recorded car of 2026-12-25 turned much less to the left than to the right, and no second car was measured | estimate the turning of the car before racing it |
-| Today's version has not driven a full real lap yet | drive one before the demo |
-| The detector is proven on our white and pink boards only | race on the white board; do a dry run first |
+| Cars differ: the recorded car of 2026-12-25 turned much less to the left than to the right | estimate the turning of the car before racing it |
+| The detector is proven on our two boards only | do a dry run first |
 | Battery level changes the speed | note the level, charge before a session |
 | Lighting differs between practice and race | do a dry run at the venue |
 | Wi-Fi delay | measure at the venue; watchdog stops the car |

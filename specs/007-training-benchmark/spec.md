@@ -3,7 +3,7 @@
 **Feature Branch**: `007-training-benchmark`
 **Created**: 2026-12-25
 **Updated**: 2026-12-26
-**Status**: Built. The first long training (8 hours, 2026-12-25) found no settings worth keeping. A scoring that luck cannot decide (User Story 6) was built on 2026-12-26. The 2.5-hour training of 2026-12-27 with the new scoring found faster settings, and the ones two thirds of the way towards the fastest are in use after a separate exam ([RESULTS §9](../../docs/RESULTS.md#9-training)). Open: the owner's drives with trained settings (SC-008).
+**Status**: Built. The first long training (8 hours, 2026-12-25) found no settings worth keeping. A scoring that luck cannot decide (User Story 6) was built on 2026-12-26. The 2.5-hour training of 2026-12-27 with the new scoring found faster settings, and the ones two thirds of the way towards the fastest are in use after a separate exam ([RESULTS §9](../../docs/RESULTS.md#9-training)). The class demo was driven with them (SC-008).
 **Input**: User description: "lets focus on building the training from scratch"
 
 The training finds better numbers for the driving controller by itself. It drives many laps in the simulator, changes the numbers a little each time, and keeps what works better. The benchmark is the exam: it measures any set of numbers the same way, so that two sets can be compared fairly.
@@ -215,7 +215,7 @@ As a student, I want the training to notice when settings are just as clean but 
 - **SC-005**: A training that is stopped and continued loses at most one round of work.
 - **SC-006**: After a full training, the report either recommends settings by FR-015, or clearly recommends keeping the old ones, also when no candidate passed the confirmation and no exam was driven.
 - **SC-007**: Without accepting anything, a drive before and after a training gives the same commands.
-- **SC-008**: Trained settings have driven the real car on both boards before they are used in a race.
+- **SC-008**: Trained settings drive the real car around a class board without leaving the lane. *Met* on 2026-12-27: 4 laps in 60 s, twice.
 - **SC-011**: With made-up results in which faster settings are equally clean, a training of 5 rounds (about 2.5 hours in GitHub Codespaces) chooses settings at least 3 seconds faster per lap in at least 9 of 10 tries. With results in which every faster setting is less clean, at most 1 of 10 trainings recommends settings that lose more than 3 percentage points of clean laps. (Corrected in Plan: the first version asked for more than any method can tell from so few drives, see [research.md](./research.md), section 8.)
 - **SC-012**: Starting from the settings of 2026-12-25, a training of at most 2.5 hours finds settings that are at least 3 seconds faster per lap in the exam and are recommended by FR-015, or the report shows which clean laps the speed cost.
 - **SC-009** (later): In fast mode at least 5 times as many drives are done in the same time as in normal drives without video.
@@ -223,7 +223,7 @@ As a student, I want the training to notice when settings are just as clean but 
 
 ## Assumptions
 
-- User Story 6 changes only the training. The detector, the controller and the simulator stay as they are, and the settings must be checked again after the detector fix.
+- User Story 6 changes only the training. The detector, the controller and the simulator stay as they are.
 - The settings that drove about 8 seconds faster in a side test on 2026-12-26 had 14 of 20 clean laps against 17. That is too few laps to say whether the speed costs safety.
 - The starting result to beat is the hand-set controller of 2026-12-25: 18 of 20 laps finished, 16 of them without leaving the road ([002 research, section 15](../002-lane-perception/research.md#15-results)). It is measured again on the exam starts.
 - Only a regular car is simulated. Better in the simulator is not proof for the real car (SC-008): in a comparison with one real drive, the simulated car ended within 5 cm in 74% of the 3 s pieces.

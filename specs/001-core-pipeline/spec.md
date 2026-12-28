@@ -3,7 +3,7 @@
 **Feature Branch**: `001-core-pipeline`
 **Created**: 2026-12-13
 **Updated**: 2026-12-24
-**Status**: Implemented. Still open: a check of the video speed with the real camera (FR-014).
+**Status**: Implemented.
 **Input**: User description: "001-core-pipeline: Shared Contracts, Configuration & Run Recorder — common interfaces for frame input and Wheel/Speed command output, external configuration with validation, video file reader, source-agnostic pipeline loop, and per-run recording of original video, overlay video, and <time, frame, wheel, speed> CSV at the original video frame rate."
 
 ## Clarifications

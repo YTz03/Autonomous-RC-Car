@@ -36,7 +36,7 @@ Moving outside before a corner, turning in early and running out wide are not ru
 - **IV. Safety**: PASS. `FAILSAFE_STOP` on a bad road or bad numbers, crawl speed when unsure.
 - **V. KISS**: PASS. Modules with one job each. The driver's settings are in `config/default.yaml`, including seven numbers that were constants in the code until 2026-12-25 (`straight_speed`, `corner_speed`, `line_distance`, `line_weight`, `full_speed_room`, `corner_ease`, `brake_distance`). The other constants of the planner and the car model stand at the top of their modules.
 - **VI. Generalizable tuning**: PASS. Tuned with several kinds of car in both directions, checked with cars not used for tuning.
-- **VII. Verified**: PASS for tests and simulation; the drive on the real car is open (`tasks.md`).
+- **VII. Verified**: PASS for tests, simulation and two drives on the real car (2026-12-27).
 
 ## Project Structure
 

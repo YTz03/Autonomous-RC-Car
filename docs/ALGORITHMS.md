@@ -113,8 +113,6 @@ The map holds the middle line and points of the solid lines, and is moved with t
 ### 2.7 Motion from the floor (odometry)
 The car has no motion sensor. Corner points are picked on the near floor of the last picture, followed into the new picture by optical flow (and checked backwards), converted to floor points, and fitted with a shift plus rotation (RANSAC). This gives (right, forward, left turn). Impossible values are rejected; then the last speed and turning are slowly reduced (×0.9). Speed and turn rate are smoothed (weight 0.35 for the new value).
 
-In simulation the turn rate is only about 75-80 % of the real turning.
-
 ### 2.8 Result
 A new road is reported only after 3 pictures.
 
@@ -154,8 +152,6 @@ Results: [002 research §15](../specs/002-lane-perception/research.md#15-results
 * **Chequered strip:** at least 3 rows with 4 or more white squares whose edges line up.
 * **Arming:** nothing counts until the start view was seen (match ≥ 0.6) and then lost (< 0.5) for 90 pictures.
 * **Counting:** a line or strip wins over a view match within 60 pictures of it. After the first lap, the next must come after 75 to 125 % of the last lap's distance, where distance is the sum of commanded speed × time.
-
-Known limit: a lap crossed in the last moments of a run can be missing from the app's count, because the counter settles a crossing only afterwards.
 
 ---
 
@@ -320,13 +316,13 @@ A test (`tests/unit/test_replay.py`) feeds the commands recorded on a real drive
 
 ## 5. Training (Parameter Tuning)
 
-**Status: built.** A short trial ran in 6.5 minutes on the owner's Mac, and the first long training (8 hours, 2026-12-25) recommended keeping the old settings. The scoring was changed on 2026-12-26. A 2.5-hour training with it on 2026-12-27 found faster settings; the ones two thirds of the way towards the fastest are in use, after a separate exam ([RESULTS §9](RESULTS.md#9-training)). The search changes 7 numbers in `control:`: `straight_speed`, `corner_speed`, `line_distance`, `line_weight`, `full_speed_room`, `corner_ease` and `brake_distance`. `max_speed` keeps its value (FR-026). The road detector, the car model and the online learning of §3.2 are not changed.
+**Status: built.** A short trial ran in 6.5 minutes on the owner's Mac, and the first long training (8 hours, 2026-12-25) recommended keeping the old settings. The scoring was changed on 2026-12-26. A 2.5-hour training with it on 2026-12-27 found faster settings; the ones two thirds of the way towards the fastest are in use, after a separate exam ([RESULTS §9](RESULTS.md#9-training)). The search changes 7 numbers in `control:`: `straight_speed`, `corner_speed`, `line_distance`, `line_weight`, `full_speed_room`, `corner_ease` and `brake_distance`. `max_speed` keeps its value (FR-026 of the training specification). The road detector, the car model and the online learning of §3.2 are not changed.
 
 How the search works, in plain words:
 
 1. **Start.** It begins with the settings in use. Every number stays inside its lowest and highest sensible value.
 2. **Round.** One setting is the current middle, one is the settings in use, and 14 are random variations around the middle: 16 in all. Each one drives 4 starts, one on each track. Every round uses new starts, and all 16 settings of a round drive the same ones. A drive ends after one lap, after 2 line exits, when the car makes almost no progress for 6 s, or after 60 s.
-3. **Learning.** After every round, two straight-line fits over all drives so far say how each number changes the lap time and the share of clean laps. Older rounds count less (0.85 times per round back in time). Each round's mean is taken off first, so a hard round does not count against its settings. The fits pull a little towards "no effect". A drive without a finished lap counts as the mean of its round, so it says nothing about speed.
+3. **Learning.** After every round, two straight-line fits over all drives so far say how each number changes the lap time and the share of clean laps. Older rounds count less (0.85 times per round back in time). Each round's mean is taken off first, so a hard round does not count against its settings. The fits pull a little towards "no effect". A setting's lap time is the mean of its finished laps; a setting without any finished lap counts as the mean of its round, so it says nothing about speed.
 4. **New middle.** 1,500 random settings near the middle are put into the fits. The goal is the fastest one that the fit expects to be as clean as the settings in use. The middle moves half way to it. If all of them expect a loss, the one with the smallest loss is the goal. The spread of the variations starts at 0.22, shrinks by 7 % per round, and never goes below 0.10, so it keeps looking. Numbers are varied as ratios, so a 10 % change is the same at both ends of a range.
 5. **Save.** After every round the progress is written to disk. A stop, or a restart of the computer, loses at most the round in progress, and `train --continue` goes on.
 6. **Confirmation.** At the end, the settings in use and 3 steps from them towards the last middle (1/3, 2/3 and all of the way) drive the same 80 new starts, 20 on each track: 320 drives. Each step is judged against the settings in use by the rule of step 7. The fastest one that is allowed goes to the exam. A single lucky variation is never used directly, because luck is large. If none is allowed, the settings in use are kept and no exam is driven.

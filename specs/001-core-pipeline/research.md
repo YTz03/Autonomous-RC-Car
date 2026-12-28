@@ -44,4 +44,3 @@
   - 30 places per second: also works, but with 24% repeats, and it is not the camera's rate.
   - Using the rate the stream reports: it cannot be trusted; recordings carried 30.
   - Videos with a time for each picture: OpenCV's writer cannot make them.
-- **Known limit**: a picture's time is when the program took it from the camera source, not when the camera took it.

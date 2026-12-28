@@ -81,6 +81,14 @@ docker compose exec app python -m autonomous_rc_car --source sim
 - A second run of the same track gets a number (`runs/sim_white_01/`). Useful options: `--seed`, `--no-realism`, `--max-duration`, `--no-record`.
 - Command-line runs are not paced to the clock. To watch a drive live, use the web app.
 
+Example `log.csv`:
+```csv
+time,frame,wheel,speed
+0.000,0,50.0,0.0
+0.033,1,52.4,35.0
+0.067,2,55.1,40.0
+```
+
 ### B. Drive the Real RC Car
 
 Verify Wi-Fi / RTSP camera connectivity to the RC car:
@@ -161,14 +169,6 @@ On Windows, quit **Docker Desktop** from the system tray and run:
 wsl --shutdown
 ```
 
-Example `log.csv`:
-```csv
-time,frame,wheel,speed
-0.000,0,50.0,0.0
-0.033,1,52.4,35.0
-0.067,2,55.1,40.0
-```
-
 ## 4. Repository Structure
 
 ```
@@ -219,18 +219,18 @@ autonomous-rc-car/
 | 2. SRS | ✅ | [SRS](docs/SRS.md) |
 | 3. Technical review of simulations | ✅ | [SIM_REVIEW](docs/SIM_REVIEW.md) |
 | 4. Optimal simulation | ✅ built and compared with a real drive | `src/autonomous_rc_car/fpv_simulator/`, [SIM_REVIEW](docs/SIM_REVIEW.md) |
-| 5. Control loop in simulation | ✅ clean laps on the white board in both directions ([RESULTS](docs/RESULTS.md#5-b-2-closed-loop-simulator-benchmark)) | `src/autonomous_rc_car/driving_controller/` |
+| 5. Control loop in simulation | ✅ clean laps ([RESULTS](docs/RESULTS.md#5-b-2-closed-loop-simulator-benchmark)) | `src/autonomous_rc_car/driving_controller/` |
 | 6. Overlay on real video | ✅ | `src/autonomous_rc_car/lane_perception/overlay.py` |
 | 7. Training mechanism & benchmark | ✅ training built, an 8-hour and a 2.5-hour training run; benchmarks in the simulator and on real video | [EDD](docs/EDD.md), [RESULTS](docs/RESULTS.md) |
 | 8. Testing strategy | ✅ all 268 tests pass | [STD](docs/STD.md) |
-| 9. Races recorded (raw, overlay, CSV) | ✅ clean real lap in about 39 s (program of 2026-12-23) | `runs/`, [RESULTS](docs/RESULTS.md#6-b-3-real-car-laps) |
-| 10. Live demo in class | ⬜ planned for 2026-12-27 | [EDD](docs/EDD.md), [RESULTS](docs/RESULTS.md#7-class-demo) |
-| 11. Conclusions | ✅ written; demo result to be added | [RESULTS](docs/RESULTS.md#8-conclusions) |
+| 9. Races recorded (raw, overlay, CSV) | ✅ 4 clean laps in 60 s on the real car, recorded twice | [videos and CSV](docs/demo/), [RESULTS](docs/RESULTS.md#6-b-3-real-car-laps) |
+| 10. Live demo in class | ✅ 2026-12-27: 4 laps in 60 s | [EDD](docs/EDD.md), [RESULTS](docs/RESULTS.md#7-class-demo) |
+| 11. Conclusions | ✅ | [RESULTS](docs/RESULTS.md#8-conclusions) |
 
 Preliminary gates (needed to receive the car):
 - [x] **Gate 2a** – yellow center line + Wheel/Speed on a recorded FPV video, in real time (our tests)
-- [ ] **Gate 2b** – same controller driving in a simulator that resembles the real video (built, laps driven on the white board; the live demo is open)
+- [x] **Gate 2b** – same controller driving in a simulator that resembles the real video (clean laps driven)
 
-**Next:** class demo on the white board (planned for 2026-12-27). Later ideas: [RESULTS §10](docs/RESULTS.md#10-lessons-learned--future-work).
+**Later ideas:** [RESULTS §10](docs/RESULTS.md#10-lessons-learned--future-work).
 
-**Real car:** a full lap in about 39 s without leaving the lane, on 2026-12-23 with the program of that day. Today's version has not driven a full real lap yet ([RESULTS](docs/RESULTS.md#6-b-3-real-car-laps)).
+**Real car:** 4 laps in 60 s without leaving the lane, in two recorded drives of the class demo on 2026-12-27; best lap about 12 s ([RESULTS](docs/RESULTS.md#6-b-3-real-car-laps)).

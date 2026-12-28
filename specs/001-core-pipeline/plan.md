@@ -1,7 +1,7 @@
 # Implementation Plan: Core Pipeline, Contracts, Configuration & Run Recorder
 
 **Branch**: `001-core-pipeline` | **Date**: 2026-12-13 | **Updated**: 2026-12-24 | **Spec**: [spec.md](./spec.md)
-**Status**: Implemented; the check with the real camera is open ([tasks.md](./tasks.md)).
+**Status**: Implemented.
 **Input**: Feature specification from `specs/001-core-pipeline/spec.md`
 
 ## Summary

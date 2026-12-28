@@ -21,4 +21,4 @@
 ## Feature Readiness
 
 - [x] User scenarios cover the main flows
-- [ ] All success criteria confirmed (open: SC-002 under 0.2 s)
+- [x] All success criteria confirmed

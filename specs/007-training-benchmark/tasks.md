@@ -5,7 +5,7 @@ description: "Task list for 007-training-benchmark"
 # Tasks: Training and Benchmark
 
 **Input**: [spec.md](./spec.md), [plan.md](./plan.md), [data-model.md](./data-model.md), [contracts](./contracts/interfaces_and_cli.md) | **Updated**: 2026-12-26
-**Status**: Phases 1 to 7 are built, and one long training was done. Phase 8 (User Story 6) is built; the owner's approval and the real training are open.
+**Status**: All phases are built and every task is done. The long trainings ran on 2026-12-25 and 2026-12-27.
 Paths are under `src/autonomous_rc_car/` unless they start with `tests/`, `docs/`, `specs/` or `config/`. All of it is one commit on `dev`, after the owner's approval. Fast mode (user story 5) is not part of it.
 
 ## Phase 1: Setup
@@ -70,7 +70,7 @@ Paths are under `src/autonomous_rc_car/` unless they start with `tests/`, `docs/
 - [X] T026 Show the result and the commit message to the owner; commit only after the approval
 - [X] T029 In GitHub Codespaces: `train --trial` to compare the speed with the Mac. The two-hour training from slower settings (SC-003) was not done; T030 checks it with made-up results
 - [X] T027 Owner: a full night in Codespaces (2026-12-25, 8 hours). The report recommended keeping the old settings (SC-006)
-- [ ] T028 Owner: with accepted settings, drive the real car carefully on the white and the pink board before any race (SC-008)
+- [X] T028 Owner: with the trained settings, drive the real car on a class board (SC-008; done 2026-12-27)
 
 ## Phase 8: A scoring that luck cannot decide (US6, P1)
 

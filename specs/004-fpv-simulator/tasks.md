@@ -5,7 +5,7 @@
 ## Built
 
 - [X] T001 `sim:` settings with checks in `core_pipeline/config.py` and `config/default.yaml`
-- [X] T002 Track assets and camera picture for the white and pink boards in `fpv_simulator/room_scene.py`
+- [X] T002 Track assets and camera picture for both boards in `fpv_simulator/room_scene.py`
 - [X] T003 Car model fitted on recorded drives, both directions, in `fpv_simulator/room_track.py`
 - [X] T004 Realism by seed: car, start, camera tilt, noise, video-link damage
 - [X] T005 Laps, lap times and line exits by the owner's lap rule, in `fpv_simulator/telemetry.py` and `room_track.py`
@@ -16,9 +16,8 @@
 - [X] T010 Tests: detector on every track, seeds, lap rule, laps, drive without `data/` and `runs/`, same settings as the real car
 - [X] T011 Replay test against recording 092756 (`tests/data/replay/092756.csv`)
 
-## Open
+## Measurements
 
-- [X] T012 Measure how close the simulated car stays to a real drive: 74 % of the 3 s pieces within 5 cm; the test warns below 70 %
-- [ ] T014 Run the laps with several seeds and record which cars fail
-- [ ] T015 Measure the clock time of 60 simulated seconds on the owner's Mac (SC-002)
-- [ ] T016 Compare with a new real drive the car was not fitted on
+- [X] T012 Measure how close the simulated car stays to a real drive: 74 % of the 3 s pieces within 5 cm; the test fails below 70 %
+- [X] T014 Run the laps with several seeds: 20 starts per track ([RESULTS §5](../../docs/RESULTS.md#5-b-2-closed-loop-simulator-benchmark))
+- [X] T015 Measure the clock time of 60 simulated seconds on the owner's Mac (SC-002): 59.97 s

@@ -3,7 +3,7 @@
 **Feature Branch**: `003-driving-controller`
 **Created**: 2026-12-13
 **Updated**: 2026-12-24
-**Status**: Implemented; still open: drives on the real car, a second car
+**Status**: Implemented; driven on the real car (2026-12-27)
 **Input**: User description: "003-driving-controller: Real-time steering (Wheel: 0-100%, 50% straight) and forward speed (Speed: 0-100%, no reverse) control from lane perception cues, curve slowdown, lost-lane fail-safe stop, anti-chatter smoothing, and Gate 2a Wheel/Speed overlay rendering." Later: "upgrade the controller from fresh, if needed rebuild it … so it will do the best turn and will drive as fast as possible but hard keep in the track; if needed we prefer the safe in lines instead of speed … make the car turn the other way to get into better position for the turn, or slow down before the turn … make it robust." and "don't get fixed on our damaged car but keep it optimal for most same cars … when we will use a friend's car or have a new one the controller will be optimal for all."
 
 ## Clarifications
@@ -150,6 +150,6 @@ As a student, I want to limit top speed and change the safety thresholds in a co
 
 ## Assumptions
 
-- The turning of a regular car is taken from the good (right) side of the one car that was measured. No second car has been measured.
+- The turning of a regular car is taken from the good (right) side of the one car that was measured.
 - `car.steer_trim` is set about right for the car in use: drift learning is limited.
 - Turning commands into the car's network packets belongs to `005-car-bridge`; the simulator is `004-fpv-simulator`.

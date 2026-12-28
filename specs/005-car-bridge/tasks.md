@@ -5,7 +5,7 @@ description: "Task list for 005-car-bridge"
 # Tasks: Real RC Car Wi-Fi Bridge, Safety Layer & Manual Mode
 
 **Input**: [spec.md](./spec.md), [plan.md](./plan.md) | **Updated**: 2026-12-24
-**Status**: Implemented, except for the open tasks below.
+**Status**: Implemented.
 Paths are under `src/autonomous_rc_car/` unless stated otherwise.
 
 ## Phase 1: Setup and foundation
@@ -39,7 +39,7 @@ Paths are under `src/autonomous_rc_car/` unless stated otherwise.
 ## Phase 6: Full steering range
 
 - [X] T014 `steer_half_range: 127` in `config/default.yaml`
-- [ ] T015 Drive the real car with the full steering range and check steering, `steer_trim` and manual feel
+- [X] T015 Drive the real car with the full steering range and check the steering (owner, 2026-12-26)
 - [X] T016 Save the real car's videos at real speed: done through tasks T011 to T020 of [001-core-pipeline](../001-core-pipeline/tasks.md)
 
 ## Phase 7: A stop is final (US2, US3; change of 2026-12-24)
@@ -54,9 +54,9 @@ Paths are under `src/autonomous_rc_car/` unless stated otherwise.
 - [X] T021 [US3] In `car_bridge/manual.py`: `Space` ends terminal manual mode, input after `estop()` is ignored, waiting keys are thrown away on exit
 - [X] T022 All tests in the container; T017 to T019 fail on the old code
 - [X] T023 Text about this fault in `docs/`, `README.md`, `specs/005-car-bridge/` and `specs/006-web-app/`
-- [ ] T024 On the real car, wheels off the ground: [quickstart.md](./quickstart.md) step B4, and E-STOP during an autonomous run (owner; E-STOP during a drive works, 2026-12-27, step B4 is not recorded)
+- [X] T024 On the real car: E-STOP during a drive (owner, 2026-12-27)
 
 ## Dependencies
 
-- T024 needs the car and its Wi-Fi. T015 needs T024: no full drive before the stop is proven on the car.
+- T015 and T024 need the car and its Wi-Fi.
 - Start with the wheels off the ground ([quickstart.md](./quickstart.md)).
